@@ -11,7 +11,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 object LocalDateTimeSerializer : KSerializer<LocalDateTime> {
-	private val format = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'")
+	private val format = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm'Z'")
 
 	override val descriptor: SerialDescriptor =
 		PrimitiveSerialDescriptor("java.time.LocalDateTime", PrimitiveKind.STRING)

@@ -67,6 +67,7 @@ data class ProxyPermissions(
 
 @Serializable
 data class ProxyError(
+	val code: String? = null,
 	val error: String? = null
 )
 
@@ -287,6 +288,8 @@ data class ProxyTimetableChanges(
 	val current: Long = 0,
 	val eventVersion: Long? = null,
 	val sinceEvents: Long? = null,
+	val summary: String? = null,
+	val digest: ProxyChangeDigest? = null,
 	val changes: List<ProxyTimetableChangeRow> = emptyList()
 )
 

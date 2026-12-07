@@ -146,8 +146,9 @@ class NotificationReceiver : BroadcastReceiver(), KoinComponent {
 			.setContentIntent(pendingIntent)
 			.setStyle(NotificationCompat.BigTextStyle().bigText(longMessage))
 			.setAutoCancel(false)
-			.setOngoing(true)
-			.setCategory(NotificationCompat.CATEGORY_STATUS)
+			.setOngoing(!isFirst)
+			.setCategory(if (isFirst) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_STATUS)
+			.setPriority(if (isFirst) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
 
 		if (sendNotification(context, builder, intent.getIntExtra(EXTRA_INT_ID, -1)))
 			Log.d(LOG_TAG, "Break notification delivered: $title")

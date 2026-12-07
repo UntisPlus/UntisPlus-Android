@@ -57,7 +57,7 @@ class UntisTimetableRepository constructor(
 					type = params.elementType,
 					startDate = params.startDate,
 					endDate = params.endDate,
-					masterDataTimestamp = user.masterDataTimestamp,
+					masterDataTimestamp = 0L, // refresh master data on timetable loads
 					apiUrl = user.jsonRpcApiUrlString,
 					user = user.user,
 					key = user.key
@@ -65,7 +65,7 @@ class UntisTimetableRepository constructor(
 				userDao.upsertMasterData(user.id, timetableResponse.masterData)
 				return@CachedSource timetableResponse.timetable.periods
 			},
-			cache = DiskCache(cacheDir.resolve("timetable"), serializer()),
+			cache = DiskCache(cacheDir.resolve("timetable").resolve(user.id.toString()), serializer()),
 			timeProvider = timeProvider
 		)
 	}
@@ -81,7 +81,7 @@ class UntisTimetableRepository constructor(
 					key = user.key
 				)
 			},
-			cache = DiskCache(cacheDir.resolve("periodData"), serializer()),
+			cache = DiskCache(cacheDir.resolve("periodData").resolve(user.id.toString()), serializer()),
 			timeProvider = timeProvider
 		)
 	}

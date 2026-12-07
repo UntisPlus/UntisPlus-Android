@@ -331,6 +331,8 @@
 	<string name="update_check_failed">Could not check GitHub. Please try again later.</string>
 	<string name="update_check_open">Open</string>
 	<string name="update_check_release_notes">Release notes</string>
+    <string name="preference_info_export_logs">Export logs</string>
+    <string name="preference_info_export_logs_desc">Save recent app logs to share for debugging</string>
     <string name="preference_info_contributors">Contributors</string>
     <string name="preference_info_contributors_desc">A list of the contributors</string>
     <string name="preference_info_general">General</string>

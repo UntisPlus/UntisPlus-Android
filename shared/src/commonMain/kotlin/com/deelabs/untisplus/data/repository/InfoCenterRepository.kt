@@ -79,7 +79,7 @@ class UntisInfoCenterRepository constructor(
 					key = user.key
 				).messages
 			},
-			cache = DiskCache(cacheDir.resolve("infocenter").resolve("messages"), serializer()),
+			cache = DiskCache(cacheDir.resolve("infocenter").resolve(user.id.toString()).resolve("messages"), serializer()),
 			timeProvider = timeProvider
 		)
 	}
@@ -98,7 +98,7 @@ class UntisInfoCenterRepository constructor(
 					key = user.key
 				).exams
 			},
-			cache = DiskCache(cacheDir.resolve("infocenter").resolve("exams"), serializer()),
+			cache = DiskCache(cacheDir.resolve("infocenter").resolve(user.id.toString()).resolve("exams"), serializer()),
 			timeProvider = timeProvider
 		)
 	}
@@ -117,7 +117,7 @@ class UntisInfoCenterRepository constructor(
 					key = user.key
 				).homeWorks
 			},
-			cache = DiskCache(cacheDir.resolve("infocenter").resolve("homework"), serializer()),
+			cache = DiskCache(cacheDir.resolve("infocenter").resolve(user.id.toString()).resolve("homework"), serializer()),
 			timeProvider = timeProvider
 		)
 	}
@@ -136,7 +136,7 @@ class UntisInfoCenterRepository constructor(
 					key = user.key
 				).absences
 			},
-			cache = DiskCache(cacheDir.resolve("infocenter").resolve("absences"), serializer()),
+			cache = DiskCache(cacheDir.resolve("infocenter").resolve(user.id.toString()).resolve("absences"), serializer()),
 			timeProvider = timeProvider
 		)
 	}
@@ -153,7 +153,7 @@ class UntisInfoCenterRepository constructor(
 					key = user.key
 				).officeHours
 			},
-			cache = DiskCache(cacheDir.resolve("infocenter").resolve("officehours"), serializer()),
+			cache = DiskCache(cacheDir.resolve("infocenter").resolve(user.id.toString()).resolve("officehours"), serializer()),
 			timeProvider = timeProvider
 		)
 	}
@@ -170,7 +170,7 @@ class UntisInfoCenterRepository constructor(
 					key = user.key
 				)
 			},
-			cache = DiskCache(cacheDir.resolve("infocenter").resolve("officehourregistrations"), serializer()),
+			cache = DiskCache(cacheDir.resolve("infocenter").resolve(user.id.toString()).resolve("officehourregistrations"), serializer()),
 			timeProvider = timeProvider
 		)
 	}

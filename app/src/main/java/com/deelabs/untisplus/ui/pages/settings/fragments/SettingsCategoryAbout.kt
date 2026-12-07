@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -50,6 +51,7 @@ private const val URL_UNTISPLUS_PRIVACY_POLICY =
 @Composable
 fun SettingsCategoryAbout(navController: NavController, viewModel: SettingsScreenViewModel) {
 	val uriHandler = LocalUriHandler.current
+	val context = LocalContext.current
 	var showUpdateCheck by remember { mutableStateOf(false) }
 
 	Preference(
@@ -183,6 +185,23 @@ fun SettingsCategoryAbout(navController: NavController, viewModel: SettingsScree
 			leadingContent = {
 				Icon(
 					painter = painterResource(R.drawable.settings_info_github),
+					contentDescription = null
+				)
+			}
+		)
+
+		Preference(
+			title = { Text(stringResource(R.string.preference_info_export_logs)) },
+			summary = { Text(stringResource(R.string.preference_info_export_logs_desc)) },
+			onClick = {
+				runCatching {
+					val intent = com.deelabs.untisplus.helpers.LogExport.createShareIntent(context)
+					context.startActivity(android.content.Intent.createChooser(intent, context.getString(R.string.preference_info_export_logs)))
+				}
+			},
+			leadingContent = {
+				Icon(
+					painter = painterResource(R.drawable.settings_info),
 					contentDescription = null
 				)
 			}

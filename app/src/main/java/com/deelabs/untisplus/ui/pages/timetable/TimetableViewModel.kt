@@ -308,10 +308,8 @@ class TimetableViewModel constructor(
 					val startDate = weekLogicService.currentWeekStartDate().plusWeeks(targetPage.toLong())
 					loadEvents(
 						startDate,
-						// Note: Right now this is a workaround to show the "last refresh" text when changing pages,
-						//  since it isn't stored after emitting the events.
-						//  For that reason the cache is queried more often than necessary.
-						if (_events.value.contains(startDate)) FromCache.ONLY else FromCache.CACHED_THEN_LOAD
+						// Always refresh so revisited weeks don't stay stale.
+						FromCache.CACHED_THEN_LOAD
 					)
 						.catch(loadingExceptionHandler)
 						.collectEvents(startDate, targetPage == pageOffset)

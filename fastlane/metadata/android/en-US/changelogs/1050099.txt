@@ -1,0 +1,5 @@
+- Add absence reason totals in Info Center and special timetable backgrounds for sick/holiday days
+- Show lesson icons for homework, exams, and lesson info
+- Refresh timetable/master data more often and fix cross-profile cache staleness
+- Add an export logs button in Settings
+- Update app icon and proxy API error handling

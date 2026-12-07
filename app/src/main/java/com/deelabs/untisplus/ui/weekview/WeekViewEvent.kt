@@ -1,13 +1,17 @@
 package com.deelabs.untisplus.ui.weekview
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +36,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
+import androidx.compose.ui.res.painterResource
+import com.deelabs.untisplus.R
+import com.deelabs.untisplus.models.PeriodItem
 import com.deelabs.untisplus.ui.common.ifNotNull
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -194,6 +201,38 @@ fun <T> WeekViewEvent(
 					.fillMaxWidth()
 					.align(Alignment.BottomCenter)
 			)
+
+			val period = event.data as? PeriodItem
+			val hasHomework = period?.originalPeriod?.homeWorks?.isNullOrEmpty() == false
+			val hasExam = period?.isExam() == true || period?.originalPeriod?.exam != null
+			val hasInfo = period?.originalPeriod?.text?.let {
+				!it.lesson.isNullOrBlank() || !it.substitution.isNullOrBlank() || !it.info.isNullOrBlank()
+			} == true
+			if (hasHomework || hasExam || hasInfo) {
+				Row(
+					horizontalArrangement = Arrangement.spacedBy(2.dp),
+					modifier = Modifier.align(Alignment.TopEnd).padding(top = 1.dp)
+				) {
+					if (hasHomework) Icon(
+						painter = painterResource(R.drawable.infocenter_homework),
+						contentDescription = null,
+						tint = textStyle.color,
+						modifier = Modifier.size(10.dp)
+					)
+					if (hasExam) Icon(
+						painter = painterResource(R.drawable.infocenter_exam),
+						contentDescription = null,
+						tint = textStyle.color,
+						modifier = Modifier.size(10.dp)
+					)
+					if (hasInfo) Icon(
+						painter = painterResource(R.drawable.all_info),
+						contentDescription = null,
+						tint = textStyle.color,
+						modifier = Modifier.size(10.dp)
+					)
+				}
+			}
 		}
 	}
 }

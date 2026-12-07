@@ -1,0 +1,5 @@
+- Abwesenheits-Summen nach Grund im Info-Center und besondere Stundenplan-Hintergründe für Krankheits-/Feiertage
+- Stundenplan-Symbole für Hausaufgaben, Prüfungen und Unterrichtsinfos
+- Stundenplan-/Stammdaten werden häufiger aktualisiert; Cache-Problem zwischen Profilen behoben
+- Schaltfläche zum Exportieren von Protokollen in den Einstellungen
+- App-Symbol und Proxy-API-Fehlerbehandlung aktualisiert

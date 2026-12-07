@@ -109,7 +109,10 @@ fun DrawerItems(
 
 	DrawerDivider()
 
-	navItemsNavigation.forEach { item ->
+	navItemsNavigation.forEachIndexed { index, item ->
+		if (item.route == AppRoutes.Settings && index > 0) {
+			DrawerDivider()
+		}
 		NavigationDrawerItem(
 			icon = { Icon(item.icon, contentDescription = null) },
 			label = { Text(item.label) },

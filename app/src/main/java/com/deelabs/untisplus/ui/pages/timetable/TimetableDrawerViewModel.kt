@@ -63,9 +63,14 @@ class TimetableDrawerViewModel constructor(
 	private val _showPersonalTimetable = MutableStateFlow(!isParent)
 	val showPersonalTimetable: StateFlow<Boolean> = _showPersonalTimetable
 
-	/** Teacher-only class register tools; parent/guardian accounts never get them. */
+	/** Teacher-only class register tools; shown for teacher accounts with class-register rights. */
 	val showClassTools: Boolean
-		get() = !isParent && Right.CLASSREGISTER in userRepository.currentUser?.userData?.rights.orEmpty()
+		get() {
+			val userData = userRepository.currentUser?.userData ?: return false
+			return !isParent
+				&& userData.elemType == ElementType.TEACHER
+				&& Right.CLASSREGISTER in userData.rights.orEmpty()
+		}
 
 	init {
 		if (children.isNotEmpty() && selectedChildId.value !in children.map { it.id })
@@ -79,7 +84,9 @@ class TimetableDrawerViewModel constructor(
 			}
 		}
 		viewModelScope.launch {
-			proxyRepository.teacherAbsencesSupported.collect { teacherAbsencesAvailable = !isParent && it }
+			proxyRepository.teacherAbsencesSupported.collect {
+				teacherAbsencesAvailable = !isParent && it && proxyRepository.canUseTeacherAbsences
+			}
 		}
 		viewModelScope.launch {
 			customLinksRepository.load()

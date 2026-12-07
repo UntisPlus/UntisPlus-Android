@@ -89,7 +89,7 @@ class NotificationSetupWorkerTest {
 
 		assertTrue(worker.doWork() is ListenableWorker.Result.Success)
 		assertEquals(listOf(firstEnd, secondStart).map(::epochMillis), alarms.triggers)
-		verify(exactly = 1) { alarms.alarmManager.cancel(any<PendingIntent>()) }
+		verify(exactly = 2) { alarms.alarmManager.cancel(any<PendingIntent>()) }
 	}
 
 	@Test
@@ -104,7 +104,7 @@ class NotificationSetupWorkerTest {
 
 		assertTrue(result is ListenableWorker.Result.Success, result.toString())
 		assertTrue(alarms.triggers.isEmpty())
-		verify(exactly = 2) { alarms.alarmManager.cancel(any<PendingIntent>()) }
+		verify(exactly = 3) { alarms.alarmManager.cancel(any<PendingIntent>()) }
 	}
 
 	@Test

@@ -40,6 +40,7 @@ import com.deelabs.untisplus.receivers.NotificationReceiver.Companion.EXTRA_STRI
 import com.deelabs.untisplus.receivers.NotificationReceiver.Companion.EXTRA_STRING_NEXT_SUBJECT_LONG
 import com.deelabs.untisplus.receivers.NotificationReceiver.Companion.EXTRA_STRING_NEXT_TEACHER
 import com.deelabs.untisplus.receivers.NotificationReceiver.Companion.EXTRA_STRING_NEXT_TEACHER_LONG
+import com.deelabs.untisplus.receivers.WakeUpAlarmReceiver
 import crocodile8.universal_cache.FromCache
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.toJavaLocalDateTime
@@ -70,6 +71,7 @@ class NotificationSetupWorker constructor(
 		const val CHANNEL_ID_BACKGROUNDERRORS = "notifications.backgrounderrors"
 		const val CHANNEL_ID_BREAKINFO = "notifications.breakinfo"
 		const val CHANNEL_ID_FIRSTLESSON = "notifications.firstlesson"
+		const val CHANNEL_ID_WAKEUP = "notifications.wakeupalarm"
 
 		fun enqueue(workManager: WorkManager, user: User) {
 			workManager.enqueue(
@@ -125,13 +127,14 @@ class NotificationSetupWorker constructor(
 				}
 
 				with(preparedItems.first().first) {
-					if (originalPeriod.startDateTime.toJavaLocalDateTime().isBefore(LocalDateTime.now(clock))) return@with
+					val firstLessonStart = originalPeriod.startDateTime.toJavaLocalDateTime()
+					if (firstLessonStart.isBefore(LocalDateTime.now(clock))) return@with
 
 					if (userSettings.notificationsBeforeFirst && preparedItems.isNotEmpty()) {
 						scheduleNotification(
 							applicationContext,
 							user.id,
-							originalPeriod.startDateTime.toJavaLocalDateTime().minusMinutes(userSettings.notificationsBeforeFirstTime.toLong()),
+							firstLessonStart.minusMinutes(userSettings.notificationsBeforeFirstTime.toLong()),
 							this,
 							true
 						)
@@ -139,8 +142,16 @@ class NotificationSetupWorker constructor(
 					} else {
 						clearNotification(
 							applicationContext,
-							originalPeriod.startDateTime.toJavaLocalDateTime().minusMinutes(userSettings.notificationsBeforeFirstTime.toLong())
+							firstLessonStart.minusMinutes(userSettings.notificationsBeforeFirstTime.toLong())
 						)
+					}
+
+					val wakeUpTime = firstLessonStart.minusMinutes(userSettings.wakeUpAlarmTime.toLong())
+					if (userSettings.wakeUpAlarmEnable) {
+						scheduleWakeUpAlarm(applicationContext, user.id, wakeUpTime, this, userSettings.wakeUpAlarmUseAlarmClock)
+						scheduledNotifications++
+					} else {
+						clearWakeUpAlarm(applicationContext, wakeUpTime)
 					}
 				}
 
@@ -283,6 +294,60 @@ class NotificationSetupWorker constructor(
 		}
 	}
 
+	private fun scheduleWakeUpAlarm(
+		context: Context,
+		userId: Long,
+		wakeUpTime: LocalDateTime,
+		firstLesson: PeriodItem,
+		useAlarmClock: Boolean
+	) {
+		val alarmManager = context.getSystemService(ALARM_SERVICE) as AlarmManager
+		val id = 200000 + wakeUpTime.toLocalTime().toSecondOfDay()
+		val intent = Intent(context, WakeUpAlarmReceiver::class.java)
+			.putExtra(WakeUpAlarmReceiver.EXTRA_INT_ID, id)
+			.putExtra(WakeUpAlarmReceiver.EXTRA_LONG_USER_ID, userId)
+			.putExtra(
+				WakeUpAlarmReceiver.EXTRA_STRING_FIRST_LESSON_TIME,
+				firstLesson.originalPeriod.startDateTime.toJavaLocalDateTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+			)
+			.putExtra(WakeUpAlarmReceiver.EXTRA_STRING_NEXT_SUBJECT, firstLesson.getShort(ElementType.SUBJECT))
+			.putExtra(WakeUpAlarmReceiver.EXTRA_STRING_NEXT_ROOM, firstLesson.getShort(ElementType.ROOM))
+
+		val pendingIntent = PendingIntent.getBroadcast(
+			context,
+			id,
+			intent,
+			FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+		)
+
+		val triggerAt = wakeUpTime.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+		val showIntent = PendingIntent.getActivity(
+			context,
+			id + 1,
+			Intent(context, com.deelabs.untisplus.activities.MainActivity::class.java),
+			FLAG_IMMUTABLE
+		)
+
+		if (useAlarmClock) {
+			alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showIntent), pendingIntent)
+		} else {
+			alarmManager.setBest(wakeUpTime, pendingIntent)
+		}
+		Log.d(LOG_TAG, "Wake-up alarm scheduled for $wakeUpTime (alarmClock=$useAlarmClock)")
+	}
+
+	private fun clearWakeUpAlarm(context: Context, wakeUpTime: LocalDateTime) {
+		val alarmManager = context.getSystemService(ALARM_SERVICE) as AlarmManager
+		val id = 200000 + wakeUpTime.toLocalTime().toSecondOfDay()
+		val pendingIntent = PendingIntent.getBroadcast(
+			context,
+			id,
+			Intent(context, WakeUpAlarmReceiver::class.java),
+			FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+		)
+		alarmManager.cancel(pendingIntent)
+	}
+
 	private fun setupNotificationChannels() {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 			val notificationManager: NotificationManager =
@@ -318,6 +383,23 @@ class NotificationSetupWorker constructor(
 					NotificationManager.IMPORTANCE_LOW
 				).apply {
 					description = applicationContext.getString(R.string.notifications_channel_firstlesson_desc)
+				},
+				NotificationChannel(
+					CHANNEL_ID_WAKEUP,
+					applicationContext.getString(R.string.notifications_channel_wakeup),
+					NotificationManager.IMPORTANCE_HIGH
+				).apply {
+					description = applicationContext.getString(R.string.notifications_channel_wakeup_desc)
+					enableVibration(true)
+					val alarmSound = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM)
+						?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+					setSound(
+						alarmSound,
+						android.media.AudioAttributes.Builder()
+							.setUsage(android.media.AudioAttributes.USAGE_ALARM)
+							.setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+							.build()
+					)
 				},
 			).forEach {
 				notificationManager.createNotificationChannel(it)

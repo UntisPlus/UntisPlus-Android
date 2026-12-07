@@ -74,9 +74,15 @@ class SettingsScreenViewModel constructor(
 
 	fun currentUserId() = userRepository.currentUser?.id
 
-	/** Whether the untis-proxy features apply to the active account. */
+	/** Whether UntisPlus-only/proxy features are available for the active account. */
 	val proxyAvailable: Boolean
-		get() = proxyRepository.isAvailable
+		get() = proxyRepository.isUntisPlusSupported
+
+	val canUseCalendar: Boolean
+		get() = proxyRepository.canUseCalendar
+
+	val canUseTimetableChanges: Boolean
+		get() = proxyRepository.canUseTimetableChanges
 
 	/** The active user's person id, for a personal (STUDENT) stream target. */
 	val proxyPersonId: Long?

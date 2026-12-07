@@ -95,6 +95,11 @@ message UserSettings {
   bool eventRemindersEnabled = 71;
   uint32 backgroundHoliday = 72 [default = 0xFF0A1F44];
   uint32 backgroundSick = 73 [default = 0xFFB1B3B4];
+  bool wakeUpAlarmEnable = 74;
+  int32 wakeUpAlarmTime = 75 [default = 60];
+  bool wakeUpAlarmUseAlarmClock = 76 [default = true];
+  bool wakeUpAlarmSound = 77 [default = true];
+  bool wakeUpAlarmVibrate = 78 [default = true];
 }
 
 message GlobalSettings {

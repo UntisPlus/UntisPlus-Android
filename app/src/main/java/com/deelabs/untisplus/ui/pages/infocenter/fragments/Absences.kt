@@ -4,12 +4,16 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.deelabs.untisplus.R
 import com.deelabs.untisplus.api.model.untis.Person
 import com.deelabs.untisplus.api.model.untis.absence.StudentAbsence
@@ -54,6 +59,7 @@ fun InfoCenterAbsences(
 								val visibleAbsences = absences.filter {
 									selectedChildId == null || it.studentId == selectedChildId
 								}
+								val totals = remember(visibleAbsences) { calculateAbsenceTotals(visibleAbsences) }
 								if (visibleAbsences.isEmpty()) {
 									Text(
 										text = stringResource(R.string.infocenter_absences_empty),
@@ -65,6 +71,33 @@ fun InfoCenterAbsences(
 										horizontalAlignment = Alignment.CenterHorizontally,
 										modifier = Modifier.fillMaxSize()
 									) {
+										if (totals.isNotEmpty()) {
+											item {
+												Column(
+													modifier = Modifier
+														.fillMaxWidth()
+														.padding(horizontal = 16.dp, vertical = 8.dp)
+												) {
+													Text(
+														text = stringResource(R.string.infocenter_absences_totals_title),
+														style = MaterialTheme.typography.titleMedium
+													)
+													Spacer(Modifier.height(4.dp))
+													totals.forEach { total ->
+														val reason = total.reason.ifBlank {
+															stringResource(R.string.infocenter_absence_reason_unknown)
+														}
+														Text(
+															text = stringResource(
+																R.string.infocenter_absences_total,
+																reason.replaceFirstChar { it.uppercase() },
+																formatAbsenceDuration(total.minutes)
+															)
+														)
+													}
+												}
+											}
+										}
 										items(visibleAbsences) { absence ->
 											AbsenceItem(
 												item = absence,
@@ -94,6 +127,18 @@ fun InfoCenterAbsences(
 				editing = null
 			}
 		)
+	}
+}
+
+@Composable
+private fun formatAbsenceDuration(minutes: Long): String {
+	val hours = minutes / 60
+	val remainingMinutes = minutes % 60
+	return when {
+		hours > 0 && remainingMinutes > 0 ->
+			stringResource(R.string.infocenter_absences_duration_hours_minutes, hours, remainingMinutes)
+		hours > 0 -> stringResource(R.string.infocenter_absences_duration_hours, hours)
+		else -> stringResource(R.string.infocenter_absences_duration_minutes, remainingMinutes)
 	}
 }
 

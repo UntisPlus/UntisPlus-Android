@@ -112,6 +112,11 @@
     <string name="infocenter_absence_reason_unknown">Unknown</string>
     <string name="infocenter_absences_empty">No absences</string>
 	<string name="infocenter_absences_timerange">%1$s - %2$s</string>
+    <string name="infocenter_absences_totals_title">Totals by reason</string>
+    <string name="infocenter_absences_total">%1$s: %2$s</string>
+    <string name="infocenter_absences_duration_hours_minutes">%1$dh %2$dm</string>
+    <string name="infocenter_absences_duration_hours">%1$dh</string>
+    <string name="infocenter_absences_duration_minutes">%1$dm</string>
     <string name="infocenter_absences_filter_only_unexcused">Show unexcused only</string>
     <string name="infocenter_absences_filter_sort">Sort order</string>
     <string name="infocenter_absences_filter_oldest_first">Oldest first</string>
@@ -280,6 +285,8 @@
     <string name="preference_background_exam">Lessons with tests</string>
     <string name="preference_background_exam_past">Past lessons with tests</string>
     <string name="preference_background_future">Future day background</string>
+    <string name="preference_background_holiday">Holiday day background</string>
+    <string name="preference_background_sick">Sick day background</string>
     <string name="preference_background_irregular">Irregular lessons</string>
     <string name="preference_background_irregular_past">Past irregular lessons</string>
     <string name="preference_background_past">Past day background</string>

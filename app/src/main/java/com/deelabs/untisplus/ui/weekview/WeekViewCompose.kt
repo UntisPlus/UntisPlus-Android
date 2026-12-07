@@ -51,11 +51,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -65,7 +68,11 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -95,6 +102,11 @@ private class EventDataModifier(
 }
 
 private fun Modifier.eventData(event: Event<*>) = this.then(EventDataModifier(event))
+
+data class SpecialDay(
+	val color: Color,
+	val label: String,
+)
 
 private val dayNameFormat = DateTimeFormatter.ofPattern("EEE")
 private val dayDateFormat = DateTimeFormatter.ofPattern("d. MMM")
@@ -357,7 +369,8 @@ fun DrawScope.weekViewBackground(
 ) {
 	val dayWidth = size.width / numDays
 
-	repeat(numDays) {
+	repeat(numDays) { index ->
+		val date = startDate.plusDays(index.toLong())
 		val fraction = ChronoUnit.MINUTES.between(
 			startTime,
 			currentTime.toLocalTime()
@@ -367,14 +380,28 @@ fun DrawScope.weekViewBackground(
 		drawVerticalSplitRect(
 			topColor = pastBackgroundColor,
 			bottomColor = futureBackgroundColor,
-			topLeft = Offset(it * dayWidth, 0f),
+			topLeft = Offset(index * dayWidth, 0f),
 			size = Size(dayWidth, size.height),
 			division = when {
-				startDate.plusDays(it.toLong()).isAfter(currentTime.toLocalDate()) -> 0f
-				startDate.plusDays(it.toLong()).isEqual(currentTime.toLocalDate()) -> fraction
+				date.isAfter(currentTime.toLocalDate()) -> 0f
+				date.isEqual(currentTime.toLocalDate()) -> fraction
 				else -> 1f
 			}
 		)
+	}
+}
+
+fun DrawScope.weekViewSpecialDays(
+	numDays: Int = 5,
+	startDate: LocalDate,
+	specialDays: Map<LocalDate, Color>,
+) {
+	val dayWidth = size.width / numDays
+
+	specialDays.forEach { (date, color) ->
+		val dayIndex = ChronoUnit.DAYS.between(startDate, date).toInt()
+		if (dayIndex in 0 until numDays)
+			drawRect(color, topLeft = Offset(dayIndex * dayWidth, 0f), size = Size(dayWidth, size.height))
 	}
 }
 
@@ -486,6 +513,7 @@ fun <T> WeekViewContent(
 	indicatorColor: Color,
 	pastBackgroundColor: Color,
 	futureBackgroundColor: Color,
+	specialDays: Map<LocalDate, SpecialDay> = emptyMap(),
 	dividerColor: Color = MaterialTheme.colorScheme.outline,
 	dividerWidth: Float = Stroke.HairlineWidth,
 	currentTime: LocalDateTime = LocalDateTime.now(),
@@ -495,6 +523,14 @@ fun <T> WeekViewContent(
 	// TODO: Display indicator if there are more events than can be displayed
 	//val minEventWidth = 24.dp
 	val maxSimultaneous = 100//(dayWidth.toFloat() / minEventWidth.toPx()).toInt()
+
+	val textMeasurer = rememberTextMeasurer()
+	val specialDayLabelStyle = MaterialTheme.typography.bodyLarge + LocalWeekViewEventStyle.current.lessonNameStyle
+	val specialDayTextStyles = mutableMapOf<LocalDate, TextStyle>()
+	specialDays.forEach { (date, specialDay) ->
+		specialDayTextStyles[date] = EventStyle.Custom(specialDay.color).textStyle()
+	}
+	val specialDayBackgrounds = specialDays.mapValues { it.value.color }
 
 	arrangeEvents(events, maxSimultaneous)
 
@@ -508,6 +544,8 @@ fun <T> WeekViewContent(
 		},
 		modifier = modifier
 			.drawWithContent {
+				val dayWidth = size.width / numDays
+
 				weekViewBackground(
 					numDays = numDays,
 					startDate = startDate,
@@ -527,7 +565,48 @@ fun <T> WeekViewContent(
 					dividerWidth = dividerWidth
 				)
 
+				weekViewSpecialDays(numDays, startDate, specialDayBackgrounds)
+
 				drawContent()
+
+				specialDays.forEach { (date, specialDay) ->
+					val dayIndex = ChronoUnit.DAYS.between(startDate, date).toInt()
+					if (dayIndex !in 0 until numDays) return@forEach
+
+					val textStyle = specialDayLabelStyle + (specialDayTextStyles[date] ?: TextStyle())
+					val textLayout = textMeasurer.measure(
+						specialDay.label,
+						textStyle,
+						overflow = TextOverflow.Visible,
+						softWrap = false
+					)
+					val chipWidth = textLayout.size.width + 8.dp.toPx()
+					val chipHeight = textLayout.size.height + 4.dp.toPx()
+
+					translate(dayIndex * dayWidth, 0f) {
+						rotate(90f, Offset.Zero) {
+							translate(
+								(dayWidth - chipHeight) / 2,
+								-(dayWidth + chipWidth) / 2
+							) {
+								drawRoundRect(
+									color = specialDay.color.copy(alpha = 1f),
+									size = Size(chipWidth, chipHeight),
+									cornerRadius = CornerRadius(4.dp.toPx())
+								)
+								translate(4.dp.toPx(), 2.dp.toPx()) {
+									drawText(
+										textMeasurer,
+										text = specialDay.label,
+										style = textStyle,
+										overflow = TextOverflow.Visible,
+										softWrap = false
+									)
+								}
+							}
+						}
+					}
+				}
 
 				weekViewIndicator(
 					numDays = numDays,
@@ -584,6 +663,7 @@ fun <T> WeekViewContent(
 fun <T> WeekViewCompose(
 	events: Map<LocalDate, List<Event<T>>>,
 	holidays: List<Holiday>,
+	absenceReasons: Map<LocalDate, String> = emptyMap(),
 	loading: Boolean? = false,
 	weekLogicService: WeekLogicService,
 	onPageChange: suspend (pageIndex: Int) -> Unit,
@@ -773,17 +853,46 @@ fun <T> WeekViewCompose(
 						}
 					}
 
-					val holidayEvents = remember {
-						holidays.filter { holiday ->
-							visibleStartDate.isBefore(holiday.end) && visibleStartDate.plusDays(displayDays.toLong())
-								.isAfter(holiday.start)
-						}.flatMap {
-							(it.start..it.end).map { date ->
-								Event<T>(
-									title = it.title,
-									eventStyle = it.colorScheme,
-									start = date.atTime(startTime),
-									end = date.atTime(endTime)
+					val visibleEndExclusive = visibleStartDate.plusDays(displayDays.toLong())
+					val visibleAbsenceReasons = remember(absenceReasons, visibleStartDate, visibleEndExclusive) {
+						absenceReasons.filterKeys { date ->
+							date >= visibleStartDate && date < visibleEndExclusive
+						}
+					}
+					val unknownReason = stringResource(R.string.infocenter_absence_reason_unknown)
+
+					val specialDays = remember(
+						holidays,
+						visibleStartDate,
+						visibleEndExclusive,
+						visibleAbsenceReasons,
+						unknownReason,
+						colorScheme.holidayBackgroundColor,
+						colorScheme.sickBackgroundColor,
+					) {
+						buildMap<LocalDate, SpecialDay> {
+							holidays
+								.filter { holiday ->
+									visibleStartDate.isBefore(holiday.end) && visibleEndExclusive.isAfter(holiday.start)
+								}
+								.flatMap { holiday ->
+									(holiday.start..holiday.end)
+										.filter { date ->
+											date >= visibleStartDate && date < visibleEndExclusive
+										}
+										.map { date -> date to holiday.title.toString() }
+								}
+								.forEach { (date, title) ->
+									put(date, SpecialDay(colorScheme.holidayBackgroundColor, title))
+								}
+
+							visibleAbsenceReasons.forEach { (date, reason) ->
+								put(
+									date,
+									SpecialDay(
+										colorScheme.sickBackgroundColor,
+										reason.ifBlank { unknownReason }.replaceFirstChar { it.uppercase() }
+									)
 								)
 							}
 						}
@@ -810,7 +919,7 @@ fun <T> WeekViewCompose(
 							events = events.getOrDefault(
 								if (focused != null) weekStartForDate(visibleStartDate) else visibleStartDate,
 								emptyList()
-							) + holidayEvents,
+							),
 							eventContent = eventContent,
 							currentTime = currentTime,
 							startDate = visibleStartDate,
@@ -824,6 +933,7 @@ fun <T> WeekViewCompose(
 							indicatorColor = colorScheme.indicatorColor,
 							pastBackgroundColor = colorScheme.pastBackgroundColor,
 							futureBackgroundColor = colorScheme.futureBackgroundColor,
+							specialDays = specialDays,
 							modifier = Modifier
 								.fillMaxHeight()
 								.onGloballyPositioned { contentHeight = it.size.height }
@@ -878,7 +988,9 @@ fun <T> WeekViewCompose(
 data class WeekViewColorScheme(
 	val pastBackgroundColor: Color,
 	val futureBackgroundColor: Color,
-	val indicatorColor: Color
+	val indicatorColor: Color,
+	val holidayBackgroundColor: Color = DefaultLessonColors.Holiday,
+	val sickBackgroundColor: Color = DefaultLessonColors.Sick,
 ) {
 	companion object {
 		//@Composable
@@ -887,16 +999,14 @@ data class WeekViewColorScheme(
 			return WeekViewColorScheme(
 				pastBackgroundColor = Color(0x40808080),
 				futureBackgroundColor = Color.Transparent,
-				indicatorColor = Color.White
+				indicatorColor = Color.White,
+				holidayBackgroundColor = DefaultLessonColors.Holiday,
+				sickBackgroundColor = DefaultLessonColors.Sick,
 			)
 		}
 
 		fun default(colorScheme: ColorScheme): WeekViewColorScheme {
-			return WeekViewColorScheme(
-				pastBackgroundColor = Color(0x40808080),
-				futureBackgroundColor = Color.Transparent,
-				indicatorColor = Color.White
-			)
+			return default()
 		}
 	}
 }

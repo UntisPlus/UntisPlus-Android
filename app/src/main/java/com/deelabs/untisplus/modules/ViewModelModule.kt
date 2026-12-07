@@ -35,6 +35,7 @@ val viewModelModule = module {
 			importedCalendarRepository = get(),
 			userRepository = get(),
 			timetableRepository = get(),
+			infoCenterRepository = get(),
 			masterDataRepository = get(),
 			timetableChangeBus = get(),
 			clock = get(),

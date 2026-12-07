@@ -67,6 +67,8 @@ class SettingsScreenViewModel constructor(
 			clearBackgroundIrregularPast()
 			clearBackgroundCancelled()
 			clearBackgroundCancelledPast()
+			clearBackgroundHoliday()
+			clearBackgroundSick()
 		}
 	}
 

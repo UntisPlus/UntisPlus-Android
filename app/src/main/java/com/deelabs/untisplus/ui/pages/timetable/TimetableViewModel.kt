@@ -24,6 +24,7 @@ import com.deelabs.untisplus.data.database.entities.User
 import com.deelabs.untisplus.data.database.entities.getDisplayedName
 import com.deelabs.untisplus.data.database.entities.ImportedCalendarEventEntity
 import com.deelabs.untisplus.data.repository.ImportedCalendarRepository
+import com.deelabs.untisplus.data.repository.InfoCenterRepository
 import com.deelabs.untisplus.data.repository.MasterDataRepository
 import com.deelabs.untisplus.data.repository.TimetableChangeBus
 import com.deelabs.untisplus.data.repository.TimetableRepository
@@ -80,6 +81,7 @@ class TimetableViewModel constructor(
 	private val importedCalendarRepository: ImportedCalendarRepository,
 	internal val userRepository: UserRepository,
 	internal val timetableRepository: TimetableRepository,
+	internal val infoCenterRepository: InfoCenterRepository,
 	internal val masterDataRepository: MasterDataRepository,
 	internal val timetableChangeBus: TimetableChangeBus,
 	internal val clock: Clock,
@@ -122,6 +124,9 @@ class TimetableViewModel constructor(
 
 	private val _holidays = MutableStateFlow<List<Holiday>>(emptyList())
 	val holidays: StateFlow<List<Holiday>> = _holidays
+
+	private val _absenceReasonsByDate = MutableStateFlow<Map<LocalDate, String>>(emptyMap())
+	val absenceReasonsByDate: StateFlow<Map<LocalDate, String>> = _absenceReasonsByDate
 
 	private val _lastRefresh = MutableStateFlow<Instant?>(null)
 	val lastRefresh: StateFlow<Instant?> = _lastRefresh
@@ -181,6 +186,8 @@ class TimetableViewModel constructor(
 	private var showImportedEvents = true
 
 	companion object {
+		private const val ABSENCE_CACHE_MAX_AGE = 60 * 60 * 1000L
+
 		// Error codes that indicate the stored credentials/session are no longer valid
 		private val SESSION_ERROR_CODES = setOf(
 			UntisErrorCode.INVALID_PASSWORD,
@@ -233,6 +240,8 @@ class TimetableViewModel constructor(
 					pastBackgroundColor = Color(userSettings.backgroundPast),
 					futureBackgroundColor = Color(userSettings.backgroundFuture),
 					indicatorColor = Color(userSettings.marker),
+					holidayBackgroundColor = Color(userSettings.backgroundHoliday),
+					sickBackgroundColor = Color(userSettings.backgroundSick),
 				)
 				_weekViewEventStyle.value = WeekViewEventStyle(
 					padding = userSettings.timetableItemPadding,
@@ -306,6 +315,7 @@ class TimetableViewModel constructor(
 					)
 						.catch(loadingExceptionHandler)
 						.collectEvents(startDate, targetPage == pageOffset)
+					loadAbsenceReasons(startDate)
 				}
 			}.awaitAll()
 			loading = false
@@ -317,6 +327,7 @@ class TimetableViewModel constructor(
 		loadEvents(startDate, FromCache.NEVER)
 			.catch(loadingExceptionHandler)
 			.collectEvents(startDate)
+		loadAbsenceReasons(startDate, FromCache.NEVER)
 	}
 
 	fun dismissSessionError() {
@@ -358,6 +369,56 @@ class TimetableViewModel constructor(
 
 	suspend fun onZoom(zoomLevel: Float) {
 		userSettingsRepository.updateSettings { timetableZoomLevel = zoomLevel }
+	}
+
+	/** Loads own absences for the visible week so the timetable can mark absence days. */
+	private suspend fun loadAbsenceReasons(
+		startDate: LocalDate,
+		fromCache: FromCache = FromCache.CACHED_THEN_LOAD,
+	) {
+		val studentId = absenceStudentId()
+		val endDate = startDate.plusDays((maxOf(numDays.value, 7) - 1).toLong())
+
+		infoCenterRepository.absencesSource()
+			.get(
+				InfoCenterRepository.AbsencesParams(
+					startDate = startDate.toKotlinLocalDate(),
+					endDate = endDate.toKotlinLocalDate(),
+				),
+				fromCache = fromCache,
+				maxAge = ABSENCE_CACHE_MAX_AGE,
+				additionalKey = currentUser.id
+			)
+			.catch { throwable ->
+				Log.e("TimetableViewModel", "Failed to load absences for day backgrounds", throwable)
+			}
+			.collect { absences ->
+				val reasonsByDate = absences
+					.filter { absence -> studentId?.let { absence.studentId == it } ?: absence.owner }
+					.flatMap { absence ->
+						val reason = absence.absenceReason.trim()
+						val firstDate = absence.startDateTime.toJavaLocalDateTime().toLocalDate()
+						val lastDate = absence.endDateTime.toJavaLocalDateTime().toLocalDate()
+						(if (firstDate <= lastDate) generateSequence(firstDate) { date ->
+							if (date < lastDate) date.plusDays(1) else null
+						} else emptySequence()).map { it to reason }
+					}
+					.groupBy({ it.first }, { it.second })
+					.mapValues { (_, reasons) ->
+						reasons.filter { it.isNotBlank() }.distinct().joinToString(", ")
+					}
+
+				_absenceReasonsByDate.update { current ->
+					current.filterKeys { date -> date !in startDate..endDate } + reasonsByDate
+				}
+			}
+	}
+
+	private fun absenceStudentId(): Long? {
+		requestedElement?.takeIf { it.type == ElementType.STUDENT }?.id?.takeIf { it > 0 }?.let { return it }
+		_personalElement.value?.takeIf { it.type == ElementType.STUDENT }?.id?.takeIf { it > 0 }?.let { return it }
+		return currentUser.userData.elemId
+			.takeIf { currentUser.userData.elemType == ElementType.STUDENT && it > 0 }
 	}
 
 	private suspend fun loadEvents(startDate: LocalDate, fromCache: FromCache): Flow<CachedSourceResult<List<Period>>> {

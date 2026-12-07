@@ -93,6 +93,8 @@ message UserSettings {
   map<string, string> infocenterMessageNotificationsSeen = 69;
   bool infocenterMessageNotificationsInitialized = 70;
   bool eventRemindersEnabled = 71;
+  uint32 backgroundHoliday = 72 [default = 0xFF0A1F44];
+  uint32 backgroundSick = 73 [default = 0xFFB1B3B4];
 }
 
 message GlobalSettings {

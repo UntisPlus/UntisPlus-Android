@@ -35,6 +35,8 @@ fun SettingsCategoryStyling(viewModel: SettingsScreenViewModel) {
 	//val defaultBackgroundIrregularPast = EventColor.ThemeTertiary.pastColor()
 	val defaultBackgroundCancelled = DefaultLessonColors.Cancelled
 	//val defaultBackgroundCancelledPast = EventColor.ThemeSecondary.pastColor()
+	val defaultBackgroundHoliday = DefaultLessonColors.Holiday
+	val defaultBackgroundSick = DefaultLessonColors.Sick
 
 	PreferenceGroup(stringResource(id = R.string.preference_category_styling_colors)) {
 		ColorPreference(
@@ -60,6 +62,26 @@ fun SettingsCategoryStyling(viewModel: SettingsScreenViewModel) {
 			settingsRepository = viewModel.userSettingsRepository,
 			value = { it.marker.withDefault(it.hasMarker(), it.defaultInstanceForType.marker) },
 			onValueChange = { marker = it ?: run { clearMarker(); return@ColorPreference }},
+			defaultColorLabel = stringResource(R.string.preferences_default_color)
+		)
+
+		ColorPreference(
+			title = { Text(stringResource(R.string.preference_background_holiday)) },
+			showAlphaSlider = true,
+			settingsRepository = viewModel.userSettingsRepository,
+			value = { it.backgroundHoliday.withDefault(it.hasBackgroundHoliday(), defaultBackgroundHoliday.toArgb()) },
+			onValueChange = { backgroundHoliday = it ?: run { clearBackgroundHoliday(); return@ColorPreference } },
+			defaultColor = defaultBackgroundHoliday,
+			defaultColorLabel = stringResource(R.string.preferences_default_color)
+		)
+
+		ColorPreference(
+			title = { Text(stringResource(R.string.preference_background_sick)) },
+			showAlphaSlider = true,
+			settingsRepository = viewModel.userSettingsRepository,
+			value = { it.backgroundSick.withDefault(it.hasBackgroundSick(), defaultBackgroundSick.toArgb()) },
+			onValueChange = { backgroundSick = it ?: run { clearBackgroundSick(); return@ColorPreference } },
+			defaultColor = defaultBackgroundSick,
 			defaultColorLabel = stringResource(R.string.preferences_default_color)
 		)
 	}

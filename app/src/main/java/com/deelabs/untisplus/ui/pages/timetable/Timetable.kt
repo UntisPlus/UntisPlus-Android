@@ -85,6 +85,7 @@ fun Timetable(
 	val hourList by viewModel.hourList.collectAsStateWithLifecycle()
 	val events by viewModel.events.collectAsStateWithLifecycle()
 	val holidays by viewModel.holidays.collectAsStateWithLifecycle()
+	val absenceReasonsByDate by viewModel.absenceReasonsByDate.collectAsStateWithLifecycle()
 	val lastRefresh by viewModel.lastRefresh.collectAsStateWithLifecycle()
 	val weekViewColorScheme by viewModel.weekViewColorScheme.collectAsStateWithLifecycle()
 	val weekViewScale by viewModel.weekViewScale.collectAsStateWithLifecycle()
@@ -253,6 +254,7 @@ fun Timetable(
 						WeekViewCompose(
 							events = events,
 							holidays = holidays,
+							absenceReasons = absenceReasonsByDate,
 							numDays = displayDays,
 							loading = if (viewModel.loading) true else null,
 							weekLogicService = viewModel.weekLogicService,

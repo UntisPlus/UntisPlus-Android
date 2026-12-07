@@ -1,0 +1,3 @@
+- Add customizable wake-up alarm before first lesson
+- Show homework/exam/info indicators on lesson cards
+- Hide UntisPlus-only features when API/capability is unavailable

@@ -55,7 +55,7 @@ fun NavGraphBuilder.infoCenterNav(
             children = viewModel.children,
             selectedChildId = selectedEventChildId,
             onSelectChild = { selectedEventChildId = it },
-            proxyAvailable = viewModel.proxyAvailable,
+            proxyAvailable = viewModel.canUseHomeworkFlags,
             onSetHomeworkDone = viewModel::setHomeworkDone
         )
     }
@@ -69,7 +69,7 @@ fun NavGraphBuilder.infoCenterNav(
 		val absencesState by viewModel.absencesState.collectAsStateWithLifecycle()
         InfoCenterAbsences(
             uiState = absencesState,
-            proxyAvailable = viewModel.proxyAvailable,
+            proxyAvailable = viewModel.canUseAbsenceNotes,
             children = viewModel.children,
             onSetNote = viewModel::setAbsenceNote
         )

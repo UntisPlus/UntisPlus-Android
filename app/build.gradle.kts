@@ -19,7 +19,7 @@ plugins {
 // Version override for the release workflow. Debug builds use their own
 // dev channel version and embed the current git commit so the app can compare
 // itself against the UntisPlus dev branch.
-val versionNameValue = "v1.5.0"
+val versionNameValue = "v1.5.1"
 val devVersionNameValue = "$versionNameValue-dev"
 
 // Use the provider API so the external process and its output are tracked by the

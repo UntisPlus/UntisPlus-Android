@@ -88,9 +88,15 @@ class InfoCenterViewModel constructor(
 
 	val selectedChildId: StateFlow<Long?> = childSelectionRepository.selectedChildId
 
-	/** Whether the untis-proxy features (homework flags, absence notes) apply. */
+	/** Whether UntisPlus-only proxy features apply (general compatibility). */
 	val proxyAvailable: Boolean
-		get() = proxyRepository.isAvailable
+		get() = proxyRepository.isUntisPlusSupported
+
+	val canUseHomeworkFlags: Boolean
+		get() = proxyRepository.canUseHomeworkFlags
+
+	val canUseAbsenceNotes: Boolean
+		get() = proxyRepository.canUseAbsenceNotes
 
 	/**
 	 * Optimistic local overlay of homework "done" flags so the checkbox flips
@@ -109,7 +115,7 @@ class InfoCenterViewModel constructor(
 		if (isParent && childSelectionRepository.selectedChildId.value !in children.map { it.id })
 			childSelectionRepository.selectChild(children.first().id)
 
-		if (proxyAvailable) {
+		if (canUseHomeworkFlags || canUseAbsenceNotes) {
 			viewModelScope.launch { loadProxyState() }
 		}
 	}
@@ -134,8 +140,8 @@ class InfoCenterViewModel constructor(
 	}
 
 	private suspend fun loadProxyState() {
-		loadHomeworkFlags()
-		loadAbsenceNotes()
+		if (canUseHomeworkFlags) loadHomeworkFlags()
+		if (canUseAbsenceNotes) loadAbsenceNotes()
 	}
 
 	private suspend fun loadHomeworkFlags() {
@@ -297,7 +303,7 @@ class InfoCenterViewModel constructor(
 
 	/** Toggles a homework "done" flag via the proxy, optimistically. */
 	fun setHomeworkDone(item: HomeWork, done: Boolean) {
-		if (!proxyRepository.isAvailable) return
+		if (!proxyRepository.canUseHomeworkFlags) return
 		homeworkDoneOverrides.update { it + (item.id to done) }
 		viewModelScope.launch {
 			runCatching { proxyRepository.setHomeworkDone(item.id, done) }
@@ -333,7 +339,7 @@ class InfoCenterViewModel constructor(
 
 	/** Saves (or clears, when blank) an absence note via the proxy, optimistically. */
 	fun setAbsenceNote(item: StudentAbsence, note: String) {
-		if (!proxyRepository.isAvailable) return
+		if (!proxyRepository.canUseAbsenceNotes) return
 		val trimmed = note.trim()
 		absenceNoteOverrides.update { it + (item.id to trimmed.ifEmpty { null }) }
 		viewModelScope.launch {

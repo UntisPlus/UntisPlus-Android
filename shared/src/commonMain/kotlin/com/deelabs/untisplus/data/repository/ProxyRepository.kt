@@ -93,9 +93,62 @@ class ProxyRepository constructor(
 		.map { it.supported }
 		.stateIn(repositoryScope, SharingStarted.Eagerly, false)
 
-	/** Whether proxy-only features apply to the current user. */
+	/** Whether the current user is configured to use an UntisPlus/proxy API. */
 	val isAvailable: Boolean
 		get() = currentUserProvider.currentUser?.usesUntisPlusProxy == true
+
+	/**
+	 * Whether the configured API passed the UntisPlus compatibility check.
+	 * Features that depend on UntisPlus-only endpoints should be hidden unless this is true.
+	 * For existing proxy-configured users that have not been checked yet, fall back to
+	 * proxy configuration to avoid hiding features before the next login/probe.
+	 */
+	val isUntisPlusSupported: Boolean
+		get() = compatibilityStore.snapshot.value.let { snapshot ->
+			when {
+				snapshot.supported -> true
+				snapshot.checked -> false
+				else -> isAvailable
+			}
+		}
+
+	/**
+	 * Per-feature capability check. If the proxy reports capabilities, the named capability
+	 * (or any of [aliases]) must be effective. If the proxy doesn't report this capability
+	 * (older proxy / unknown key), fall back to general UntisPlus support.
+	 */
+	fun hasCapability(vararg keys: String): Boolean {
+		val snapshot = compatibilityStore.snapshot.value
+		val me = snapshot.me ?: return isUntisPlusSupported
+		if (me.capabilities.isEmpty() && me.effective.isEmpty()) return isUntisPlusSupported
+		val candidates = keys.toList()
+		val matched = candidates.firstNotNullOfOrNull { key -> me.capabilities[key] }
+		if (matched != null) return matched.effective
+		// Some proxies may only expose effective key list.
+		if (candidates.any { it in me.effective }) return true
+		// Capability known by server in some other form? don't hide based on guess.
+		return if (me.capabilities.keys.any { cap -> candidates.any { cap.equals(it, ignoreCase = true) } }) {
+			candidates.any { key -> me.capabilities.entries.any { it.key.equals(key, true) && it.value.effective } }
+		} else {
+			isUntisPlusSupported
+		}
+	}
+
+	val canUseCalendar: Boolean
+		get() = isUntisPlusSupported && hasCapability("calendar", "calendar_subscription", "calendar_subscriptions")
+
+	val canUseTimetableChanges: Boolean
+		get() = isUntisPlusSupported && hasCapability("timetable_changes", "change_notifications", "notifications", "stream", "timetable_stream")
+
+	val canUseHomeworkFlags: Boolean
+		get() = isUntisPlusSupported && hasCapability("homework", "homework_flags")
+
+	val canUseAbsenceNotes: Boolean
+		get() = isUntisPlusSupported && hasCapability("absence_notes", "absence_note", "absences")
+
+	// Teacher absences availability is driven by the /me compatibility probe; capability key names vary by proxy.
+	val canUseTeacherAbsences: Boolean
+		get() = isUntisPlusSupported
 
 	// --- §8 meta ---
 

@@ -48,7 +48,7 @@ fun SettingsCategoryTimetable(navController: NavController, viewModel: SettingsS
 		onValueChange = { timetableShowImportedCalendars = it }
 	)
 
-	if (viewModel.proxyAvailable) {
+	if (viewModel.canUseCalendar) {
 		Preference(
 			title = { Text(stringResource(R.string.preference_timetable_calendar_manage)) },
 			summary = { Text(stringResource(R.string.preference_timetable_calendar_subscription_desc)) },

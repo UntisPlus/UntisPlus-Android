@@ -204,6 +204,66 @@ fun SettingsCategoryNotifications(navController: NavController, viewModel: Setti
 		)
 	}
 
+	PreferenceGroup(stringResource(R.string.preference_category_notifications_wakeup)) {
+		SwitchPreference(
+			title = { Text(stringResource(R.string.preference_wakeup_alarm_enable)) },
+			summary = { Text(stringResource(R.string.preference_wakeup_alarm_enable_desc)) },
+			enabledCondition = { it.notificationsEnable },
+			settingsRepository = viewModel.userSettingsRepository,
+			value = { it.wakeUpAlarmEnable },
+			onValueChange = {
+				wakeUpAlarmEnable = it
+				enqueueNotificationSetup()
+			}
+		)
+
+		NumericInputPreference(
+			title = { Text(stringResource(R.string.preference_wakeup_alarm_time)) },
+			unit = stringResource(R.string.preference_notifications_first_lesson_time_unit),
+			enabledCondition = { it.notificationsEnable && it.wakeUpAlarmEnable },
+			settingsRepository = viewModel.userSettingsRepository,
+			value = { it.wakeUpAlarmTime },
+			onValueChange = {
+				wakeUpAlarmTime = it
+				enqueueNotificationSetup()
+			}
+		)
+
+		SwitchPreference(
+			title = { Text(stringResource(R.string.preference_wakeup_alarm_use_alarm_clock)) },
+			summary = { Text(stringResource(R.string.preference_wakeup_alarm_use_alarm_clock_desc)) },
+			enabledCondition = { it.notificationsEnable && it.wakeUpAlarmEnable },
+			settingsRepository = viewModel.userSettingsRepository,
+			value = { it.wakeUpAlarmUseAlarmClock },
+			onValueChange = {
+				wakeUpAlarmUseAlarmClock = it
+				enqueueNotificationSetup()
+			}
+		)
+
+		SwitchPreference(
+			title = { Text(stringResource(R.string.preference_wakeup_alarm_sound)) },
+			summary = { Text(stringResource(R.string.preference_wakeup_alarm_sound_desc)) },
+			enabledCondition = { it.notificationsEnable && it.wakeUpAlarmEnable },
+			settingsRepository = viewModel.userSettingsRepository,
+			value = { it.wakeUpAlarmSound },
+			onValueChange = {
+				wakeUpAlarmSound = it
+			}
+		)
+
+		SwitchPreference(
+			title = { Text(stringResource(R.string.preference_wakeup_alarm_vibrate)) },
+			summary = { Text(stringResource(R.string.preference_wakeup_alarm_vibrate_desc)) },
+			enabledCondition = { it.notificationsEnable && it.wakeUpAlarmEnable },
+			settingsRepository = viewModel.userSettingsRepository,
+			value = { it.wakeUpAlarmVibrate },
+			onValueChange = {
+				wakeUpAlarmVibrate = it
+			}
+		)
+	}
+
 	PreferenceGroup(stringResource(R.string.preference_category_notifications_infocenter)) {
 		SwitchPreference(
 			title = { Text(stringResource(R.string.preference_notifications_infocenter)) },
@@ -241,7 +301,7 @@ fun SettingsCategoryNotifications(navController: NavController, viewModel: Setti
 		)
 	}
 
-	if (viewModel.proxyAvailable) {
+	if (viewModel.canUseTimetableChanges) {
 		val streamTargetSetting by remember {
 			viewModel.userSettingsRepository.getSettings().map {
 				it.timetableChangeStreamTargetType to it.timetableChangeStreamTargetId

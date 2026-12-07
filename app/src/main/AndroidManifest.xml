@@ -143,6 +143,8 @@
 
 		<receiver android:name=".receivers.NotificationReceiver" />
 
+		<receiver android:name=".receivers.WakeUpAlarmReceiver" android:exported="false" />
+
 		<receiver android:name=".receivers.AutoMuteReceiver" />
 
 		<service

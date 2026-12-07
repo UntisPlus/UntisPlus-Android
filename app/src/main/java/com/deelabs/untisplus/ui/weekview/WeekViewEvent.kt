@@ -211,7 +211,7 @@ fun <T> WeekViewEvent(
 			if (hasHomework || hasExam || hasInfo) {
 				Row(
 					horizontalArrangement = Arrangement.spacedBy(2.dp),
-					modifier = Modifier.align(Alignment.TopEnd).padding(top = 1.dp)
+					modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 1.dp)
 				) {
 					if (hasHomework) Icon(
 						painter = painterResource(R.drawable.infocenter_homework),

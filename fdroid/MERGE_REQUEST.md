@@ -46,7 +46,7 @@ Verified for this release:
 
 - `./scripts/check-foss.sh` passed on the pinned source.
 - `./gradlew :app:testDebugUnitTest` passed.
-- The GitHub release workflow built a signed APK and AAB with JDK 21 and SDK 36 from the same source commit.
+- The GitHub release workflow built a signed APK and AAB with JDK 21 and SDK 36 from the v1.6.0 release source.
 - `fdroid readmeta`, `fdroid lint` and `fdroid checkupdates` pass with fdroidserver 2.4.6 and the current `fdroiddata` category/anti-feature config.
 - No Google dependency-info block is present in the APK or AAB.
 

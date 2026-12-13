@@ -266,4 +266,4 @@ The messenger OpenAPI spec bundled in this repo exposes only GET operations (mes
 
 ## 10. Release status
 
-The parity work on this branch shipped in `v1.6.0` (versionCode `1060099`). The GitHub release was built from `606ddf1ae8908fc156846d8aaddb2b789be24fd7`, and the F-Droid metadata is pinned to that commit. Remaining unsupported items are full substitution-plan creation, teacher own-absence add/update via WU REST, and the online-lesson/video-link action described above.
+The parity work on this branch shipped in `v1.6.0` (versionCode `1060099`). The GitHub release was built from `7729f3ce93ea79beb31a99d48693d797b505fa60` (tag `v1.6.0`); the F-Droid metadata is pinned to the equivalent source commit `606ddf1ae8908fc156846d8aaddb2b789be24fd7`. Remaining unsupported items are full substitution-plan creation, teacher own-absence add/update via WU REST, and the online-lesson/video-link action described above.

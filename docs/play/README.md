@@ -12,7 +12,7 @@ All three channels use the same version for this release:
 |---|---|---|
 | GitHub Releases | `v1.6.0` | APK + AAB produced by `.github/workflows/deploy.yml` from `master` |
 | F-Droid | `v1.6.0`, code `1060099` | `fdroid/metadata/com.deelabs.untisplus.yml` pinned to `606ddf1ae8908fc156846d8aaddb2b789be24fd7` |
-| Google Play | `v1.6.0`, code `1060099` | signed `app-release.aab` from the same source commit |
+| Google Play | `v1.6.0`, code `1060099` | signed `app-release.aab` from the `v1.6.0` tag |
 
 `v1.6.0` is the feature-parity release: own-absence creation/editing, Parents'
 Day appointments, teacher substitution requests, message sent/drafts and

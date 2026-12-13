@@ -1,0 +1,6 @@
+- Eigene Abwesenheiten mit Grund und Entschuldigungsstatus erfassen und bearbeiten
+- Elternsprechtag-Termine und Vertretungsanfragen für Lehrkräfte
+- Gesendet- und Entwürfe-Ordner, Anhänge und Lesebestätigungen bei Nachrichten
+- Passwort ändern, Passwort zurücksetzen und Support-Kontakt in der App
+- Im Stundenplan nur tatsächlich versäumte Stunden markieren
+- Offizielle Module nach Schulrechten und verfügbaren Daten statt festen Rollen einblenden

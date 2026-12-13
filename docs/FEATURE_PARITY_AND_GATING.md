@@ -76,7 +76,7 @@ Other implemented features:
 ### Medium / already partial
 - **Contact hours**: UntisPlus has Office Hours page (Info Center) with registration support in code; parity/UX may differ from official.
 - **Teacher absences**: UntisPlus has report view (UntisPlus/proxy). Official also has “my teacher absences” add/detail/update flows.
-- **Class register/student absences teacher tools**: present but gated to teacher+CLASSREGISTER (see gating). Official naming/flows differ.
+- **Class register/student absences teacher tools**: present and gated by `Right.CLASSREGISTER` only, without a hard teacher/parent block (see gating). Official naming/flows differ.
 - **Widgets**: present but need polish (user-priority).
 - **Notifications**: UntisPlus has more local custom alarms; official has Untis-native push/read-confirmation related behavior.
 

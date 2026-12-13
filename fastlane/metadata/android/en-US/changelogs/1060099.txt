@@ -1,0 +1,6 @@
+- Add own-absence creation and editing with reason and excuse status
+- Add Parents' Day appointments and teacher substitution requests
+- Add sent/drafts folders, attachments and read-confirmation details to messages
+- Add change password, password reset and in-app support contact
+- Mark only actually missed lessons in the timetable absence overlay
+- Show official modules by school rights and available data instead of fixed roles

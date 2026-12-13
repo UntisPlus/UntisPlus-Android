@@ -28,11 +28,50 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.deelabs.untisplus.R
 import com.deelabs.untisplus.api.model.untis.Attachment
+import com.deelabs.untisplus.model.rest.MessageAttachment
 
-@OptIn(ExperimentalMaterial3Api::class)
+private data class AttachmentDialogItem(
+	val name: String,
+	val url: String?
+)
+
 @Composable
 fun AttachmentsDialog(
 	attachments: List<Attachment>,
+	onDismiss: () -> Unit
+) {
+	AttachmentsDialogContent(
+		items = attachments.map { AttachmentDialogItem(name = it.name, url = it.url) },
+		onDismiss = onDismiss
+	)
+}
+
+/**
+ * Dialog for messenger (InfoCenter) attachments. Entries without a download URL are shown but cannot be opened.
+ */
+@Composable
+fun MessageAttachmentsDialog(
+	attachments: List<MessageAttachment>,
+	onDismiss: () -> Unit
+) {
+	val unnamed = stringResource(id = R.string.infocenter_messages_attachment_unnamed)
+	AttachmentsDialogContent(
+		items = attachments.map {
+			AttachmentDialogItem(
+				name = it.name?.takeIf { name -> name.isNotBlank() }
+					?: it.fileName?.takeIf { name -> name.isNotBlank() }
+					?: unnamed,
+				url = it.downloadUrl?.takeIf { url -> url.isNotBlank() }
+			)
+		},
+		onDismiss = onDismiss
+	)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AttachmentsDialogContent(
+	items: List<AttachmentDialogItem>,
 	onDismiss: () -> Unit
 ) {
 	val uriHandler = LocalUriHandler.current
@@ -58,10 +97,11 @@ fun AttachmentsDialog(
 				LazyColumn(
 					modifier = Modifier.fillMaxWidth()
 				) {
-					items(attachments) {
+					items(items) { item ->
+						val url = item.url
 						ListItem(
 							colors = ListItemDefaults.colors(containerColor = Color.Transparent), // No idea why, but ListItem has the wrong background color otherwise
-							headlineContent = { Text(it.name) },
+							headlineContent = { Text(item.name) },
 							leadingContent = {
 								Icon(
 									painter = painterResource(id = R.drawable.infocenter_attachment),
@@ -69,8 +109,8 @@ fun AttachmentsDialog(
 								)
 							},
 							modifier = Modifier
-								.clickable {
-									uriHandler.openUri(it.url)
+								.clickable(enabled = url != null) {
+									url?.let { uriHandler.openUri(it) }
 								}
 								.padding(horizontal = 8.dp)
 						)

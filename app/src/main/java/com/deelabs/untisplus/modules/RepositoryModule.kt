@@ -6,6 +6,7 @@ import com.deelabs.untisplus.data.repository.ChildSelectionRepository
 import com.deelabs.untisplus.data.repository.ClassRegisterRepository
 import com.deelabs.untisplus.data.repository.CustomLinksRepository
 import com.deelabs.untisplus.data.repository.DefaultChildSelectionRepository
+import com.deelabs.untisplus.data.repository.DefaultSubstitutionPlanningRepository
 import com.deelabs.untisplus.data.repository.DataStoreProxyCompatibilityStore
 import com.deelabs.untisplus.data.repository.ImportedCalendarRepository
 import com.deelabs.untisplus.data.repository.RestClassRegisterRepository
@@ -15,6 +16,7 @@ import com.deelabs.untisplus.data.repository.MessagesRepository
 import com.deelabs.untisplus.data.repository.ProxyCompatibilityStore
 import com.deelabs.untisplus.data.repository.ProxyRepository
 import com.deelabs.untisplus.data.repository.RestCustomLinksRepository
+import com.deelabs.untisplus.data.repository.SubstitutionPlanningRepository
 import com.deelabs.untisplus.data.repository.TimetableChangeBus
 import com.deelabs.untisplus.data.repository.TimetableRepository
 import com.deelabs.untisplus.data.repository.UntisInfoCenterRepository
@@ -69,7 +71,7 @@ val repositoryModule = module {
 
 	factory<InfoCenterRepository> {
 		UntisInfoCenterRepository(
-			get(), get(), get(), get(), get(), get(named("cacheDir")), get()
+			get(), get(), get(), get(), get(), get(), get(named("cacheDir")), get()
 		)
 	}
 
@@ -78,6 +80,8 @@ val repositoryModule = module {
 	}
 
 	single<CustomLinksRepository> { RestCustomLinksRepository(get()) }
+
+	single<SubstitutionPlanningRepository> { DefaultSubstitutionPlanningRepository(get(), get(), get()) }
 
 	single<ChildSelectionRepository> { DefaultChildSelectionRepository() }
 

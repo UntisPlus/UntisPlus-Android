@@ -253,6 +253,8 @@ fun TimetableDrawer(
 					displayedElement = displayedElement,
 					showTeacherAbsences = viewModel.teacherAbsencesAvailable,
 					showClassTools = viewModel.showClassTools,
+					showParentsDay = viewModel.parentsDayAvailable,
+					showSubstitutionRequests = viewModel.substitutionRequestsAvailable,
 					customLinks = customLinks,
 					onTimetableClick = { item ->
 						scope.launch { drawerState.close() }

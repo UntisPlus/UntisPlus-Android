@@ -55,6 +55,7 @@ import kotlinx.coroutines.launch
 import crocodile8.universal_cache.FromCache
 import kotlinx.datetime.toJavaLocalDateTime
 import kotlinx.datetime.toKotlinLocalDate
+import kotlinx.datetime.toKotlinLocalDateTime
 
 class InfoCenterViewModel constructor(
 	private val userRepository: UserRepository,
@@ -65,7 +66,7 @@ class InfoCenterViewModel constructor(
 	getMessagesOfDay: GetMessagesOfDayUseCase,
 	private val getExams: GetExamsUseCase,
 	private val getHomework: GetHomeworkUseCase,
-	getAbsences: GetAbsencesUseCase,
+	private val getAbsences: GetAbsencesUseCase,
 	getOfficeHours: GetOfficeHoursUseCase,
 	getOfficeHourRegistrations: GetOfficeHourRegistrationsUseCase,
 	private val proxyRepository: ProxyRepository,
@@ -74,6 +75,9 @@ class InfoCenterViewModel constructor(
 	private val infoCenterNotificationController: InfoCenterNotificationController,
 ) : ViewModel() {
 	private val excuseStatuses = masterDataRepository.userData?.excuseStatuses ?: emptyList()
+
+	/** Reasons available for creating/editing an absence. */
+	private val absenceReasons = masterDataRepository.userData?.absenceReasons ?: emptyList()
 
 	private companion object {
 		const val ONE_HOUR = 60 * 60 * 1000L
@@ -106,6 +110,9 @@ class InfoCenterViewModel constructor(
 
 	/** Optimistic local overlay of absence notes, keyed by absence id. */
 	private val absenceNoteOverrides = MutableStateFlow<Map<Long, String?>>(emptyMap())
+
+	/** Locally applied create/update results, keyed by absence id, until the cache is refreshed. */
+	private val absenceUpdates = MutableStateFlow<Map<Long, StudentAbsence>>(emptyMap())
 
 	/** Server-side values from the proxy, used when there is no local override. */
 	private val proxyHomeworkFlags = MutableStateFlow<Map<Long, Boolean>>(emptyMap())
@@ -159,23 +166,25 @@ class InfoCenterViewModel constructor(
 	}
 
 	val shouldShowAbsences: Boolean
-		get() = isParent || Right.R_MY_ABSENCES in userRepository.currentUser!!.userData.rights
+		get() = Right.R_MY_ABSENCES in userRepository.currentUser!!.userData.rights
 	val shouldShowAbsencesAdd: Boolean
 		get() = Right.W_OWN_ABSENCE in userRepository.currentUser!!.userData.rights
 	val shouldShowAbsencesAddReason: Boolean
 		get() = Right.W_OWN_ABSENCEREASON in userRepository.currentUser!!.userData.rights
+	val shouldShowExcuseEdit: Boolean
+		get() = Right.W_EXCUSE in userRepository.currentUser!!.userData.rights
 
 	val shouldShowOfficeHours: Boolean
-		get() = isParent || Right.R_OFFICEHOURS in userRepository.currentUser!!.userData.rights
+		get() = Right.R_OFFICEHOURS in userRepository.currentUser!!.userData.rights
 
 	val messagesState: StateFlow<MessagesUiState> = combine(
 		getMessagesOfDay(),
-		if (userRepository.currentUser!!.anonymous)
-			flowOf(Result.success(emptyList()))
-		else
-			getMessages(),
-		MessagesUiState::Success
-	).onEach { state ->
+		if (userRepository.currentUser!!.anonymous) flowOf(Result.success(emptyList())) else getMessages(),
+		if (userRepository.currentUser!!.anonymous) flowOf(Result.success(emptyList())) else getMessages.sent(),
+		if (userRepository.currentUser!!.anonymous) flowOf(Result.success(emptyList())) else getMessages.drafts(),
+	) { messagesOfDay, inbox, sent, drafts ->
+		MessagesUiState.Success(messagesOfDay = messagesOfDay, messages = inbox, sent = sent, drafts = drafts)
+	}.onEach { state ->
 		if (state.messagesOfDay.isFailure && state.messages.isFailure) return@onEach
 		val userId = userRepository.currentUser?.id ?: return@onEach
 		val entries = buildList {
@@ -194,14 +203,23 @@ class InfoCenterViewModel constructor(
 	private val _selectedMessageContent = MutableStateFlow<String?>(null)
 	val selectedMessageContent: StateFlow<String?> = _selectedMessageContent
 
+	/** Full message returned by the detail endpoint (includes attachments, recipients, reply history, ...). */
+	private val _selectedMessageDetails = MutableStateFlow<Message?>(null)
+	val selectedMessageDetails: StateFlow<Message?> = _selectedMessageDetails
+
 	fun onMessageClicked(message: Message) {
 		_selectedMessage.value = message
+		_selectedMessageContent.value = null
+		_selectedMessageDetails.value = null
 		viewModelScope.launch {
 			getMessages(message.id)
 				.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 				.collect { result ->
 					result?.fold(
-						onSuccess = { _selectedMessageContent.value = it.content },
+						onSuccess = {
+							_selectedMessageDetails.value = it
+							_selectedMessageContent.value = it.content
+						},
 						onFailure = {
 							_selectedMessage.value = null
 						} // TODO: Instead of having `null` as loading, use a sealed class to handle error responses as well.
@@ -212,14 +230,16 @@ class InfoCenterViewModel constructor(
 
 	fun onMessageDismiss() {
 		_selectedMessage.value = null
+		_selectedMessageContent.value = null
+		_selectedMessageDetails.value = null
 	}
 
 	fun onMessageReply() {
-		_selectedMessage.value = null
+		onMessageDismiss()
 	}
 
 	fun onMessageDelete() {
-		_selectedMessage.value = null
+		onMessageDismiss()
 	}
 
 	private data class EventElement(val id: Long, val type: ElementType, val name: String?)
@@ -315,27 +335,85 @@ class InfoCenterViewModel constructor(
 	val absencesState: StateFlow<AbsencesUiState> = combine(
 		if (!shouldShowAbsences) emptyFlow() else getAbsences(),
 		absenceNoteOverrides,
-		proxyAbsenceNotes
-	) { result, noteOverrides, remoteNotes ->
+		proxyAbsenceNotes,
+		absenceUpdates
+	) { result, noteOverrides, remoteNotes, updates ->
 		AbsencesUiState.Success(
 			result.map { list ->
-				list.map { absence ->
-					when {
-						noteOverrides.containsKey(absence.id) ->
-							absence.copy(note = noteOverrides[absence.id])
-						remoteNotes.containsKey(absence.id) ->
-							absence.copy(note = remoteNotes[absence.id])
-						else -> absence
+				val merged = list
+					.associateBy { it.id }
+					.toMutableMap()
+					.apply { putAll(updates) }
+					.values
+					.map { absence ->
+						when {
+							noteOverrides.containsKey(absence.id) ->
+								absence.copy(note = noteOverrides[absence.id])
+							remoteNotes.containsKey(absence.id) ->
+								absence.copy(note = remoteNotes[absence.id])
+							else -> absence
+						}
 					}
-				}
+				merged.sortedByDescending { it.startDateTime }
 			},
-			excuseStatuses
+			excuseStatuses,
+			absenceReasons,
+			shouldShowAbsencesAdd,
+			shouldShowAbsencesAddReason,
+			shouldShowExcuseEdit
 		)
 	}.stateIn(
 		scope = viewModelScope,
 		started = SharingStarted.WhileSubscribed(5_000),
 		initialValue = AbsencesUiState.Loading
 	)
+
+	/**
+	 * Creates (when [absence] is null) or updates an own absence.
+	 * [studentId] defaults to the selected child, then to the logged-in student.
+	 */
+	fun submitOwnAbsence(
+		absence: StudentAbsence?,
+		studentId: Long?,
+		startDateTime: java.time.LocalDateTime,
+		endDateTime: java.time.LocalDateTime,
+		text: String,
+		absenceReasonId: Long
+	) {
+		if (!shouldShowAbsencesAdd) return
+		val resolvedStudentId = studentId
+			?: childSelectionRepository.selectedChildId.value
+			?: userRepository.currentUser?.userData
+				?.takeIf { it.elemType == ElementType.STUDENT }
+				?.elemId
+			?: return
+		viewModelScope.launch {
+			getAbsences.submitOwnAbsence(
+				absenceId = absence?.id ?: 0L,
+				studentId = resolvedStudentId,
+				startDateTime = startDateTime.toKotlinLocalDateTime(),
+				endDateTime = endDateTime.toKotlinLocalDateTime(),
+				text = text,
+				absenceReasonId = absenceReasonId
+			).onSuccess { updated ->
+				absenceUpdates.update { it + (updated.id to updated) }
+			}
+		}
+	}
+
+	/** Sets the excuse status of an absence. */
+	fun submitExcuse(absence: StudentAbsence, excuseStatusId: Long, text: String) {
+		if (!shouldShowExcuseEdit) return
+		viewModelScope.launch {
+			getAbsences.submitExcuse(
+				absenceId = absence.id,
+				excuseStatusId = excuseStatusId,
+				text = text
+			).onSuccess { updated ->
+				absenceUpdates.update { it + (updated.id to updated) }
+			}
+		}
+	}
 
 	/** Saves (or clears, when blank) an absence note via the proxy, optimistically. */
 	fun setAbsenceNote(item: StudentAbsence, note: String) {

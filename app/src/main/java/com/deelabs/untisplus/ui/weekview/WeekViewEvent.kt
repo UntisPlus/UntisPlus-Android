@@ -93,7 +93,9 @@ data class Event<T>(
 	var eventStyle: EventStyle,
 	var start: LocalDateTime,
 	var end: LocalDateTime,
-	val data: T? = null
+	val data: T? = null,
+	/** Set when the lesson overlaps a recorded absence and should be marked as missed. */
+	val absenceReason: String? = null
 ) {
 	var allDay: Boolean = data == null // holidays are passed with a null data object
 	var numSimultaneous: Int = 1 // relative width is determined by 1/x
@@ -123,6 +125,7 @@ fun <T> WeekViewEvent(
 	val color = event.eventStyle.color()
 	val pastColor = event.eventStyle.pastColor()
 	val textStyle = event.eventStyle.textStyle()
+	val absenceColor = MaterialTheme.colorScheme.error
 
 	val isFullDayEvent = event.allDay
 
@@ -143,6 +146,13 @@ fun <T> WeekViewEvent(
 						division = ((currentTime.seconds() - event.start.seconds()).toFloat() /
 								(event.end.seconds() - event.start.seconds()).toFloat()).coerceIn(0f, 1f)
 					)
+					if (event.absenceReason != null) {
+						drawRect(
+							color = absenceColor,
+							topLeft = Offset(0f, 0f),
+							size = Size(3.dp.toPx(), size.height)
+						)
+					}
 				}
 			}
 			.drawWithContent {

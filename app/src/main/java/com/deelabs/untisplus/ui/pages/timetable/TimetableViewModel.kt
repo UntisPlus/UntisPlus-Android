@@ -17,6 +17,7 @@ import com.sapuseven.compose.protostore.ui.preferences.convertRangeToPair
 import com.deelabs.untisplus.R
 import com.deelabs.untisplus.api.exception.UntisApiException
 import com.deelabs.untisplus.api.model.response.UntisErrorCode
+import com.deelabs.untisplus.api.model.untis.absence.StudentAbsence
 import com.deelabs.untisplus.api.model.untis.enumeration.ElementType
 import com.deelabs.untisplus.api.model.untis.timetable.Period
 import com.deelabs.untisplus.api.model.untis.timetable.PeriodElement
@@ -125,8 +126,9 @@ class TimetableViewModel constructor(
 	private val _holidays = MutableStateFlow<List<Holiday>>(emptyList())
 	val holidays: StateFlow<List<Holiday>> = _holidays
 
-	private val _absenceReasonsByDate = MutableStateFlow<Map<LocalDate, String>>(emptyMap())
-	val absenceReasonsByDate: StateFlow<Map<LocalDate, String>> = _absenceReasonsByDate
+	/** Absences of the displayed personal student, used to mark missed lessons. */
+	private val _absences = MutableStateFlow<List<StudentAbsence>>(emptyList())
+	val absences: StateFlow<List<StudentAbsence>> = _absences
 
 	private val _lastRefresh = MutableStateFlow<Instant?>(null)
 	val lastRefresh: StateFlow<Instant?> = _lastRefresh
@@ -313,7 +315,7 @@ class TimetableViewModel constructor(
 					)
 						.catch(loadingExceptionHandler)
 						.collectEvents(startDate, targetPage == pageOffset)
-					loadAbsenceReasons(startDate)
+					loadAbsences(startDate)
 				}
 			}.awaitAll()
 			loading = false
@@ -325,7 +327,7 @@ class TimetableViewModel constructor(
 		loadEvents(startDate, FromCache.NEVER)
 			.catch(loadingExceptionHandler)
 			.collectEvents(startDate)
-		loadAbsenceReasons(startDate, FromCache.NEVER)
+		loadAbsences(startDate, FromCache.NEVER)
 	}
 
 	fun dismissSessionError() {
@@ -369,12 +371,20 @@ class TimetableViewModel constructor(
 		userSettingsRepository.updateSettings { timetableZoomLevel = zoomLevel }
 	}
 
-	/** Loads own absences for the visible week so the timetable can mark absence days. */
-	private suspend fun loadAbsenceReasons(
+	/**
+	 * Loads the absences of the displayed personal student so individual missed
+	 * lessons can be marked. No overlay is produced for class, teacher, room or
+	 * subject timetables.
+	 */
+	private suspend fun loadAbsences(
 		startDate: LocalDate,
 		fromCache: FromCache = FromCache.CACHED_THEN_LOAD,
 	) {
 		val studentId = absenceStudentId()
+		if (studentId == null) {
+			_absences.value = emptyList()
+			return
+		}
 		val endDate = startDate.plusDays((maxOf(numDays.value, 7) - 1).toLong())
 
 		infoCenterRepository.absencesSource()
@@ -388,35 +398,31 @@ class TimetableViewModel constructor(
 				additionalKey = currentUser.id
 			)
 			.catch { throwable ->
-				Log.e("TimetableViewModel", "Failed to load absences for day backgrounds", throwable)
+				Log.e("TimetableViewModel", "Failed to load absences for lesson markers", throwable)
 			}
 			.collect { absences ->
-				val reasonsByDate = absences
-					.filter { absence -> studentId?.let { absence.studentId == it } ?: absence.owner }
-					.flatMap { absence ->
-						val reason = absence.absenceReason.trim()
-						val firstDate = absence.startDateTime.toJavaLocalDateTime().toLocalDate()
-						val lastDate = absence.endDateTime.toJavaLocalDateTime().toLocalDate()
-						(if (firstDate <= lastDate) generateSequence(firstDate) { date ->
-							if (date < lastDate) date.plusDays(1) else null
-						} else emptySequence()).map { it to reason }
-					}
-					.groupBy({ it.first }, { it.second })
-					.mapValues { (_, reasons) ->
-						reasons.filter { it.isNotBlank() }.distinct().joinToString(", ")
-					}
-
-				_absenceReasonsByDate.update { current ->
-					current.filterKeys { date -> date !in startDate..endDate } + reasonsByDate
-				}
+				_absences.value = absences.filter { it.studentId == studentId }
 			}
 	}
 
+	/**
+	 * Resolves the student whose own absences may be overlaid. Only the personal
+	 * timetable qualifies: a student's own student element, or (for guardians)
+	 * the currently displayed child.
+	 */
 	private fun absenceStudentId(): Long? {
-		requestedElement?.takeIf { it.type == ElementType.STUDENT }?.id?.takeIf { it > 0 }?.let { return it }
-		_personalElement.value?.takeIf { it.type == ElementType.STUDENT }?.id?.takeIf { it > 0 }?.let { return it }
-		return currentUser.userData.elemId
-			.takeIf { currentUser.userData.elemType == ElementType.STUDENT && it > 0 }
+		val displayed = requestedElement ?: _personalElement.value
+		val userData = currentUser.userData
+		if (displayed == null) {
+			return userData.elemId
+				.takeIf { userData.elemType == ElementType.STUDENT && it > 0 }
+		}
+		if (displayed.type != ElementType.STUDENT || displayed.id <= 0) return null
+		return when {
+			userData.elemType == ElementType.STUDENT -> displayed.id.takeIf { it == userData.elemId }
+			userData.isParentAccount() -> displayed.id
+			else -> null
+		}
 	}
 
 	private suspend fun loadEvents(startDate: LocalDate, fromCache: FromCache): Flow<CachedSourceResult<List<Period>>> {

@@ -10,12 +10,14 @@ import com.deelabs.untisplus.ui.pages.login.datainput.LoginDataInputViewModel
 import com.deelabs.untisplus.ui.pages.login.schoolsearch.SchoolSearchViewModel
 import com.deelabs.untisplus.ui.pages.login.sso.SsoLoginViewModel
 import com.deelabs.untisplus.ui.pages.main.MainViewModel
+import com.deelabs.untisplus.ui.pages.parentsday.ParentDayViewModel
 import com.deelabs.untisplus.ui.pages.roomfinder.RoomFinderViewModel
 import com.deelabs.untisplus.ui.pages.settings.CalendarSubscriptionsViewModel
 import com.deelabs.untisplus.ui.pages.settings.ChangeSubscriptionsViewModel
 import com.deelabs.untisplus.ui.pages.settings.ImportedCalendarsViewModel
 import com.deelabs.untisplus.ui.pages.settings.SettingsScreenViewModel
 import com.deelabs.untisplus.ui.pages.settings.automute.AutoMuteSettingsViewModel
+import com.deelabs.untisplus.ui.pages.substitutionrequests.SubstitutionRequestsViewModel
 import com.deelabs.untisplus.ui.pages.teacherabsences.TeacherAbsencesViewModel
 import com.deelabs.untisplus.ui.pages.timetable.TimetableDrawerViewModel
 import com.deelabs.untisplus.ui.pages.timetable.TimetableViewModel
@@ -48,6 +50,10 @@ val viewModelModule = module {
 
 	viewModelOf(::RoomFinderViewModel)
 
+	viewModelOf(::ParentDayViewModel)
+
+	viewModelOf(::SubstitutionRequestsViewModel)
+
 	viewModelOf(::TeacherAbsencesViewModel)
 
 	viewModelOf(::StudentAbsencesViewModel)
@@ -63,6 +69,7 @@ val viewModelModule = module {
 			customLinksRepository = get(),
 			userRepository = get(),
 			childSelectionRepository = get(),
+			substitutionPlanningRepository = get(),
 		)
 	}
 
@@ -121,6 +128,8 @@ val viewModelModule = module {
 			httpClient = get(named("json")),
 			colorScheme = params.get<ColorScheme>(),
 			proxyRepository = get(),
+			userApiFactory = get(),
+			userDataApi = get(),
 		)
 	}
 }

@@ -25,6 +25,8 @@ fun DrawerItems(
 	displayedElement: PeriodElement? = null,
 	showTeacherAbsences: Boolean = false,
 	showClassTools: Boolean = false,
+	showParentsDay: Boolean = false,
+	showSubstitutionRequests: Boolean = false,
 	customLinks: List<CustomLink> = emptyList(),
 	onTimetableClick: (item: NavItemTimetable) -> Unit,
 	onNavigationClick: (item: NavItemNavigation) -> Unit,
@@ -85,6 +87,24 @@ fun DrawerItems(
 					icon = painterResource(id = R.drawable.all_absences),
 					label = stringResource(id = R.string.activity_title_teacher_absences),
 					route = AppRoutes.TeacherAbsences
+				)
+			)
+		}
+		if (showParentsDay) {
+			add(
+				NavItemNavigation(
+					icon = painterResource(id = R.drawable.all_infocenter),
+					label = stringResource(id = R.string.activity_title_parents_day),
+					route = AppRoutes.ParentDay
+				)
+			)
+		}
+		if (showSubstitutionRequests) {
+			add(
+				NavItemNavigation(
+					icon = painterResource(id = R.drawable.all_absences),
+					label = stringResource(id = R.string.activity_title_substitution_requests),
+					route = AppRoutes.SubstitutionRequests
 				)
 			)
 		}

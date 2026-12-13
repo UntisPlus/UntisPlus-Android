@@ -4,6 +4,7 @@ import com.deelabs.untisplus.api.client.AbsenceApi
 import com.deelabs.untisplus.api.client.ClassRegApi
 import com.deelabs.untisplus.api.client.MessagesApi
 import com.deelabs.untisplus.api.client.OfficeHoursApi
+import com.deelabs.untisplus.api.client.ParentDayApi
 import com.deelabs.untisplus.api.client.ProxyAbsenceApi
 import com.deelabs.untisplus.api.client.ProxyAnalyticsApi
 import com.deelabs.untisplus.api.client.ProxyCalendarApi
@@ -13,6 +14,7 @@ import com.deelabs.untisplus.api.client.ProxyStatusApi
 import com.deelabs.untisplus.api.client.ProxySubscriptionsApi
 import com.deelabs.untisplus.api.client.ProxyTimetableApi
 import com.deelabs.untisplus.api.client.SchoolSearchApi
+import com.deelabs.untisplus.api.client.SubstitutionPlanningApi
 import com.deelabs.untisplus.api.client.TimetableApi
 import com.deelabs.untisplus.api.client.UserDataApi
 import com.deelabs.untisplus.api.client.installCookieStorage
@@ -102,6 +104,15 @@ val jsonRpcApiClientModule = module {
 	single {
 		val cookies = get<CookiesStorage>()
 		OfficeHoursApi(get(), { it.installCookieStorage(cookies) })
+	}
+
+	single {
+		val cookies = get<CookiesStorage>()
+		ParentDayApi(get(), { it.installCookieStorage(cookies) })
+	}
+
+	single {
+		SubstitutionPlanningApi(get())
 	}
 
 	single {

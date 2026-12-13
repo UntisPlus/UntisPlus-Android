@@ -6,17 +6,20 @@ import com.deelabs.untisplus.api.client.AbsenceApi
 import com.deelabs.untisplus.api.client.ClassRegApi
 import com.deelabs.untisplus.api.client.MessagesApi
 import com.deelabs.untisplus.api.client.OfficeHoursApi
+import com.deelabs.untisplus.api.client.ParentDayApi
 import com.deelabs.untisplus.api.model.untis.MessageOfDay
 import com.deelabs.untisplus.api.model.untis.absence.StudentAbsence
 import com.deelabs.untisplus.api.model.untis.classreg.Exam
 import com.deelabs.untisplus.api.model.untis.classreg.HomeWork
 import com.deelabs.untisplus.api.model.untis.enumeration.ElementType
 import com.deelabs.untisplus.api.model.response.OfficeHourRegistrationsResult
+import com.deelabs.untisplus.api.model.response.ParentDayAppointmentsResult
 import com.deelabs.untisplus.api.model.untis.timetable.OfficeHour
 import com.deelabs.untisplus.data.cache.DiskCache
 import crocodile8.universal_cache.CachedSource
 import crocodile8.universal_cache.time.TimeProvider
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.serializer
 import okio.Path
 
@@ -32,6 +35,26 @@ interface InfoCenterRepository {
 	fun officeHoursSource(): CachedSource<OfficeHoursParams, List<OfficeHour>>
 
 	fun officeHourRegistrationsSource(): CachedSource<OfficeHourRegistrationParams, OfficeHourRegistrationsResult>
+
+	/** Creates (`absenceId = 0`) or updates an own absence of the logged-in student. */
+	suspend fun submitOwnAbsence(
+		absenceId: Long,
+		studentId: Long,
+		startDateTime: LocalDateTime,
+		endDateTime: LocalDateTime,
+		text: String,
+		absenceReasonId: Long
+	): StudentAbsence
+
+	/** Sets the excuse status of an existing absence. */
+	suspend fun submitExcuse(
+		absenceId: Long,
+		excuseStatusId: Long,
+		text: String
+	): StudentAbsence
+
+	/** Loads all parents' day appointments of the logged-in user. */
+	suspend fun getParentDayAppointments(): ParentDayAppointmentsResult
 
 	data class EventsParams(
 		val elementId: Long,
@@ -64,6 +87,7 @@ class UntisInfoCenterRepository constructor(
 	private val classRegApi: ClassRegApi,
 	private val absenceApi: AbsenceApi,
 	private val officeHoursApi: OfficeHoursApi,
+	private val parentDayApi: ParentDayApi,
 	private val cacheDir: Path,
 	private val timeProvider: TimeProvider,
 ) : InfoCenterRepository {
@@ -138,6 +162,53 @@ class UntisInfoCenterRepository constructor(
 			},
 			cache = DiskCache(cacheDir.resolve("infocenter").resolve(user.id.toString()).resolve("absences"), serializer()),
 			timeProvider = timeProvider
+		)
+	}
+
+	override suspend fun submitOwnAbsence(
+		absenceId: Long,
+		studentId: Long,
+		startDateTime: LocalDateTime,
+		endDateTime: LocalDateTime,
+		text: String,
+		absenceReasonId: Long
+	): StudentAbsence {
+		val user = currentUserProvider.currentUser!!
+		return absenceApi.submitOwnAbsence(
+			apiUrl = user.jsonRpcApiUrlString,
+			absenceId = absenceId,
+			studentId = studentId,
+			startDateTime = startDateTime,
+			endDateTime = endDateTime,
+			text = text,
+			absenceReasonId = absenceReasonId,
+			user = user.user,
+			key = user.key
+		)
+	}
+
+	override suspend fun submitExcuse(
+		absenceId: Long,
+		excuseStatusId: Long,
+		text: String
+	): StudentAbsence {
+		val user = currentUserProvider.currentUser!!
+		return absenceApi.submitExcuse(
+			apiUrl = user.jsonRpcApiUrlString,
+			absenceId = absenceId,
+			excuseStatusId = excuseStatusId,
+			text = text,
+			user = user.user,
+			key = user.key
+		)
+	}
+
+	override suspend fun getParentDayAppointments(): ParentDayAppointmentsResult {
+		val user = currentUserProvider.currentUser!!
+		return parentDayApi.getParentDayAppointments(
+			apiUrl = user.jsonRpcApiUrlString,
+			user = user.user,
+			key = user.key
 		)
 	}
 

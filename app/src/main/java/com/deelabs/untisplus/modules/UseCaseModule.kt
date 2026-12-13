@@ -10,6 +10,7 @@ import com.deelabs.untisplus.domain.GetMessagesUseCase
 import com.deelabs.untisplus.domain.GetMessagesUseCaseImpl
 import com.deelabs.untisplus.domain.GetOfficeHourRegistrationsUseCase
 import com.deelabs.untisplus.domain.GetOfficeHoursUseCase
+import com.deelabs.untisplus.domain.GetParentDayAppointmentsUseCase
 import com.deelabs.untisplus.domain.GetRoomFinderItemsUseCase
 import com.deelabs.untisplus.domain.GetRoomFinderItemsUseCaseImpl
 import org.koin.dsl.module
@@ -34,4 +35,6 @@ val useCaseModule = module {
 	factory { GetOfficeHoursUseCase(get(), get()) }
 
 	factory { GetOfficeHourRegistrationsUseCase(get(), get()) }
+
+	factory { GetParentDayAppointmentsUseCase(get()) }
 }

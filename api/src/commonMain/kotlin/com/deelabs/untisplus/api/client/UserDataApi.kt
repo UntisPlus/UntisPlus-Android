@@ -4,9 +4,11 @@ import com.deelabs.untisplus.api.exception.UntisApiException
 import com.deelabs.untisplus.api.model.request.AppSharedSecretParams
 import com.deelabs.untisplus.api.model.request.AuthTokenParams
 import com.deelabs.untisplus.api.model.request.RequestData
+import com.deelabs.untisplus.api.model.request.RequestPasswordResetParams
 import com.deelabs.untisplus.api.model.request.UserDataParams
 import com.deelabs.untisplus.api.model.response.AppSharedSecretResponse
 import com.deelabs.untisplus.api.model.response.AuthTokenResponse
+import com.deelabs.untisplus.api.model.response.RequestPasswordResetResponse
 import com.deelabs.untisplus.api.model.response.UserDataResponse
 import com.deelabs.untisplus.api.model.response.UserDataResult
 import com.deelabs.untisplus.api.model.untis.Auth
@@ -68,5 +70,24 @@ open class UserDataApi(
 		val response: UserDataResponse = request(apiUrl, body).body()
 
 		return response.result ?: throw UntisApiException(response.error)
+	}
+
+	/**
+	 * Requests a password reset email from the school's Untis server.
+	 * Official method: `requestPasswordReset`. Works without a session.
+	 */
+	open suspend fun requestPasswordReset(
+		apiUrl: String,
+		userName: String,
+		email: String
+	): Boolean {
+		val body = RequestData(
+			method = METHOD_REQUEST_PASSWORD_RESET,
+			params = listOf(RequestPasswordResetParams(userName = userName, email = email))
+		)
+
+		val response: RequestPasswordResetResponse = request(apiUrl, body).body()
+
+		return response.result?.success ?: throw UntisApiException(response.error)
 	}
 }

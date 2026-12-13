@@ -116,7 +116,7 @@ fun NavGraphBuilder.settingsNav(
 			navController = navController,
 			title = stringResource(id = R.string.preferences_general)
 		) { viewModel ->
-			SettingsCategoryGeneral(viewModel)
+			SettingsCategoryGeneral(navController, viewModel)
 		}
 	}
 

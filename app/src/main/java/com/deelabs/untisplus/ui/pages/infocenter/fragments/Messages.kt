@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,7 +65,9 @@ import com.deelabs.untisplus.R
 import com.deelabs.untisplus.api.model.untis.Attachment
 import com.deelabs.untisplus.api.model.untis.MessageOfDay
 import com.deelabs.untisplus.model.rest.Message
+import com.deelabs.untisplus.model.rest.MessageAttachment
 import com.deelabs.untisplus.ui.dialogs.AttachmentsDialog
+import com.deelabs.untisplus.ui.dialogs.MessageAttachmentsDialog
 import com.deelabs.untisplus.ui.pages.infocenter.InfoCenterViewModel
 import io.github.fornewid.placeholder.foundation.PlaceholderDefaults
 import io.github.fornewid.placeholder.foundation.PlaceholderHighlight
@@ -83,9 +86,12 @@ import java.time.format.FormatStyle
 fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 	val uiState by viewModel.messagesState.collectAsStateWithLifecycle()
 	val selectedMessage by viewModel.selectedMessage.collectAsStateWithLifecycle()
+	val selectedMessageDetails by viewModel.selectedMessageDetails.collectAsStateWithLifecycle()
 	val selectedMessageContent by viewModel.selectedMessageContent.collectAsStateWithLifecycle()
 
 	var attachmentsDialog by remember { mutableStateOf<List<Attachment>?>(null) }
+	var messageAttachmentsDialog by remember { mutableStateOf<List<MessageAttachment>?>(null) }
+	var selectedFolder by rememberSaveable { mutableStateOf(0) } // 0 inbox,1 sent,2 drafts
 
 	Crossfade(targetState = uiState, label = "InfoCenter Messages Content") { state ->
 		SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
@@ -96,17 +102,26 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 				when (state) {
 					MessagesUiState.Loading -> items(3) { CardLoading() }
 					is MessagesUiState.Success -> {
-						state.messagesOfDay.fold(
-							onSuccess = {
-								if (state.isMessagesEmpty) {
-									item {
-										Text(
-											text = stringResource(R.string.infocenter_messages_empty),
-											textAlign = TextAlign.Center,
-											modifier = Modifier.fillMaxWidth()
+						item {
+							Row(
+								modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+								horizontalArrangement = Arrangement.spacedBy(8.dp)
+							) {
+								listOf("Inbox", "Sent", "Drafts").forEachIndexed { index, label ->
+									FilledTonalButton(
+										onClick = { selectedFolder = index },
+										colors = if (selectedFolder == index) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.filledTonalButtonColors(
+											containerColor = MaterialTheme.colorScheme.surfaceVariant,
+											contentColor = MaterialTheme.colorScheme.onSurfaceVariant
 										)
-									}
-								} else {
+									) { Text(label) }
+								}
+							}
+						}
+
+						if (selectedFolder == 0) {
+							state.messagesOfDay.fold(
+								onSuccess = {
 									items(it) { message ->
 										Card(
 											modifier = Modifier
@@ -122,60 +137,76 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 											)
 										}
 									}
-								}
-							},
-							onFailure = {
-								item {
-									InfoCenterError(it)
-								}
-							}
-						)
+								},
+								onFailure = { item { InfoCenterError(it) } }
+							)
+						}
 
-						state.messages.fold(
+						val folderMessages = when (selectedFolder) {
+							1 -> state.sent
+							2 -> state.drafts
+							else -> state.messages
+						}
+						folderMessages.fold(
 							onSuccess = {
-								if (!state.isMessagesEmpty) {
-									items(it) { message ->
-										AnimatedVisibility(
-											visible = message != selectedMessage,
-											modifier = Modifier.animateItem()
-										) {
-											Card(
-												modifier = Modifier
-													.padding(horizontal = 16.dp, vertical = 8.dp)
-													.sharedBounds(
-														sharedContentState = rememberSharedContentState(key = "${message.id}-bounds"),
-														animatedVisibilityScope = this@AnimatedVisibility,
-														clipInOverlayDuringTransition = OverlayClip(CardDefaults.shape)
-													)
-													.clip(CardDefaults.shape),
-												onClick = {
-													viewModel.onMessageClicked(message)
-												}
-											) {
-												MessagePreview(
-													modifier = Modifier
-														.sharedElement(
-															sharedContentState = rememberSharedContentState(key = message.id),
-															animatedVisibilityScope = this@AnimatedVisibility,
-														),
-													subject = message.subject ?: "",
-													body = message.contentPreview ?: "",
-													sender = message.sender?.displayName,
-													imageUrl = message.sender?.imageUrl,
-													time = message.sentDateTime?.toJavaLocalDateTime(),
-													read = message.isMessageRead ?: true,
-													attachments = null // TODO: Support attachments (message.hasAttachments)
+								if (it.isEmpty() && (selectedFolder != 0 || state.messagesOfDay.getOrDefault(emptyList()).isEmpty())) {
+									item {
+										Text(
+											text = stringResource(R.string.infocenter_messages_empty),
+											textAlign = TextAlign.Center,
+											modifier = Modifier.fillMaxWidth().padding(24.dp)
+										)
+									}
+								}
+								items(it) { message ->
+									AnimatedVisibility(
+										visible = message != selectedMessage,
+										modifier = Modifier.animateItem()
+									) {
+										Card(
+											modifier = Modifier
+												.padding(horizontal = 16.dp, vertical = 8.dp)
+												.sharedBounds(
+													sharedContentState = rememberSharedContentState(key = "${message.id}-bounds"),
+													animatedVisibilityScope = this@AnimatedVisibility,
+													clipInOverlayDuringTransition = OverlayClip(CardDefaults.shape)
 												)
-											}
+												.clip(CardDefaults.shape),
+											onClick = { viewModel.onMessageClicked(message) }
+										) {
+											val meta = listOfNotNull(
+												message.requestConfirmationStatus?.totalRequestCount?.let { total ->
+													stringResource(
+														R.string.infocenter_messages_read_confirmation_meta,
+														message.requestConfirmationStatus?.confirmedRequestCount ?: 0,
+														total
+													)
+												},
+												if (message.hasAttachments == true)
+													stringResource(R.string.infocenter_messages_attachments)
+												else null
+											).joinToString(" · ")
+											MessagePreview(
+												modifier = Modifier
+													.sharedElement(
+														sharedContentState = rememberSharedContentState(key = message.id),
+														animatedVisibilityScope = this@AnimatedVisibility,
+													),
+												subject = message.subject ?: "",
+												body = listOfNotNull(message.contentPreview?.takeIf { s -> s.isNotBlank() }, meta.takeIf { s -> s.isNotBlank() }).joinToString("\n"),
+												sender = message.sender?.displayName,
+												imageUrl = message.sender?.imageUrl,
+												time = message.sentDateTime?.toJavaLocalDateTime(),
+												read = message.isMessageRead ?: true,
+												attachments = null
+											)
 										}
 									}
 								}
 							},
 							onFailure = { throwable ->
-								if (state.messagesOfDay.getOrNull()?.isEmpty() == true) {
-									item {
-										InfoCenterError(throwable)
-									}
+								if (selectedFolder != 0 || state.messagesOfDay.getOrNull()?.isEmpty() == true) {
+									item { InfoCenterError(throwable) }
 								}
 							}
 						)
@@ -185,11 +216,13 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 
 			MessageDetails(
 				message = selectedMessage,
+				messageDetails = selectedMessageDetails,
 				messageContent = selectedMessageContent,
-				canReply = false, // TODO not yet implemented - selectedMessage?.isReplyAllowed == true,
-				canDelete = false, // TODO not yet implemented - selectedMessage?.allowMessageDeletion == true,
+				canReply = selectedMessage?.isReplyAllowed == true,
+				canDelete = selectedMessage?.allowMessageDeletion == true,
 				onReply = { viewModel.onMessageReply() },
 				onDelete = { viewModel.onMessageDelete() },
+				onShowMessageAttachments = { messageAttachmentsDialog = it },
 			)
 
 			BackHandler(selectedMessage != null) {
@@ -201,18 +234,24 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 	attachmentsDialog?.let { attachments ->
 		AttachmentsDialog(attachments = attachments, onDismiss = { attachmentsDialog = null })
 	}
+
+	messageAttachmentsDialog?.let { attachments ->
+		MessageAttachmentsDialog(attachments = attachments, onDismiss = { messageAttachmentsDialog = null })
+	}
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun SharedTransitionScope.MessageDetails(
 	message: Message?,
+	messageDetails: Message?,
 	messageContent: String?,
 	modifier: Modifier = Modifier,
 	canReply: Boolean = false,
 	canDelete: Boolean = false,
 	onReply: () -> Unit,
 	onDelete: () -> Unit,
+	onShowMessageAttachments: (List<MessageAttachment>) -> Unit,
 ) {
 	AnimatedContent(
 		modifier = modifier.fillMaxSize(),
@@ -226,8 +265,18 @@ private fun SharedTransitionScope.MessageDetails(
 			modifier = Modifier.fillMaxSize()
 		) {
 			if (targetMessage != null) {
+				val details = messageDetails?.takeIf { it.id == targetMessage.id } ?: targetMessage
+				val attachments = messageAttachments(targetMessage, details)
+				val showReply = canReply || details.isReplyAllowed == true
+				val showDelete = canDelete || details.allowMessageDeletion == true ||
+					details.requestConfirmation?.allowMessageDeletion == true
+
 				Surface(modifier = Modifier.fillMaxSize()) {
-					Column {
+					Column(
+						modifier = Modifier
+							.fillMaxSize()
+							.verticalScroll(rememberScrollState())
+					) {
 						Card(
 							modifier = Modifier
 								.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -253,60 +302,63 @@ private fun SharedTransitionScope.MessageDetails(
 									attachments = null
 								)
 
-							HtmlText(
-								html = messageContent ?: "",
-								color = MaterialTheme.colorScheme.onSurface,
-								modifier = Modifier
-									.fillMaxWidth()
-									.padding(horizontal = 16.dp)
-									.verticalScroll(rememberScrollState())
-									.placeholder(
-										visible = messageContent == null,
-										color = PlaceholderDefaults.color(),
-										shape = RoundedCornerShape(4.dp),
-										highlight = PlaceholderHighlight.shimmer(
-											PlaceholderDefaults.shimmerHighlightColor()
+								HtmlText(
+									html = messageContent ?: "",
+									color = MaterialTheme.colorScheme.onSurface,
+									modifier = Modifier
+										.fillMaxWidth()
+										.padding(horizontal = 16.dp)
+										.placeholder(
+											visible = messageContent == null,
+											color = PlaceholderDefaults.color(),
+											shape = RoundedCornerShape(4.dp),
+											highlight = PlaceholderHighlight.shimmer(
+												PlaceholderDefaults.shimmerHighlightColor()
+											)
 										)
-									)
-							)
+								)
 
-								if (canReply || canDelete) {
-									Row(
+								MessageExtraDetails(
+									message = details,
+									attachments = attachments,
+									onShowAttachments = { onShowMessageAttachments(attachments) }
+								)
+
+								if (showReply || showDelete) {
+									Column(
 										modifier = Modifier
 											.fillMaxWidth()
-											.padding(horizontal = 16.dp, vertical = 12.dp),
-										horizontalArrangement = Arrangement.spacedBy(12.dp)
+											.padding(horizontal = 16.dp, vertical = 12.dp)
 									) {
-										if (canReply) {
-											FilledTonalButton(
-												modifier = Modifier.weight(1f),
-												onClick = { onReply() }
-											) {
-												Text(text = "Reply")
-											}
-										}
-										if (canDelete) {
-											var showDeleteConfirmation by remember { mutableStateOf(false) }
-
-											FilledTonalButton(
-												modifier = Modifier.weight(1f),
-												colors = if (showDeleteConfirmation)
-													ButtonDefaults.filledTonalButtonColors(
-														containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
-														contentColor = MaterialTheme.colorScheme.onError,
-													)
-												else
-													ButtonDefaults.filledTonalButtonColors(),
-												onClick = {
-													if (showDeleteConfirmation)
-														onDelete()
-													else
-														showDeleteConfirmation = true
+										Row(
+											modifier = Modifier.fillMaxWidth(),
+											horizontalArrangement = Arrangement.spacedBy(12.dp)
+										) {
+											if (showReply) {
+												FilledTonalButton(
+													modifier = Modifier.weight(1f),
+													enabled = false,
+													onClick = onReply
+												) {
+													Text(text = stringResource(R.string.infocenter_messages_reply))
 												}
-											) {
-												Text(text = if (showDeleteConfirmation) "Confirm" else "Delete")
+											}
+											if (showDelete) {
+												FilledTonalButton(
+													modifier = Modifier.weight(1f),
+													enabled = false,
+													onClick = onDelete
+												) {
+													Text(text = stringResource(R.string.infocenter_messages_delete))
+												}
 											}
 										}
+										Text(
+											text = stringResource(R.string.infocenter_messages_actions_unavailable),
+											style = MaterialTheme.typography.labelSmall,
+											color = MaterialTheme.colorScheme.onSurfaceVariant,
+											modifier = Modifier.padding(top = 6.dp)
+										)
 									}
 								} else {
 									Spacer(modifier = Modifier.height(12.dp))
@@ -319,6 +371,176 @@ private fun SharedTransitionScope.MessageDetails(
 		}
 	}
 }
+
+@Composable
+private fun MessageExtraDetails(
+	message: Message,
+	attachments: List<MessageAttachment>,
+	onShowAttachments: () -> Unit,
+	modifier: Modifier = Modifier,
+) {
+	val status = message.requestConfirmationStatus
+	val totalRequestCount = status?.totalRequestCount
+	val confirmation = message.requestConfirmation
+	val recipients = (message.recipients.orEmpty() + message.recipientGroups.orEmpty() + message.recipientPersons.orEmpty())
+		.distinctBy { it.id?.toString() ?: it.displayName ?: it.className }
+	val replyHistory = message.replyHistory.orEmpty()
+	val recipientCount = message.numberOfRecipients ?: recipients.size
+	val hasConfirmationDetails = confirmation != null && (
+		!confirmation.confirmerUserDisplayName.isNullOrBlank() ||
+			confirmation.confirmationDate != null ||
+			confirmation.allowSendRequestConfirmation != null
+		)
+
+	if (attachments.isEmpty() && totalRequestCount == null && !hasConfirmationDetails &&
+		recipients.isEmpty() && message.numberOfRecipients == null && replyHistory.isEmpty()
+	) return
+
+	Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+		if (attachments.isNotEmpty()) {
+			FilledTonalButton(
+				modifier = Modifier.padding(top = 4.dp),
+				onClick = onShowAttachments
+			) {
+				Text(text = stringResource(R.string.infocenter_messages_attachments_count, attachments.size))
+			}
+		}
+
+		if (totalRequestCount != null) {
+			SectionTitle(text = stringResource(R.string.infocenter_messages_read_confirmation))
+			Text(
+				text = stringResource(
+					R.string.infocenter_messages_read_confirmation_status,
+					status?.confirmedRequestCount ?: 0,
+					totalRequestCount
+				),
+				style = MaterialTheme.typography.bodySmall,
+				color = MaterialTheme.colorScheme.onSurfaceVariant
+			)
+		}
+
+		if (hasConfirmationDetails) {
+			confirmation?.let { confirmation ->
+				val confirmedBy = confirmation.confirmerUserDisplayName?.takeIf { it.isNotBlank() }
+				val confirmedOn = confirmation.confirmationDate?.toJavaLocalDateTime()?.format(
+					DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+				)
+				if (confirmedBy != null) {
+					Text(
+						text = stringResource(R.string.infocenter_messages_confirmation_confirmed_by, confirmedBy),
+						style = MaterialTheme.typography.bodySmall,
+						color = MaterialTheme.colorScheme.onSurfaceVariant
+					)
+				}
+				if (confirmedOn != null) {
+					Text(
+						text = stringResource(R.string.infocenter_messages_confirmation_confirmed_on, confirmedOn),
+						style = MaterialTheme.typography.bodySmall,
+						color = MaterialTheme.colorScheme.onSurfaceVariant
+					)
+				}
+				confirmation.allowSendRequestConfirmation?.let { allowed ->
+					Text(
+						text = stringResource(
+							if (allowed)
+								R.string.infocenter_messages_confirmation_request_open
+							else
+								R.string.infocenter_messages_confirmation_request_closed
+						),
+						style = MaterialTheme.typography.bodySmall,
+						color = MaterialTheme.colorScheme.onSurfaceVariant
+					)
+				}
+			}
+		}
+
+		if (recipients.isNotEmpty() || message.numberOfRecipients != null) {
+			SectionTitle(text = stringResource(R.string.infocenter_messages_recipients, recipientCount))
+			val names = recipients.mapNotNull {
+				it.displayName?.takeIf { name -> name.isNotBlank() }
+					?: it.className?.takeIf { name -> name.isNotBlank() }
+			}.distinct()
+			if (names.isNotEmpty()) {
+				Text(
+					text = names.joinToString(", "),
+					style = MaterialTheme.typography.bodySmall,
+					color = MaterialTheme.colorScheme.onSurfaceVariant
+				)
+			}
+		}
+
+		if (replyHistory.isNotEmpty()) {
+			SectionTitle(text = stringResource(R.string.infocenter_messages_reply_history))
+			replyHistory.forEach { reply ->
+				ReplyHistoryItem(reply = reply)
+			}
+		}
+	}
+}
+
+@Composable
+private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+	Text(
+		text = text,
+		modifier = modifier.padding(top = 12.dp, bottom = 4.dp),
+		style = MaterialTheme.typography.titleSmall,
+		color = MaterialTheme.colorScheme.onSurface
+	)
+}
+
+@Composable
+private fun ReplyHistoryItem(reply: Message) {
+	Column(
+		modifier = Modifier
+			.fillMaxWidth()
+			.padding(start = 8.dp, top = 6.dp)
+	) {
+		Row(
+			modifier = Modifier.fillMaxWidth(),
+			verticalAlignment = Alignment.CenterVertically
+		) {
+			Text(
+				text = reply.sender?.displayName
+					?.takeIf { it.isNotBlank() }
+					?: stringResource(R.string.infocenter_messages_reply_unknown_sender),
+				modifier = Modifier.weight(1f),
+				style = MaterialTheme.typography.bodySmall,
+				fontWeight = FontWeight.Medium,
+				color = MaterialTheme.colorScheme.onSurface
+			)
+			reply.sentDateTime?.let { sent ->
+				Text(
+					text = sent.toJavaLocalDateTime().format(
+						DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+					),
+					style = MaterialTheme.typography.labelSmall,
+					color = MaterialTheme.colorScheme.onSurfaceVariant
+				)
+			}
+		}
+		val preview = reply.contentPreview?.takeIf { it.isNotBlank() } ?: reply.content
+		preview?.let {
+			Text(
+				text = it.htmlToPlainText(),
+				maxLines = 3,
+				overflow = TextOverflow.Ellipsis,
+				style = MaterialTheme.typography.bodySmall,
+				color = MaterialTheme.colorScheme.onSurfaceVariant
+			)
+		}
+	}
+}
+
+private fun messageAttachments(message: Message, details: Message): List<MessageAttachment> =
+	(
+		message.attachments.orEmpty() +
+			details.attachments.orEmpty() +
+			message.storageAttachments.orEmpty() +
+			details.storageAttachments.orEmpty() +
+			listOfNotNull(message.blobAttachment, details.blobAttachment)
+		)
+		.filter { it.downloadable == true || !it.downloadUrl.isNullOrBlank() }
+		.distinctBy { it.id ?: "${it.name}|${it.fileName}|${it.downloadUrl}" }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -438,11 +660,15 @@ sealed interface MessagesUiState {
 
 	data class Success(
 		val messagesOfDay: Result<List<MessageOfDay>>,
-		val messages: Result<List<Message>>
+		val messages: Result<List<Message>>,
+		val sent: Result<List<Message>> = Result.success(emptyList()),
+		val drafts: Result<List<Message>> = Result.success(emptyList()),
 	) : MessagesUiState {
 		val isMessagesEmpty: Boolean
 			get() = messagesOfDay.getOrDefault(emptyList()).isEmpty()
 				&& messages.getOrDefault(emptyList()).isEmpty()
+				&& sent.getOrDefault(emptyList()).isEmpty()
+				&& drafts.getOrDefault(emptyList()).isEmpty()
 	}
 }
 

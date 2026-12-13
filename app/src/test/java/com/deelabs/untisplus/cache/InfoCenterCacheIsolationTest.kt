@@ -7,6 +7,7 @@ import com.deelabs.untisplus.api.model.untis.enumeration.ElementType
 import com.deelabs.untisplus.api.model.untis.absence.StudentAbsence
 import com.deelabs.untisplus.api.model.untis.timetable.OfficeHour
 import com.deelabs.untisplus.api.model.response.OfficeHourRegistrationsResult
+import com.deelabs.untisplus.api.model.response.ParentDayAppointmentsResult
 import com.deelabs.untisplus.data.repository.DefaultMasterDataRepository
 import com.deelabs.untisplus.data.repository.InfoCenterRepository
 import com.deelabs.untisplus.data.repository.MessagesRepository
@@ -64,6 +65,24 @@ private class FakeInfoCenterRepository(
 	override fun absencesSource() = absences
 	override fun officeHoursSource() = officeHours
 	override fun officeHourRegistrationsSource() = officeHourRegistrations
+
+	override suspend fun submitOwnAbsence(
+		absenceId: Long,
+		studentId: Long,
+		startDateTime: LocalDateTime,
+		endDateTime: LocalDateTime,
+		text: String,
+		absenceReasonId: Long
+	): StudentAbsence = throw UnsupportedOperationException()
+
+	override suspend fun submitExcuse(
+		absenceId: Long,
+		excuseStatusId: Long,
+		text: String
+	): StudentAbsence = throw UnsupportedOperationException()
+
+	override suspend fun getParentDayAppointments(): ParentDayAppointmentsResult =
+		throw UnsupportedOperationException()
 }
 
 private class InfoCenterFakes(provider: MutableCurrentUserProvider) {

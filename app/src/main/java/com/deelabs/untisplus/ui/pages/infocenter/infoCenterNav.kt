@@ -71,7 +71,9 @@ fun NavGraphBuilder.infoCenterNav(
             uiState = absencesState,
             proxyAvailable = viewModel.canUseAbsenceNotes,
             children = viewModel.children,
-            onSetNote = viewModel::setAbsenceNote
+            onSetNote = viewModel::setAbsenceNote,
+            onSubmitOwnAbsence = viewModel::submitOwnAbsence,
+            onSubmitExcuse = viewModel::submitExcuse
         )
     }
 

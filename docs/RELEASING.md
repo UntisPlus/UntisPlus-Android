@@ -39,8 +39,9 @@ triggers `.github/workflows/deploy.yml`, which:
 - checks that `fdroid/version.txt` matches the Gradle version,
 - refuses to overwrite an existing release from a normal master push,
 - runs unit tests, builds the signed APK/AAB and uploads `UntisPlus.apk`,
-- creates the `vX.Y.Z` tag on the release commit and appends the signing
-  certificate fingerprints to the release notes.
+- creates the `vX.Y.Z` tag on the release commit, prepends the Fastlane
+  changelog, and appends the signing certificate fingerprints to the release
+  notes.
 
 Use `workflow_dispatch` only to rebuild an existing version; it is allowed to
 replace the APK asset. If the tag already exists and the version has not

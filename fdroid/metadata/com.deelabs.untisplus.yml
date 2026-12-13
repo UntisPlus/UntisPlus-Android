@@ -8,7 +8,6 @@ AntiFeatures:
       is made at login. Official or custom endpoints avoid this.
 Categories:
   - Calendar & Agenda
-  - Internet
 License: GPL-3.0-only
 AuthorName: deelabs
 AuthorEmail: info@deelabs.tech
@@ -26,32 +25,27 @@ Builds:
   - versionName: v1.6.0
     versionCode: 1060099
     commit: 7729f3ce93ea79beb31a99d48693d797b505fa60
-    sudo:
-      - apt-get update
-      - apt-get install -y openjdk-21-jdk-headless
-      - update-java-alternatives -a
     gradle:
       - yes
     output: app/build/outputs/apk/release/app-release-unsigned.apk
     prebuild:
-      - yes | $$SDK$$/cmdline-tools/latest/bin/sdkmanager --sdk_root=$$SDK$$ "platforms;android-36"
-        "build-tools;36.0.0" || test $? -eq 141
+      - sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - printf '%s\n' 'org.gradle.configuration-cache=false' >> gradle.properties
 
 MaintainerNotes: |-
   The pinned commit is the v1.6.0 release tag: own-absence editing, Parents'
-  Day, teacher substitution requests, account/password flows and read-driven
+  Day, teacher substitution requests, account/password flows and rights-driven
   gating of official modules, on top of the v1.5.1 source. It carries the
   earlier issuebot follow-ups (official Gradle 8.13 wrapper, no Foojay
-  resolver, sdkmanager SIGPIPE handling). versionCode is derived in Gradle from
-  versionName; stable releases add 99, so v1.6.0 is 1060099.
-  The prebuild step installs SDK 36 in case the build image lacks it and
-  disables Gradle's configuration cache in the build checkout; the cached task
-  graph otherwise breaks lint/R8 across F-Droid's separate clean and
-  assembleRelease invocations. Re-run ./scripts/check-foss.sh before packaging
-  future updates. Auto-update reads `fdroid/version.txt`; every release tag
-  must update that file and keep it in sync with versionNameValue/
-  deriveVersionCode() in app/build.gradle.kts.
+  resolver). versionCode is derived in Gradle from versionName; stable
+  releases add 99, so v1.6.0 is 1060099.
+  The recipe uses the buildserver's default JDK 21 and installs SDK 36 and
+  build-tools 36.0.0 through the bundled sdkmanager. It disables Gradle's
+  configuration cache in the build checkout because F-Droid runs clean and
+  assembleRelease as two separate Gradle invocations. Re-run
+  ./scripts/check-foss.sh before packaging future updates. Auto-update reads
+  `fdroid/version.txt`; every release tag must update that file and keep it in
+  sync with versionNameValue/deriveVersionCode() in app/build.gradle.kts.
   Tracking is declared deliberately because the default provider relays
   credentials and timetable requests through the developer-operated proxy and
   probes /me. There is no analytics SDK; maintainers may decide whether

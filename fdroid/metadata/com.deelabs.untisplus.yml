@@ -25,7 +25,7 @@ Repo: https://github.com/UntisPlus/UntisPlus-Android
 Builds:
   - versionName: v1.6.0
     versionCode: 1060099
-    commit: 606ddf1ae8908fc156846d8aaddb2b789be24fd7
+    commit: 7729f3ce93ea79beb31a99d48693d797b505fa60
     sudo:
       - apt-get update
       - apt-get install -y openjdk-21-jdk-headless
@@ -39,11 +39,11 @@ Builds:
       - printf '%s\n' 'org.gradle.configuration-cache=false' >> gradle.properties
 
 MaintainerNotes: |-
-  The pinned commit is the v1.6.0 parity release: own-absence editing, Parents'
+  The pinned commit is the v1.6.0 release tag: own-absence editing, Parents'
   Day, teacher substitution requests, account/password flows and read-driven
-  gating of official modules. It builds on the v1.5.1 source and the earlier
-  issuebot follow-ups (official Gradle 8.13 wrapper, no Foojay resolver,
-  sdkmanager SIGPIPE handling). versionCode is derived in Gradle from
+  gating of official modules, on top of the v1.5.1 source. It carries the
+  earlier issuebot follow-ups (official Gradle 8.13 wrapper, no Foojay
+  resolver, sdkmanager SIGPIPE handling). versionCode is derived in Gradle from
   versionName; stable releases add 99, so v1.6.0 is 1060099.
   The prebuild step installs SDK 36 in case the build image lacks it and
   disables Gradle's configuration cache in the build checkout; the cached task

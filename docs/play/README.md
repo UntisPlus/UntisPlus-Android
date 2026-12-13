@@ -37,8 +37,8 @@ official modules. `v1.5.1` was the previous public release.
    a personal Untis account. See `REVIEW_NOTES.md`.
 4. Record the short foreground-service demo described in `REVIEW_NOTES.md`.
 5. Run the 12-tester / 14-day closed test required for new personal accounts.
-6. After the user authorizes posting, push the release branch and let the
-   existing deploy workflow publish the GitHub Release.
+6. After the user authorizes posting, upload the AAB to Play. The GitHub
+   release for the same commit is already published by the deploy workflow.
 
 ## Documents
 

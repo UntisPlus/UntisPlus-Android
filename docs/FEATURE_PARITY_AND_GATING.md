@@ -263,3 +263,7 @@ The official app uses a direct school API for teacher substitution planning, not
 
 ### Why some message actions stay disabled
 The messenger OpenAPI spec bundled in this repo exposes only GET operations (messages, sent, drafts, single message, attachments). It defines no reply/delete/confirm-read/attachment-upload calls, so those official actions cannot be implemented without inventing endpoints. They are surfaced as disabled with an explicit reason instead of being silently hidden.
+
+## 10. Release status
+
+The parity work on this branch shipped in `v1.6.0` (versionCode `1060099`). The GitHub release was built from `606ddf1ae8908fc156846d8aaddb2b789be24fd7`, and the F-Droid metadata is pinned to that commit. Remaining unsupported items are full substitution-plan creation, teacher own-absence add/update via WU REST, and the online-lesson/video-link action described above.

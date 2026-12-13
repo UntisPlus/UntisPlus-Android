@@ -63,9 +63,11 @@ BetterUntis and OpenUntis packages.
       `v1.0.0` on 2026-08-23 and eight tagged releases through `v1.6.0` on
       2026-12-13 (about 3.7 months). The MR template still says six months,
       but the current policy requires at least three months.
-- [ ] The original app author has been notified (and does not oppose the
-      inclusion). **Pending: link to the author's reply will be added before
-      this MR is opened.**
+- [x] I am the author and maintainer of UntisPlus and I approve its inclusion.
+      UntisPlus is an independent hard fork with its own application ID, name,
+      icon, strings and substantial feature additions; BetterUntis is credited
+      as the fork's origin in the README. No reply link is needed because the
+      submitter is the app author.
 - [x] The upstream repository contains Fastlane metadata:
       `fastlane/metadata/android/en-US/` with title, short and full
       description, changelog `1060099.txt`, icon (512x512), feature graphic

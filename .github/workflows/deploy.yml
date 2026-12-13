@@ -147,6 +147,31 @@ jobs:
           fi
           gh release upload "$VERSION" UntisPlus.apk --repo "$GITHUB_REPOSITORY" --clobber
 
+      - name: Prepend changelog to release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES_FILE="fastlane/metadata/android/en-US/changelogs/${VERSION_CODE}.txt"
+          if [[ ! -f "$NOTES_FILE" ]]; then
+            echo "No changelog at $NOTES_FILE; keeping generated notes."
+            exit 0
+          fi
+          gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json body --jq .body > body.md
+          if grep -q "What's new in $VERSION" body.md; then
+            echo "Changelog already present in release notes"
+            exit 0
+          fi
+          {
+            echo "## What's new in $VERSION"
+            echo
+            cat "$NOTES_FILE"
+            echo
+            echo "---"
+            echo
+            cat body.md
+          } > release-body.md
+          gh release edit "$VERSION" --repo "$GITHUB_REPOSITORY" --notes-file release-body.md
+
       - name: Upload AAB artifact for Play Store
         uses: actions/upload-artifact@v7
         with:

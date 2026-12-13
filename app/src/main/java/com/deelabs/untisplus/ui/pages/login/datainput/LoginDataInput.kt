@@ -48,7 +48,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -308,6 +311,15 @@ fun LoginDataInput(
 								contentType = ContentType.Password,
 								focusManager = focusManager
 							)
+							TextButton(
+								onClick = { viewModel.onForgotPasswordClick() },
+								enabled = !viewModel.loading,
+								modifier = Modifier
+									.align(Alignment.End)
+									.padding(horizontal = 8.dp)
+							) {
+								Text(stringResource(id = R.string.login_forgot_password))
+							}
 							if (viewModel.ssoAvailable) {
 								val provider = viewModel.ssoProvider
 								val iconRes = when (provider?.type) {
@@ -438,6 +450,10 @@ fun LoginDataInput(
 									enabled = !viewModel.loading
 								)
 						}
+					}
+
+					if (viewModel.showPasswordResetDialog) {
+						PasswordResetDialog(viewModel)
 					}
 
 					if (viewModel.showQrCodeErrorDialog) {
@@ -597,5 +613,88 @@ private fun InputCheckbox(
 		checked = state.value ?: false,
 		onCheckedChange = { state.value = it },
 		enabled = enabled
+	)
+}
+
+@Composable
+private fun PasswordResetDialog(viewModel: LoginDataInputViewModel) {
+	var email by remember { mutableStateOf("") }
+	var emailInvalid by remember { mutableStateOf(false) }
+	val invalidEmailText = stringResource(R.string.login_password_reset_invalid_email)
+
+	AlertDialog(
+		onDismissRequest = { viewModel.onPasswordResetDialogDismiss() },
+		title = { Text(stringResource(R.string.login_password_reset_title)) },
+		text = {
+			if (viewModel.passwordResetSuccess) {
+				Text(stringResource(R.string.login_password_reset_success))
+			} else {
+				Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+					Text(stringResource(R.string.login_password_reset_desc))
+					OutlinedTextField(
+						value = email,
+						onValueChange = {
+							email = it
+							emailInvalid = false
+						},
+						label = { Text(stringResource(R.string.login_password_reset_email)) },
+						singleLine = true,
+						enabled = !viewModel.passwordResetLoading,
+						isError = emailInvalid,
+						keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+						modifier = Modifier.fillMaxWidth()
+					)
+					if (emailInvalid) {
+						Text(
+							text = invalidEmailText,
+							color = MaterialTheme.colorScheme.error,
+							style = MaterialTheme.typography.bodySmall
+						)
+					}
+					viewModel.passwordResetError?.let {
+						Text(
+							text = stringResource(R.string.login_password_reset_failed, it),
+							color = MaterialTheme.colorScheme.error,
+							style = MaterialTheme.typography.bodySmall
+						)
+					}
+				}
+			}
+		},
+		confirmButton = {
+			if (viewModel.passwordResetSuccess) {
+				TextButton(onClick = { viewModel.onPasswordResetDialogDismiss() }) {
+					Text(stringResource(R.string.all_ok))
+				}
+			} else {
+				TextButton(
+					enabled = !viewModel.passwordResetLoading,
+					onClick = {
+						if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
+							emailInvalid = true
+						} else {
+							emailInvalid = false
+							viewModel.requestPasswordReset(email.trim())
+						}
+					}
+				) {
+					if (viewModel.passwordResetLoading) {
+						SmallCircularProgressIndicator()
+					} else {
+						Text(stringResource(R.string.login_password_reset_submit))
+					}
+				}
+			}
+		},
+		dismissButton = {
+			if (!viewModel.passwordResetSuccess) {
+				TextButton(
+					enabled = !viewModel.passwordResetLoading,
+					onClick = { viewModel.onPasswordResetDialogDismiss() }
+				) {
+					Text(stringResource(R.string.all_cancel))
+				}
+			}
+		}
 	)
 }

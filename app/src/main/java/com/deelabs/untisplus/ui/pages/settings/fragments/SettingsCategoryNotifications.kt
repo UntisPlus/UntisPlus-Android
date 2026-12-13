@@ -264,7 +264,7 @@ fun SettingsCategoryNotifications(navController: NavController, viewModel: Setti
 		)
 	}
 
-	PreferenceGroup(stringResource(R.string.preference_category_notifications_infocenter)) {
+	PreferenceGroup(stringResource(R.string.preference_category_notifications_other)) {
 		SwitchPreference(
 			title = { Text(stringResource(R.string.preference_notifications_infocenter)) },
 			summary = { Text(stringResource(R.string.preference_notifications_infocenter_desc)) },
@@ -285,9 +285,7 @@ fun SettingsCategoryNotifications(navController: NavController, viewModel: Setti
 				}
 			}
 		)
-	}
 
-	PreferenceGroup(stringResource(R.string.preference_category_notifications_events)) {
 		SwitchPreference(
 			title = { Text(stringResource(R.string.preference_notifications_event_reminders)) },
 			summary = { Text(stringResource(R.string.preference_notifications_event_reminders_desc)) },
@@ -360,6 +358,18 @@ fun SettingsCategoryNotifications(navController: NavController, viewModel: Setti
 				}
 			)
 
+			Preference(
+				title = { Text(stringResource(R.string.preference_notifications_subscriptions)) },
+				summary = { Text(stringResource(R.string.preference_notifications_subscriptions_desc)) },
+				onClick = { navController.navigate(AppRoutes.Settings.ChangeSubscriptions) },
+				leadingContent = {
+					Icon(
+						painter = painterResource(id = R.drawable.settings_notifications),
+						contentDescription = null
+					)
+				}
+			)
+
 			ListPreference(
 				title = { Text(stringResource(R.string.preference_notifications_stream_target)) },
 				supportingContent = { value, enabled ->
@@ -429,18 +439,6 @@ fun SettingsCategoryNotifications(navController: NavController, viewModel: Setti
 					}
 				)
 			}
-
-			Preference(
-				title = { Text(stringResource(R.string.preference_notifications_subscriptions)) },
-				summary = { Text(stringResource(R.string.preference_notifications_subscriptions_desc)) },
-				onClick = { navController.navigate(AppRoutes.Settings.ChangeSubscriptions) },
-				leadingContent = {
-					Icon(
-						painter = painterResource(id = R.drawable.settings_notifications),
-						contentDescription = null
-					)
-				}
-			)
 		}
 	}
 

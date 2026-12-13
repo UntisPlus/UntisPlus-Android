@@ -62,6 +62,14 @@ object AppRoutes {
 	@Serializable
 	data object TeacherAbsences
 
+	/** Parents' day appointments (official: `R_PARENTSDAY`). */
+	@Serializable
+	data object ParentDay
+
+	/** Teacher substitution requests from the school's planning module. */
+	@Serializable
+	data object SubstitutionRequests
+
 	/** Teacher-facing list of absences in the current user's lessons. */
 	@Serializable
 	data object StudentAbsences

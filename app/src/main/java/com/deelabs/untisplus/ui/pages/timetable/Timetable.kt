@@ -45,7 +45,9 @@ import org.koin.androidx.compose.koinViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deelabs.untisplus.R
+import com.deelabs.untisplus.api.model.untis.absence.StudentAbsence
 import com.deelabs.untisplus.models.PeriodItem
+import com.deelabs.untisplus.models.TimetableItem
 import com.deelabs.untisplus.ui.animations.fullscreenDialogAnimationEnter
 import com.deelabs.untisplus.ui.animations.fullscreenDialogAnimationExit
 import com.deelabs.untisplus.ui.common.AppScaffold
@@ -57,10 +59,12 @@ import com.deelabs.untisplus.ui.dialogs.ProfileManagementDialog
 import com.deelabs.untisplus.ui.functional.bottomInsets
 import com.deelabs.untisplus.ui.functional.insetsPaddingValues
 import com.deelabs.untisplus.ui.pages.timetable.details.TimetableItemDetailsDialog
+import com.deelabs.untisplus.ui.weekview.Event
 import com.deelabs.untisplus.ui.weekview.WeekViewCompose
 import com.deelabs.untisplus.ui.weekview.WeekViewStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.datetime.toJavaLocalDateTime
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
@@ -85,7 +89,7 @@ fun Timetable(
 	val hourList by viewModel.hourList.collectAsStateWithLifecycle()
 	val events by viewModel.events.collectAsStateWithLifecycle()
 	val holidays by viewModel.holidays.collectAsStateWithLifecycle()
-	val absenceReasonsByDate by viewModel.absenceReasonsByDate.collectAsStateWithLifecycle()
+	val absences by viewModel.absences.collectAsStateWithLifecycle()
 	val lastRefresh by viewModel.lastRefresh.collectAsStateWithLifecycle()
 	val weekViewColorScheme by viewModel.weekViewColorScheme.collectAsStateWithLifecycle()
 	val weekViewScale by viewModel.weekViewScale.collectAsStateWithLifecycle()
@@ -246,15 +250,22 @@ fun Timetable(
 					}
 
 					WeekViewStyle(weekViewEventStyle) {
+						// Mark only lessons that actually overlap a recorded absence
+						val displayedEvents = remember(events, absences) {
+							if (absences.isEmpty()) events
+							else events.mapValues { (_, list) ->
+								list.map { event -> event.markAbsence(absences) }
+							}
+						}
+
 						// Auto-expand the displayed week based on lessons that actually exist
-						val lessonMaxDay = events.values.flatten()
+						val lessonMaxDay = displayedEvents.values.flatten()
 							.maxOfOrNull { it.start.dayOfWeek.value } ?: 0
 						val displayDays = maxOf(numDays, lessonMaxDay)
 
 						WeekViewCompose(
-							events = events,
+							events = displayedEvents,
 							holidays = holidays,
-							absenceReasons = absenceReasonsByDate,
 							numDays = displayDays,
 							loading = if (viewModel.loading) true else null,
 							weekLogicService = viewModel.weekLogicService,
@@ -367,6 +378,16 @@ fun Timetable(
 			}
 		)
 	}
+}
+
+/** Marks a lesson as missed when it overlaps one of the given absence intervals. */
+private fun Event<TimetableItem>.markAbsence(absences: List<StudentAbsence>): Event<TimetableItem> {
+	if (absenceReason != null) return this
+	val reason = absences.firstOrNull { absence ->
+		absence.startDateTime.toJavaLocalDateTime() < end &&
+			absence.endDateTime.toJavaLocalDateTime() > start
+	}?.absenceReason?.trim()
+	return if (reason.isNullOrEmpty()) this else copy(absenceReason = reason)
 }
 
 @Composable

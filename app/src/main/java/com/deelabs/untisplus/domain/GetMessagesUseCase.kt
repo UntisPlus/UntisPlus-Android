@@ -12,6 +12,10 @@ interface GetMessagesUseCase {
 	operator fun invoke(): Flow<Result<List<Message>>>
 
 	operator fun invoke(id: Long): Flow<Result<Message>>
+
+	fun sent(): Flow<Result<List<Message>>>
+
+	fun drafts(): Flow<Result<List<Message>>>
 }
 
 class GetMessagesUseCaseImpl constructor(
@@ -30,6 +34,16 @@ class GetMessagesUseCaseImpl constructor(
 
 	override operator fun invoke(id: Long): Flow<Result<Message>> = messagesRepository.messageSource()
 		.get(id, FromCache.IF_HAVE, maxAge = ONE_HOUR, additionalKey = userRepository.currentUser!!.id)
+		.map(Result.Companion::success)
+		.catch { emit(Result.failure(it)) }
+
+	override fun sent(): Flow<Result<List<Message>>> = messagesRepository.messagesSentSource()
+		.get(Unit, FromCache.CACHED_THEN_LOAD, maxAge = ONE_HOUR, additionalKey = userRepository.currentUser!!.id)
+		.map(Result.Companion::success)
+		.catch { emit(Result.failure(it)) }
+
+	override fun drafts(): Flow<Result<List<Message>>> = messagesRepository.messagesDraftsSource()
+		.get(Unit, FromCache.CACHED_THEN_LOAD, maxAge = ONE_HOUR, additionalKey = userRepository.currentUser!!.id)
 		.map(Result.Companion::success)
 		.catch { emit(Result.failure(it)) }
 }

@@ -116,6 +116,18 @@ class LoginDataInputViewModel constructor(
 	var showSecondFactorInput by mutableStateOf(false)
 		private set
 
+	var showPasswordResetDialog by mutableStateOf(false)
+		private set
+
+	var passwordResetLoading by mutableStateOf(false)
+		private set
+
+	var passwordResetSuccess by mutableStateOf(false)
+		private set
+
+	var passwordResetError by mutableStateOf<String?>(null)
+		private set
+
 	val showProfileUpdate = args.profileUpdate
 
 	var schoolIdLocked by mutableStateOf(false)
@@ -241,6 +253,45 @@ class LoginDataInputViewModel constructor(
 			errorText = null
 			errorTextRaw = null
 			loadData()
+		}
+	}
+
+	fun onForgotPasswordClick() {
+		passwordResetError = null
+		passwordResetSuccess = false
+		showPasswordResetDialog = true
+	}
+
+	fun onPasswordResetDialogDismiss() {
+		if (passwordResetLoading) return
+		showPasswordResetDialog = false
+		passwordResetSuccess = false
+		passwordResetError = null
+	}
+
+	/** Requests a password reset email from the school server (official `requestPasswordReset`). */
+	fun requestPasswordReset(email: String) = viewModelScope.launch {
+		val username = loginData.username.value.orEmpty()
+		passwordResetLoading = true
+		passwordResetError = null
+
+		try {
+			val schoolInfo = loadSchoolInfo() ?: throw IllegalStateException("School not found")
+			val untisApiUrl = buildJsonRpcApiUrl(
+				buildApiUrl(resolveEndpointOrigin().orEmpty(), schoolInfo),
+				schoolInfo.loginName
+			).toString()
+
+			if (userDataApi.requestPasswordReset(untisApiUrl, username, email)) {
+				passwordResetSuccess = true
+			} else {
+				passwordResetError = null
+			}
+		} catch (e: Exception) {
+			Log.e(LoginDataInputViewModel::class.simpleName, "requestPasswordReset error", e)
+			passwordResetError = e.message
+		} finally {
+			passwordResetLoading = false
 		}
 	}
 

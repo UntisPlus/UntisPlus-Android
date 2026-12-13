@@ -8,6 +8,7 @@ import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -82,6 +83,34 @@ open class ApiClient() {
 		}
 	}
 
+	/**
+	 * Plain REST GET with explicit [headers] (`Authorization`, `X-TenantID`, ...).
+	 * Used for the direct school APIs that are not JSON-RPC.
+	 */
+	protected suspend fun get(
+		path: String,
+		headers: Map<String, String>
+	): HttpResponse = withContext(Dispatchers.IO) {
+		return@withContext client.get(path) {
+			headers.forEach { (name, value) -> header(name, value) }
+		}
+	}
+
+	/** Plain REST POST with explicit [headers] and an optional JSON [body]. */
+	protected suspend fun post(
+		path: String,
+		headers: Map<String, String>,
+		body: Any? = null
+	): HttpResponse = withContext(Dispatchers.IO) {
+		return@withContext client.post(path) {
+			headers.forEach { (name, value) -> header(name, value) }
+			if (body != null) {
+				contentType(ContentType.Application.Json)
+				setBody(body)
+			}
+		}
+	}
+
 	/** Plain REST DELETE of an absolute [path]. */
 	protected suspend fun delete(path: String): HttpResponse = withContext(Dispatchers.IO) {
 		return@withContext client.delete(path)
@@ -121,8 +150,14 @@ open class ApiClient() {
 		}
 
 		const val METHOD_CREATE_IMMEDIATE_ABSENCE = "createImmediateAbsence2017"
+		const val METHOD_CREATE_ABSENCES = "createAbsences2017"
 		const val METHOD_DELETE_ABSENCE = "deleteAbsence2017"
+		const val METHOD_EDIT_ABSENCE = "editAbsence2017"
 		const val METHOD_GET_ABSENCES = "getStudentAbsences2017"
+		const val METHOD_SUBMIT_EXCUSE = "submitExcuse2017"
+		const val METHOD_SUBMIT_OWN_ABSENCE = "submitOwnAbsence2017"
+		const val METHOD_GET_PDAY_APPOINTMENTS = "getPDayAppointments"
+		const val METHOD_REQUEST_PASSWORD_RESET = "requestPasswordReset"
 		const val METHOD_GET_APP_SHARED_SECRET = "getAppSharedSecret"
 		const val METHOD_GET_AUTH_TOKEN = "getAuthToken"
 		const val METHOD_GET_EXAMS = "getExams2017"

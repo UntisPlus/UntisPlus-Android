@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.Clock
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.todayIn
@@ -25,6 +26,37 @@ class GetAbsencesUseCase constructor(
 ) {
 	companion object {
 		private const val ONE_HOUR: Long = 60 * 60 * 1000
+	}
+
+	/** Creates (`absenceId = 0`) or updates an own absence. */
+	suspend fun submitOwnAbsence(
+		absenceId: Long,
+		studentId: Long,
+		startDateTime: LocalDateTime,
+		endDateTime: LocalDateTime,
+		text: String,
+		absenceReasonId: Long
+	): Result<StudentAbsence> = runCatching {
+		infoCenterRepository.submitOwnAbsence(
+			absenceId = absenceId,
+			studentId = studentId,
+			startDateTime = startDateTime,
+			endDateTime = endDateTime,
+			text = text,
+			absenceReasonId = absenceReasonId
+		)
+	}
+
+	suspend fun submitExcuse(
+		absenceId: Long,
+		excuseStatusId: Long,
+		text: String
+	): Result<StudentAbsence> = runCatching {
+		infoCenterRepository.submitExcuse(
+			absenceId = absenceId,
+			excuseStatusId = excuseStatusId,
+			text = text
+		)
 	}
 
 	@OptIn(ExperimentalCoroutinesApi::class)

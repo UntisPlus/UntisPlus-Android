@@ -15,6 +15,7 @@ import com.deelabs.untisplus.data.repository.CustomLink
 import com.deelabs.untisplus.data.repository.CustomLinksRepository
 import com.deelabs.untisplus.data.repository.MasterDataRepository
 import com.deelabs.untisplus.data.repository.ProxyRepository
+import com.deelabs.untisplus.data.repository.SubstitutionPlanningRepository
 import com.deelabs.untisplus.data.repository.UserRepository
 import com.deelabs.untisplus.data.repository.UserSettingsRepository
 import com.deelabs.untisplus.data.settings.model.TimetableElement
@@ -33,12 +34,20 @@ class TimetableDrawerViewModel constructor(
 	private val customLinksRepository: CustomLinksRepository,
 	private val userRepository: UserRepository,
 	private val childSelectionRepository: ChildSelectionRepository,
+	private val substitutionPlanningRepository: SubstitutionPlanningRepository,
 ) : ViewModel() {
 	var enableDrawerGestures: Boolean = true
 		private set
 
 	/** Only proxies answering `/me` expose the teacher-absences report tab. */
 	var teacherAbsencesAvailable by mutableStateOf(false)
+		private set
+
+	/**
+	 * Substitution requests are shown only when the school's planning module
+	 * actually returned requests for this account.
+	 */
+	var substitutionRequestsAvailable by mutableStateOf(false)
 		private set
 
 	var bookmarkDeleteDialog by mutableStateOf<PeriodElement?>(null)
@@ -63,14 +72,17 @@ class TimetableDrawerViewModel constructor(
 	private val _showPersonalTimetable = MutableStateFlow(!isParent)
 	val showPersonalTimetable: StateFlow<Boolean> = _showPersonalTimetable
 
-	/** Teacher-only class register tools; shown for teacher accounts with class-register rights. */
+	/** Class register tools; shown when the account has class-register rights. */
 	val showClassTools: Boolean
 		get() {
 			val userData = userRepository.currentUser?.userData ?: return false
-			return !isParent
-				&& userData.elemType == ElementType.TEACHER
-				&& Right.CLASSREGISTER in userData.rights.orEmpty()
+			return Right.CLASSREGISTER in userData.rights.orEmpty()
 		}
+
+	/** Parents' day; shown when the server grants `R_PARENTSDAY`. */
+	val parentsDayAvailable: Boolean
+		get() = userRepository.currentUser?.userData
+			?.let { Right.R_PARENTSDAY in it.rights.orEmpty() } == true
 
 	init {
 		if (children.isNotEmpty() && selectedChildId.value !in children.map { it.id })
@@ -92,6 +104,19 @@ class TimetableDrawerViewModel constructor(
 			customLinksRepository.load()
 				.onSuccess { _customLinks.value = it }
 				.onFailure { _customLinks.value = emptyList() }
+		}
+		viewModelScope.launch {
+			val userData = userRepository.currentUser?.userData ?: return@launch
+			// Only accounts that can receive substitution requests are probed:
+			// teachers and staff with class-register rights. Everyone else skips
+			// the network call entirely.
+			val canReceiveRequests = userData.elemType == ElementType.TEACHER ||
+				Right.CLASSREGISTER in userData.rights.orEmpty()
+			if (!canReceiveRequests || !substitutionPlanningRepository.isSupportedForCurrentUser) {
+				return@launch
+			}
+			substitutionPlanningRepository.requests()
+				.onSuccess { substitutionRequestsAvailable = it.isNotEmpty() }
 		}
 	}
 

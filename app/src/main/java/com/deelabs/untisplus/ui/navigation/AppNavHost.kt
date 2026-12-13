@@ -25,7 +25,9 @@ import com.deelabs.untisplus.ui.pages.infocenter.InfoCenter
 import com.deelabs.untisplus.ui.pages.login.Login
 import com.deelabs.untisplus.ui.pages.login.datainput.LoginDataInput
 import com.deelabs.untisplus.ui.pages.login.sso.SsoLogin
+import com.deelabs.untisplus.ui.pages.parentsday.ParentDay
 import com.deelabs.untisplus.ui.pages.roomfinder.RoomFinder
+import com.deelabs.untisplus.ui.pages.substitutionrequests.SubstitutionRequests
 import com.deelabs.untisplus.ui.pages.settings.settingsNav
 import com.deelabs.untisplus.ui.pages.splash.Splash
 import com.deelabs.untisplus.ui.pages.teacherabsences.TeacherAbsences
@@ -201,6 +203,40 @@ fun AppNavHost(
 			},
 		) {
 			TeacherAbsences()
+		}
+
+		composable<AppRoutes.ParentDay>(
+			enterTransition = {
+				slideInVertically() { it / 2 } + fadeIn()
+			},
+			exitTransition = {
+				slideOutVertically() { it / 2 } + fadeOut()
+			},
+			popEnterTransition = {
+				slideInVertically() { it / 2 } + fadeIn()
+			},
+			popExitTransition = {
+				slideOutVertically() { it / 2 } + fadeOut()
+			},
+		) {
+			ParentDay(onBack = { navController.popBackStack() })
+		}
+
+		composable<AppRoutes.SubstitutionRequests>(
+			enterTransition = {
+				slideInVertically() { it / 2 } + fadeIn()
+			},
+			exitTransition = {
+				slideOutVertically() { it / 2 } + fadeOut()
+			},
+			popEnterTransition = {
+				slideInVertically() { it / 2 } + fadeIn()
+			},
+			popExitTransition = {
+				slideOutVertically() { it / 2 } + fadeOut()
+			},
+		) {
+			SubstitutionRequests(onBack = { navController.popBackStack() })
 		}
 
 		composable<AppRoutes.StudentAbsences>(

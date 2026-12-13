@@ -6,8 +6,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.deelabs.untisplus.BuildConfig
+import com.deelabs.untisplus.api.client.UserDataApi
 import com.deelabs.untisplus.api.model.proxy.ProxyMe
 import com.deelabs.untisplus.api.model.proxy.ProxyStatus
+import com.deelabs.untisplus.data.database.entities.jsonRpcApiUrlString
+import com.deelabs.untisplus.data.database.entities.restApiUrlString
+import com.deelabs.untisplus.model.rest.ChangePasswordRequest
+import com.deelabs.untisplus.modules.UserApiFactory
 import com.deelabs.untisplus.data.repository.ProxyRepository
 import com.deelabs.untisplus.data.model.github.GitHubApi.URL_GITHUB_DEV_BRANCH
 import com.deelabs.untisplus.data.model.github.GitHubApi.URL_GITHUB_DEV_BRANCH_API
@@ -41,6 +46,8 @@ class SettingsScreenViewModel constructor(
 	private val httpClient: HttpClient,
 	val colorScheme: ColorScheme,
 	private val proxyRepository: ProxyRepository,
+	private val userApiFactory: UserApiFactory,
+	private val userDataApi: UserDataApi,
 ) : ViewModel() {
 	init {
 		if (autoMuteService is AutoMuteServiceZenRuleImpl) {
@@ -73,6 +80,49 @@ class SettingsScreenViewModel constructor(
 	}
 
 	fun currentUserId() = userRepository.currentUser?.id
+
+	val currentUserLabel: String
+		get() = userRepository.currentUser?.let { user ->
+			val name = user.userData.displayName
+			val school = user.userData.schoolName
+			listOf(name, school).filter { it.isNotBlank() }.joinToString(" · ")
+		} ?: ""
+
+	val canEditCurrentLogin: Boolean
+		get() = userRepository.currentUser?.let { !it.anonymous && it.userData.elemId > 0 } == true
+
+	/** Password change is offered for real (non-anonymous) accounts with a REST endpoint. */
+	val canChangePassword: Boolean
+		get() = userRepository.currentUser?.let { !it.anonymous && it.restApiUrlString.isNotBlank() } == true
+
+	/** Support contact uses the account's auth token, so anonymous accounts are excluded. */
+	val canContactSupport: Boolean
+		get() = userRepository.currentUser?.let { !it.anonymous } == true
+
+	/**
+	 * Changes the account password through the official REST endpoint.
+	 * Current password verification happens on the server.
+	 */
+	suspend fun changePassword(currentPassword: String, newPassword: String): Result<Unit> = runCatching {
+		userApiFactory.create().changePassword(
+			ChangePasswordRequest(
+				currentPassword = currentPassword,
+				newPassword = newPassword,
+			)
+		)
+		Unit
+	}
+
+	/** Builds the official WebUntis support form URL with a fresh auth token. */
+	suspend fun createSupportUrl(): Result<String> = runCatching {
+		val user = userRepository.currentUser ?: error("No active account")
+		val token = userDataApi.getAuthToken(user.jsonRpcApiUrlString, user.user, user.key)
+		"$SUPPORT_FORM_URL?token=$token"
+	}
+
+	companion object {
+		const val SUPPORT_FORM_URL = "https://support-form.webuntis.com"
+	}
 
 	/** Whether UntisPlus-only/proxy features are available for the active account. */
 	val proxyAvailable: Boolean

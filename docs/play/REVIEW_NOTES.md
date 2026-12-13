@@ -1,4 +1,4 @@
-# Google Play review notes — UntisPlus v1.4.1
+# Google Play review notes — UntisPlus v1.6.0
 
 Paste/adapt these notes in Play Console. Replace bracketed placeholders before
 submission.

@@ -1,7 +1,7 @@
-# Google Play release preparation (v1.4.1)
+# Google Play release preparation (v1.6.0)
 
 This directory contains the non-code material needed before uploading the
-`v1.4.1` AAB. Nothing here is submitted yet, and no Play Console account or
+`v1.6.0` AAB. Nothing here is submitted yet, and no Play Console account or
 credentials have been accessed.
 
 ## Version parity
@@ -10,18 +10,20 @@ All three channels use the same version for this release:
 
 | Channel | Version | Artifact / source |
 |---|---|---|
-| GitHub Releases | `v1.4.1` | APK + AAB produced by `.github/workflows/deploy.yml` from `master` |
-| F-Droid | `v1.4.1`, code `1040199` | `fdroid/metadata/com.deelabs.untisplus.yml` pinned to `b492387531964d2294054d219971331f58c42fa9` |
-| Google Play | `v1.4.1`, code `1040199` | signed `app-release.aab` from the same source commit |
+| GitHub Releases | `v1.6.0` | APK + AAB produced by `.github/workflows/deploy.yml` from `master` |
+| F-Droid | `v1.6.0`, code `1060099` | `fdroid/metadata/com.deelabs.untisplus.yml` pinned to `606ddf1ae8908fc156846d8aaddb2b789be24fd7` |
+| Google Play | `v1.6.0`, code `1060099` | signed `app-release.aab` from the same source commit |
 
-The `v1.4.0` tag is deliberately untouched. `v1.4.1` is a new version because
-this release adds QR export, revived widgets, API 36 targeting, and the privacy
-policy link.
+`v1.6.0` is the feature-parity release: own-absence creation/editing, Parents'
+Day appointments, teacher substitution requests, message sent/drafts and
+read-confirmation details, account/password flows, and rights-driven gating of
+official modules. `v1.5.1` was the previous public release.
 
 ## Code changes already included
 
 - `compileSdk` and `targetSdk` set to 36 (Play requirement since 2026-08-31).
 - Google dependency-info block removed from APK and AAB.
+- Official parity modules (own absences, Parents' Day, substitutions, account/password) gated by rights and available data.
 - Public privacy policy at <https://untisplus.github.io/UntisPlus-Android/privacy/>.
 - In-app privacy policy link in Settings → About.
 - GitHub Pages workflow to publish `site/`.

@@ -1,4 +1,4 @@
-# Google Play store listing — UntisPlus v1.4.1
+# Google Play store listing — UntisPlus v1.6.0
 
 Existing Fastlane assets in `fastlane/metadata/android/` can be reused. Play
 field limits are stricter for the short description, so use the values below.
@@ -19,13 +19,14 @@ mentions home screen widgets. German text is in `de-DE/full_description.txt`.
 
 **Privacy policy URL:** <https://untisplus.github.io/UntisPlus-Android/privacy/>
 
-**What's new (v1.4.1):**
+**What's new (v1.6.0):**
 
-> - Add official-style login QR export from profile management
-> - Revive timetable home screen widgets and shortcuts
-> - Target Android 16 / API 36
-> - Add an in-app privacy policy link and remove dependency-info metadata
-> - Keep the build fully FOSS with no ads, analytics, or tracking SDKs
+> - Add own-absence creation/editing with reason and excuse status
+> - Add Parents' Day appointments and teacher substitution requests
+> - Add sent/drafts, attachments and read-confirmation details to messages
+> - Add change password, password reset and in-app support contact
+> - Mark only actually missed lessons in the timetable absence overlay
+> - Show official modules by school rights and available data
 
 ## Assets
 
@@ -48,8 +49,8 @@ mentions home screen widgets. German text is in `de-DE/full_description.txt`.
 ## Release checklist
 
 1. Enable GitHub Pages with Actions as source; verify privacy URL is public.
-2. Build signed AAB from the v1.4.1 source commit (`./gradlew bundleRelease`).
-3. Upload AAB; confirm version name `v1.4.1` and version code `1040199`.
+2. Build signed AAB from the v1.6.0 source commit (`./gradlew bundleRelease`).
+3. Upload AAB; confirm version name `v1.6.0` and version code `1060099`.
 4. Enroll in Play App Signing; back up `app/UntisPlus.jks` and signing secrets.
 5. Complete app content, data safety, and review notes.
 6. Start closed test with 12 opted-in testers for 14 days if required.

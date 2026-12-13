@@ -3,8 +3,9 @@
 UntisPlus is a hard fork of BetterUntis with its own application ID
 (`com.deelabs.untisplus`), so it installs side by side with the original app.
 It is an Android client for the Untis timetable system with teacher class
-tools, parent/guardian views, RoomFinder, an Info Center, notifications,
-official-style login QR export and home screen widgets.
+tools, parent/guardian views, own-absence management, Parents' Day
+appointments, teacher substitution requests, RoomFinder, an Info Center,
+notifications, official-style login QR export and home screen widgets.
 
 ## Freedom and licensing
 
@@ -39,25 +40,17 @@ sufficient and to remove `Tracking` on merge if they agree.
 
 ## Build
 
-The build is pinned to `b492387531964d2294054d219971331f58c42fa9`, which is the
-v1.4.1 source plus the issuebot follow-ups, build fix and account-free feature
-fixes, with Fastlane metadata. The old `v1.4.0` tag is intentionally untouched;
-v1.4.1 remains the shared release version for GitHub, F-Droid and Google Play.
+The build is pinned to `606ddf1ae8908fc156846d8aaddb2b789be24fd7`, the `v1.6.0` parity release. It adds own-absence editing, Parents' Day appointments, teacher substitution requests, account/password flows and rights-driven gating on top of the earlier v1.5.1 source and issuebot follow-ups. `v1.5.1` remains the previous GitHub/Google Play release; the old `v1.4.0` tag is intentionally untouched.
 
 Verified locally:
 
-- `./scripts/check-foss.sh` passed on the pinned commit.
-- `./gradlew assembleRelease bundleRelease` built a signed APK and AAB with
-  JDK 21 and SDK 36.
+- `./scripts/check-foss.sh` passed on the pinned source.
 - `./gradlew :app:testDebugUnitTest` passed.
+- `./gradlew assembleRelease bundleRelease` built a signed APK and AAB with JDK 21 and SDK 36.
+- `fdroid readmeta`, `fdroid lint` and `fdroid checkupdates` pass with fdroidserver 2.4.6 and the current `fdroiddata` category/anti-feature config.
 - No Google dependency-info block is present in the APK or AAB.
 
-`versionCode` is derived in Gradle from `versionName`; stable releases add 99,
-so `v1.4.1` is `1040199`. The metadata has a `prebuild` step that installs
-SDK 36 if the build image does not already provide it. Auto-update is enabled:
-`UpdateCheckMode: Tags` watches `vX.Y.Z` tags and `UpdateCheckData` reads
-`fdroid/version.txt` for the name and code. Release tags must update that file
-in the same commit.
+`versionCode` is derived in Gradle from `versionName`; stable releases add 99, so `v1.6.0` is `1060099`. The metadata has a `prebuild` step that installs SDK 36 if the build image does not already provide it and disables Gradle's configuration cache in the build checkout. Auto-update is enabled: `UpdateCheckMode: Tags` watches `vX.Y.Z` tags and `UpdateCheckData` reads `fdroid/version.txt` for the name and code. Release tags must update that file in the same commit; the GitHub release workflow enforces the match.
 
 ## Issuebot follow-up
 

@@ -9,6 +9,8 @@ fdroid checkupdates com.deelabs.untisplus   # verifies UpdateCheckData against t
 fdroid build com.deelabs.untisplus:1060099  # full verification build (needs the Android SDK)
 ```
 
+Install the tooling with `python3 -m pip install fdroidserver` (validated with 2.4.6). A standalone `metadata/` directory also needs `fdroiddata`'s `config/categories.yml`, `config/antiFeatures.yml` and their icon files for `fdroid lint`.
+
 The metadata is written in canonical `fdroid rewritemeta` form and was validated with fdroidserver 2.4.6 (plus the current `fdroiddata` `config/categories.yml` and `config/antiFeatures.yml`).
 
 The pinned build commit is `606ddf1ae8908fc156846d8aaddb2b789be24fd7` (`v1.6.0`): the parity release with own-absence editing, Parents' Day, teacher substitution requests, account/password flows and rights-driven gating. It still has the QR export, revived widgets, API 36 targeting, the public privacy policy, and the Fastlane text and changelogs in `fastlane/metadata/android/`. The icon and feature graphic were drawn locally for UntisPlus; phone screenshots were captured manually from the installed app after the account switch, then resized and given an UntisPlus header overlay. Locale text and historical changelogs derive from BetterUntis and were rebranded.

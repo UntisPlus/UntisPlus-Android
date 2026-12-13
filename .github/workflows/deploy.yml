@@ -3,6 +3,20 @@ name: Release App
 on:
   push:
     branches: [master]
+    # Docs, Fastlane text and F-Droid metadata updates do not need a new APK.
+    # Any change that affects the binary should touch one of these paths.
+    paths:
+      - 'app/**'
+      - 'api/**'
+      - 'shared/**'
+      - 'material-color-utils/**'
+      - 'buildSrc/**'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'scripts/check-foss.sh'
   workflow_dispatch:
     inputs:
       version:

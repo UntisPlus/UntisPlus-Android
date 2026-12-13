@@ -40,13 +40,13 @@ sufficient and to remove `Tracking` on merge if they agree.
 
 ## Build
 
-The build is pinned to `606ddf1ae8908fc156846d8aaddb2b789be24fd7`, the `v1.6.0` parity release. It adds own-absence editing, Parents' Day appointments, teacher substitution requests, account/password flows and rights-driven gating on top of the earlier v1.5.1 source and issuebot follow-ups. `v1.5.1` remains the previous GitHub/Google Play release; the old `v1.4.0` tag is intentionally untouched.
+The build is pinned to `606ddf1ae8908fc156846d8aaddb2b789be24fd7`, the `v1.6.0` build commit. It adds own-absence editing, Parents' Day appointments, teacher substitution requests, account/password flows and rights-driven gating on top of the earlier v1.5.1 source and issuebot follow-ups. `v1.6.0` is the current GitHub release; `v1.5.1` was the previous one and the old `v1.4.0` tag is intentionally untouched.
 
-Verified locally:
+Verified for this release:
 
 - `./scripts/check-foss.sh` passed on the pinned source.
 - `./gradlew :app:testDebugUnitTest` passed.
-- `./gradlew assembleRelease bundleRelease` built a signed APK and AAB with JDK 21 and SDK 36.
+- The GitHub release workflow built a signed APK and AAB with JDK 21 and SDK 36 from the same source commit.
 - `fdroid readmeta`, `fdroid lint` and `fdroid checkupdates` pass with fdroidserver 2.4.6 and the current `fdroiddata` category/anti-feature config.
 - No Google dependency-info block is present in the APK or AAB.
 

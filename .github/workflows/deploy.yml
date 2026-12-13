@@ -6,11 +6,17 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Override version (defaults to versionName from app/build.gradle.kts)
+        description: Version to release (must match versionNameValue and fdroid/version.txt)
         required: false
 
 permissions:
   contents: write
+
+# Only one release may run at a time. A new push waits for the current release
+# instead of overwriting the APK asset mid-upload.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 # Released builds use the SSO provider flag from gradle.properties (ssoProviders=
 # -> BuildConfig.SSO_ENABLED_PROVIDERS) so only providers proven to work in the app get
@@ -20,9 +26,15 @@ jobs:
   release:
     name: Build and publish release
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Full history so --generate-notes can build release notes and so the
+          # tag-existence guard sees every existing release tag.
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Setup JDK 21
         uses: actions/setup-java@v6
@@ -54,7 +66,7 @@ jobs:
           printf 'keystorePassword=%s\nkeyReleasePassword=%s\nkeyDebugPassword=%s\n' \
             "$KEYSTORE_PASSWORD" "$KEY_RELEASE_PASSWORD" "$KEY_DEBUG_PASSWORD" > app/signing.properties
 
-      - name: Determine version
+      - name: Determine and validate version
         env:
           VERSION_INPUT: ${{ inputs.version }}
         run: |
@@ -63,12 +75,42 @@ jobs:
           else
             VERSION=$(grep -oP 'versionNameValue = "\K[^"]+' app/build.gradle.kts)
           fi
-          if [[ -z "$VERSION" ]]; then
-            echo "::error::Could not determine version from app/build.gradle.kts"
+          [[ "$VERSION" == v* ]] || VERSION="v$VERSION"
+
+          if [[ ! "$VERSION" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)([-.]beta\.?([0-9]+))?$ ]]; then
+            echo "::error::Unsupported version '$VERSION'; expected vMAJOR.MINOR.PATCH[-betaN]"
             exit 1
           fi
+          BASE=$(( BASH_REMATCH[1] * 1000000 + BASH_REMATCH[2] * 10000 + BASH_REMATCH[3] * 100 ))
+          if [[ -n "${BASH_REMATCH[5]}" ]]; then
+            VERSION_CODE=$(( BASE + BASH_REMATCH[5] ))
+          else
+            VERSION_CODE=$(( BASE + 99 ))
+          fi
+
+          # F-Droid auto-update reads fdroid/version.txt from the tagged commit.
+          # Keep it byte-for-byte in sync with the Gradle version.
+          FDROID_VERSION=$(grep -oP '^versionName=\K.*' fdroid/version.txt || true)
+          FDROID_CODE=$(grep -oP '^versionCode=\K.*' fdroid/version.txt || true)
+          if [[ "$FDROID_VERSION" != "$VERSION" || "$FDROID_CODE" != "$VERSION_CODE" ]]; then
+            echo "::error::fdroid/version.txt is $FDROID_VERSION ($FDROID_CODE), expected $VERSION ($VERSION_CODE). Update it in the same commit as versionNameValue."
+            exit 1
+          fi
+
+          # A normal master push must not silently replace an already published
+          # release under the same tag. Re-running the same workflow (run_attempt
+          # > 1) or an explicit workflow_dispatch may rebuild/re-upload it.
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_RUN_ATTEMPT" == "1" ]] && git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
+            echo "::error::Tag $VERSION already exists. Bump versionNameValue and fdroid/version.txt before pushing to master."
+            exit 1
+          fi
+
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "Releasing UntisPlus $VERSION"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "Releasing UntisPlus $VERSION ($VERSION_CODE)"
+
+      - name: Run unit tests
+        run: ./gradlew :app:testDebugUnitTest --console=plain
 
       - name: Assemble release APK and bundle
         run: ./gradlew assembleRelease bundleRelease --parallel --console=plain
@@ -78,10 +120,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk UntisPlus.apk
-          gh release view "$VERSION" --json tagName > /dev/null 2>&1 || \
-              gh release create "$VERSION" --title "UntisPlus $VERSION" \
-                  --generate-notes --latest
-          gh release upload "$VERSION" UntisPlus.apk --clobber
+          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release $VERSION already exists; replacing its APK asset."
+          else
+            # Tag the commit that actually produced this APK, not whatever the
+            # default branch happens to point at.
+            gh release create "$VERSION" \
+                --repo "$GITHUB_REPOSITORY" \
+                --target "$GITHUB_SHA" \
+                --title "UntisPlus $VERSION" \
+                --generate-notes --latest
+          fi
+          gh release upload "$VERSION" UntisPlus.apk --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Upload AAB artifact for Play Store
         uses: actions/upload-artifact@v7
@@ -96,7 +146,7 @@ jobs:
         run: |
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           FINGERPRINTS=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep "SHA-256 digest")
-          gh release view "$VERSION" --json body --jq .body > body.md
+          gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json body --jq .body > body.md
           if grep -q "Signing certificate SHA-256 fingerprints" body.md; then
             echo "Fingerprints already present in release notes"
             exit 0
@@ -110,4 +160,4 @@ jobs:
             echo "$FINGERPRINTS"
             echo '```'
           } >> body.md
-          gh release edit "$VERSION" --notes-file body.md
+          gh release edit "$VERSION" --repo "$GITHUB_REPOSITORY" --notes-file body.md

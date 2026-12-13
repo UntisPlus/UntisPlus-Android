@@ -9,7 +9,10 @@ An Android client for the Untis timetable system — a hard fork of [BetterUntis
 - Multiple separate accounts/profiles
 - RoomFinder to quickly find free rooms
 - Info Center for events, contact hours, messages and own absences
+- Own-absence management with reasons and excuse status
+- Parents' Day appointments and teacher substitution requests
 - Class management features for teachers (absence checking, lesson topic editing, ...)
+- Account settings with change password, password reset and in-app support contact
 - Break notifications and auto-mute during lessons
 - Home screen widgets
 

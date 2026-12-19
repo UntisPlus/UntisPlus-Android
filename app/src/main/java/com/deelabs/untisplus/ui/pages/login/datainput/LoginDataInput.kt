@@ -222,7 +222,7 @@ fun LoginDataInput(
 						.fillMaxSize()
 						.bottomInsets()
 						.verticalScroll(rememberScrollState())
-						.padding(bottom = 88.dp) // Space for FAB
+						.padding(bottom = 120.dp) // Space for FAB
 				) {
 					if (LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE)
 						Icon(

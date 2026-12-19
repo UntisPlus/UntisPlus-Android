@@ -27,7 +27,8 @@ fun MessageBubble(
 	modifier: Modifier = Modifier,
 	icon: @Composable (() -> Unit)? = null,
 	@StringRes messageText: Int?,
-	messageTextRaw: String? = null
+	messageTextRaw: String? = null,
+	messageArgs: Array<Any> = emptyArray(),
 ) {
 	AnimatedValueVisibility(value = messageText) {
 		CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onPrimary) {
@@ -56,7 +57,7 @@ fun MessageBubble(
 						contentAlignment = Alignment.CenterStart
 					) {
 						Text(
-							text = stringResource(id = it),
+							text = if (messageArgs.isEmpty()) stringResource(id = it) else stringResource(id = it, *messageArgs),
 							color = MaterialTheme.colorScheme.onPrimary,
 							style = MaterialTheme.typography.titleMedium
 						)

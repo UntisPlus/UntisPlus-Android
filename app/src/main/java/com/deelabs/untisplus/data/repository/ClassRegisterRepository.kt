@@ -57,7 +57,7 @@ class RestClassRegisterRepository constructor(
 	private suspend fun load(from: LocalDate, to: LocalDate): Result<Overview> = runCatching {
 		val user = userRepository.currentUser
 			?: throw IllegalStateException("No active user")
-		val element = user.userData.getPeriodElement()
+		val element = user.userData.getUsablePeriodElement()
 			?: user.userData.getFallbackPeriodElements().firstOrNull()
 			?: throw IllegalStateException("No personal timetable element")
 

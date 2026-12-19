@@ -25,6 +25,7 @@ import com.deelabs.untisplus.ui.pages.settings.fragments.SettingsCategoryNotific
 import com.deelabs.untisplus.ui.pages.settings.fragments.SettingsCategoryStyling
 import com.deelabs.untisplus.ui.pages.settings.fragments.SettingsCategoryCalendar
 import com.deelabs.untisplus.ui.pages.settings.fragments.SettingsCategoryChangeSubscriptions
+import com.deelabs.untisplus.ui.pages.settings.fragments.SettingsCategoryDeviceCalendars
 import com.deelabs.untisplus.ui.pages.settings.fragments.SettingsCategoryImportedCalendars
 import com.deelabs.untisplus.ui.pages.settings.fragments.SettingsCategoryTimetable
 import soup.compose.material.motion.animation.materialSharedAxisXIn
@@ -150,6 +151,14 @@ fun NavGraphBuilder.settingsNav(
 			title = stringResource(id = R.string.preference_timetable_imported_calendars_manage)
 		) {
 			SettingsCategoryImportedCalendars()
+		}
+	}
+	composable<AppRoutes.Settings.DeviceCalendars> {
+		SettingsScreen(
+			navController = navController,
+			title = stringResource(id = R.string.preference_timetable_device_calendars_manage)
+		) {
+			SettingsCategoryDeviceCalendars()
 		}
 	}
 	composable<AppRoutes.Settings.Notifications> {

@@ -820,8 +820,22 @@ fun <T> WeekViewCompose(
 		HorizontalPager(state = pagerState) { index ->
 			val pageOffset = index - startPage
 			val focused = focusedDay
+			val schoolDaysPerWeek = numDays.coerceIn(1, 7)
+			fun LocalDate.plusSchoolDays(days: Int): LocalDate {
+				if (schoolDaysPerWeek >= 7) return plusDays(days.toLong())
+				var remaining = days
+				var date = this
+				val step = if (remaining >= 0) 1L else -1L
+				while (remaining != 0) {
+					date = date.plusDays(step)
+					if (date.dayOfWeek.value <= schoolDaysPerWeek) {
+						remaining -= step.toInt()
+					}
+				}
+				return date
+			}
 			val visibleStartDate =
-				focused?.plusDays(pageOffset.toLong())
+				focused?.plusSchoolDays(pageOffset)
 					?: weekLogicService.currentWeekStartDate().plusWeeks(pageOffset.toLong()) // 1 = Monday, 7 = Sunday
 			val displayDays = if (focused != null) 1 else numDays
 

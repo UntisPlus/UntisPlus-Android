@@ -48,6 +48,32 @@ fun SettingsCategoryTimetable(navController: NavController, viewModel: SettingsS
 		onValueChange = { timetableShowImportedCalendars = it }
 	)
 
+	Preference(
+		title = { Text(stringResource(R.string.preference_timetable_device_calendars_manage)) },
+		summary = { Text(stringResource(R.string.preference_timetable_device_calendars_manage_desc)) },
+		onClick = { navController.navigate(AppRoutes.Settings.DeviceCalendars) },
+		leadingContent = {
+			Icon(
+				painter = painterResource(id = R.drawable.settings_timetable_range),
+				contentDescription = null
+			)
+		}
+	)
+
+	SwitchPreference(
+		title = { Text(stringResource(R.string.preference_timetable_device_calendars_show)) },
+		summary = { Text(stringResource(R.string.preference_timetable_device_calendars_show_desc)) },
+		leadingContent = {
+			Icon(
+				painter = painterResource(id = R.drawable.settings_timetable_range),
+				contentDescription = null
+			)
+		},
+		settingsRepository = viewModel.userSettingsRepository,
+		value = { it.timetableShowDeviceCalendars },
+		onValueChange = { timetableShowDeviceCalendars = it }
+	)
+
 	if (viewModel.canUseCalendar) {
 		Preference(
 			title = { Text(stringResource(R.string.preference_timetable_calendar_manage)) },

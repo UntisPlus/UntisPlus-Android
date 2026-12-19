@@ -18,16 +18,25 @@ An Android client for the Untis timetable system — a hard fork of [BetterUntis
 
 ## Installation
 
+<p align="left">
+  <a href="https://github.com/UntisPlus/UntisPlus-Android/releases/latest/download/UntisPlus.apk">
+    <img alt="Download on GitHub" src="https://img.shields.io/badge/Download-GitHub-181717?style=for-the-badge&logo=github&logoColor=white" height="50">
+  </a>
+  <a href="https://f-droid.org/en/packages/com.deelabs.untisplus/">
+    <img alt="Get it on F-Droid" src="https://img.shields.io/badge/Get%20it%20on-F--Droid-1976D2?style=for-the-badge&logo=f-droid&logoColor=white" height="50">
+  </a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/UntisPlus/UntisPlus-Android">
+    <img alt="Get it on Obtainium" src="https://img.shields.io/badge/Get%20it%20on-Obtainium-3558A8?style=for-the-badge&logo=android&logoColor=white" height="50">
+  </a>
+</p>
+
 **Direct download (always the latest release):**
 
 ```text
 https://github.com/UntisPlus/UntisPlus-Android/releases/latest/download/UntisPlus.apk
 ```
 
-[<img src="https://shields.io/badge/-Get%20it%20on%20Obtainium-blue?style=for-the-badge&logo=github&logoColor=white" alt="Get it on Obtainium" height="50">](obtainium://add?url=https%3A%2F%2Fgithub.com%2FUntisPlus%2FUntisPlus-Android)
-<!-- ^ opens Obtainium directly on Android; on desktop browsers it does nothing. -->
-
-The link above installs the signed release APK. For automatic updates, add the repo to [Obtainium](obtainium://add?url=https%3A%2F%2Fgithub.com%2FUntisPlus%2FUntisPlus-Android) using the button (on a device with Obtainium installed) or manually via `UntisPlus/UntisPlus-Android`.
+The GitHub release installs the signed release APK. For automatic updates, add the repo to [Obtainium](https://obtainium.imranr.dev/) (`UntisPlus/UntisPlus-Android`) or install via F-Droid once the listing is live.
 
 ## Building
 

@@ -21,6 +21,7 @@ import com.deelabs.untisplus.ui.pages.substitutionrequests.SubstitutionRequestsV
 import com.deelabs.untisplus.ui.pages.teacherabsences.TeacherAbsencesViewModel
 import com.deelabs.untisplus.ui.pages.timetable.TimetableDrawerViewModel
 import com.deelabs.untisplus.ui.pages.timetable.TimetableViewModel
+import com.deelabs.untisplus.ui.pages.settings.DeviceCalendarsViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.core.qualifier.named
@@ -35,6 +36,7 @@ val viewModelModule = module {
 			userSettingsRepository = get(),
 			timetableMapper = get(),
 			importedCalendarRepository = get(),
+			deviceCalendarRepository = get(),
 			userRepository = get(),
 			timetableRepository = get(),
 			infoCenterRepository = get(),
@@ -45,6 +47,7 @@ val viewModelModule = module {
 			buildConfigFieldsProvider = get(),
 			savedStateHandle = params.get<SavedStateHandle>(),
 			infoCenterNotificationController = get(),
+			appUpdateRepository = get(),
 		)
 	}
 
@@ -74,6 +77,7 @@ val viewModelModule = module {
 	}
 
 	viewModelOf(::ImportedCalendarsViewModel)
+	viewModelOf(::DeviceCalendarsViewModel)
 
 	viewModelOf(::CalendarSubscriptionsViewModel)
 

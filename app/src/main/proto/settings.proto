@@ -83,6 +83,9 @@ message UserSettings {
   bool timetableChangeNotifications = 60;
   bool timetableChangeWifiOnly = 61;
   bool timetableShowImportedCalendars = 62 [default = true];
+  bool timetableShowDeviceCalendars = 79 [default = false];
+  repeated int64 timetableDeviceCalendarIds = 80;
+  repeated int64 timetableDeviceCalendarColorOverrides = 81; // pairs: calendarId, argbColor
   string timetableChangeStreamTargetType = 63 [default = "PERSONAL"];
   int64 timetableChangeStreamTargetId = 64;
   bool proxyCompatibilityChecked = 65;
@@ -107,6 +110,10 @@ message GlobalSettings {
   bool errorReportingSet = 2;
   bool errorReportingEnable = 3 [default = true];
   bool errorReportingEnableBreadcrumbs = 4 [default = true];
+  int64 updateLastCheckMillis = 5;
+  string updateLatestVersion = 6;
+  string updateLatestUrl = 7;
+  string updateDismissedVersion = 8;
 }
 
 message Settings {

@@ -202,7 +202,7 @@ class SettingsScreenViewModel constructor(
 	private suspend fun checkDevUpdates(): UpdateCheckResult {
 		val localSha = BuildConfig.GIT_COMMIT_SHA
 		if (localSha.isBlank() || localSha == "unknown") {
-			return UpdateCheckResult.Failed("This build has no git commit information")
+			return UpdateCheckResult.UpToDate
 		}
 		val commit = httpClient.get(URL_GITHUB_DEV_BRANCH_API).body<GitHubCommit>()
 		return if (!commit.sha.startsWith(localSha)) {

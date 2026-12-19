@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DrawerValue
@@ -36,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -45,7 +47,11 @@ import org.koin.androidx.compose.koinViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deelabs.untisplus.R
+import com.deelabs.untisplus.data.repository.AppUpdateStatus
+import com.deelabs.untisplus.data.repository.FDROID_PACKAGE_URL
 import com.deelabs.untisplus.api.model.untis.absence.StudentAbsence
+import com.deelabs.untisplus.models.DeviceCalendarEventItem
+import com.deelabs.untisplus.models.ImportedCalendarEventItem
 import com.deelabs.untisplus.models.PeriodItem
 import com.deelabs.untisplus.models.TimetableItem
 import com.deelabs.untisplus.ui.animations.fullscreenDialogAnimationEnter
@@ -68,6 +74,7 @@ import kotlinx.datetime.toJavaLocalDateTime
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,6 +104,7 @@ fun Timetable(
 	val weekViewEventStyle by viewModel.weekViewEventStyle.collectAsStateWithLifecycle()
 	val numDays by viewModel.numDays.collectAsStateWithLifecycle()
 	val showImportedCalendars by viewModel.showImportedCalendars.collectAsStateWithLifecycle()
+	val showDeviceCalendars by viewModel.showDeviceCalendars.collectAsStateWithLifecycle()
 
 	DisposableEffect(LocalLifecycleOwner.current) {
 		Log.d("Timetable", "Creating TimetableViewModel")
@@ -144,6 +152,18 @@ fun Timetable(
 									else R.string.timetable_imported_calendars_show
 								),
 								tint = if (showImportedCalendars) LocalContentColor.current
+								else LocalContentColor.current.copy(alpha = 0.38f)
+							)
+						}
+
+						IconButton(onClick = { viewModel.toggleDeviceCalendars() }) {
+							Icon(
+								painter = painterResource(R.drawable.all_calendar),
+								contentDescription = stringResource(
+									if (showDeviceCalendars) R.string.timetable_device_calendars_hide
+									else R.string.timetable_device_calendars_show
+								),
+								tint = if (showDeviceCalendars) LocalContentColor.current
 								else LocalContentColor.current.copy(alpha = 0.38f)
 							)
 						}
@@ -232,6 +252,44 @@ fun Timetable(
 									}
 									TextButton(onClick = { viewModel.retryLoad() }) {
 										Text(stringResource(id = R.string.timetable_error_retry))
+									}
+								}
+							}
+						}
+						val updateStatus = viewModel.appUpdateStatus
+						AnimatedVisibility(visible = updateStatus is AppUpdateStatus.UpdateAvailable) {
+							val status = updateStatus as? AppUpdateStatus.UpdateAvailable
+							if (status != null) {
+								val uriHandler = LocalUriHandler.current
+								Column {
+									MessageBubble(
+										modifier = Modifier
+											.fillMaxWidth()
+											.padding(horizontal = 8.dp, vertical = 4.dp),
+										icon = {
+											Icon(
+												painter = painterResource(id = R.drawable.settings_info),
+												contentDescription = null
+											)
+										},
+										messageText = R.string.update_available_banner,
+										messageArgs = arrayOf(status.latestVersion, com.deelabs.untisplus.BuildConfig.VERSION_NAME)
+									)
+									Row(
+										modifier = Modifier
+											.fillMaxWidth()
+											.padding(horizontal = 8.dp),
+										horizontalArrangement = Arrangement.End
+									) {
+										TextButton(onClick = { viewModel.dismissAppUpdate() }) {
+											Text(stringResource(id = R.string.all_cancel))
+										}
+										TextButton(onClick = { uriHandler.openUri(FDROID_PACKAGE_URL) }) {
+											Text(stringResource(id = R.string.update_check_open_fdroid))
+										}
+										TextButton(onClick = { uriHandler.openUri(status.downloadUrl ?: status.releaseUrl) }) {
+											Text(stringResource(id = R.string.update_check_open))
+										}
 									}
 								}
 							}
@@ -342,25 +400,66 @@ fun Timetable(
 	}
 
 	// TODO: Implement a nicer animation (see https://m3.material.io/components/dialogs/guidelines#007536b9-76b1-474a-a152-2f340caaff6f)
+	val details = viewModel.timetableItemDetailsDialog
 	AnimatedVisibility(
-		visible = viewModel.timetableItemDetailsDialog != null,
+		visible = details != null,
 		enter = fullscreenDialogAnimationEnter(),
 		exit = fullscreenDialogAnimationExit()
 	) {
-		TimetableItemDetailsDialog(
-			timetableRepository = viewModel.timetableRepository,
-			periodItems = remember {
-				viewModel.timetableItemDetailsDialog?.first?.mapNotNull { it.data as? PeriodItem } ?: emptyList()
-			},
-			initialPage = remember {
-				viewModel.timetableItemDetailsDialog?.second ?: 0
-			},
-			masterDataRepository = viewModel.masterDataRepository,
-			onDismiss = {
-				viewModel.timetableItemDetailsDialog = null
-				it?.let { viewModel.showElement(it) }
+		val selectedItems = details?.first.orEmpty()
+		val periodItems = selectedItems.mapNotNull { it.data as? PeriodItem }
+		if (periodItems.isNotEmpty()) {
+			TimetableItemDetailsDialog(
+				timetableRepository = viewModel.timetableRepository,
+				periodItems = periodItems,
+				initialPage = details?.second ?: 0,
+				masterDataRepository = viewModel.masterDataRepository,
+				onDismiss = {
+					viewModel.timetableItemDetailsDialog = null
+					it?.let { viewModel.showElement(it) }
+				}
+			)
+		} else {
+			val event = selectedItems.getOrNull(details?.second ?: 0) ?: selectedItems.firstOrNull()
+			val data = event?.data
+			val title: String = when (data) {
+				is ImportedCalendarEventItem -> data.summary
+				is DeviceCalendarEventItem -> data.summary
+				else -> event?.title?.toString() ?: ""
 			}
-		)
+			val description = when (data) {
+				is ImportedCalendarEventItem -> data.description
+				is DeviceCalendarEventItem -> data.description
+				else -> null
+			}
+			val location = when (data) {
+				is ImportedCalendarEventItem -> data.location
+				is DeviceCalendarEventItem -> data.location
+				else -> null
+			}
+			val timeText = event?.let { e ->
+				val fmt = DateTimeFormatter.ofPattern("EEE dd MMM, HH:mm")
+				if (e.allDay) "${e.start.toLocalDate()}" else "${e.start.format(fmt)} - ${e.end.format(fmt)}"
+			} ?: ""
+			AlertDialog(
+				onDismissRequest = { viewModel.timetableItemDetailsDialog = null },
+				title = { Text(title) },
+				text = {
+					Column {
+						if (timeText.isNotBlank()) Text(timeText)
+						if (!location.isNullOrBlank()) Text(location)
+						if (!description.isNullOrBlank()) {
+							Text("\n$description")
+						}
+					}
+				},
+				confirmButton = {
+					TextButton(onClick = { viewModel.timetableItemDetailsDialog = null }) {
+						Text(stringResource(android.R.string.ok))
+					}
+				}
+			)
+		}
 	}
 
 	AnimatedVisibility(

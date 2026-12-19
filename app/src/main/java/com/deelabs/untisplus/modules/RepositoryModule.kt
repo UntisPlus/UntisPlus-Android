@@ -1,5 +1,6 @@
 package com.deelabs.untisplus.modules
 
+import com.deelabs.untisplus.data.repository.AppUpdateRepository
 import com.deelabs.untisplus.data.repository.GlobalSettingsRepository
 import com.deelabs.untisplus.data.repository.CurrentUserProvider
 import com.deelabs.untisplus.data.repository.ChildSelectionRepository
@@ -8,6 +9,7 @@ import com.deelabs.untisplus.data.repository.CustomLinksRepository
 import com.deelabs.untisplus.data.repository.DefaultChildSelectionRepository
 import com.deelabs.untisplus.data.repository.DefaultSubstitutionPlanningRepository
 import com.deelabs.untisplus.data.repository.DataStoreProxyCompatibilityStore
+import com.deelabs.untisplus.data.repository.DeviceCalendarRepository
 import com.deelabs.untisplus.data.repository.ImportedCalendarRepository
 import com.deelabs.untisplus.data.repository.RestClassRegisterRepository
 import com.deelabs.untisplus.data.repository.InfoCenterRepository
@@ -45,6 +47,8 @@ val repositoryModule = module {
 		ImportedCalendarRepository(get(), get(), get(named("ics")), androidContext())
 	}
 
+	single { DeviceCalendarRepository(androidContext()) }
+
 	single<ProxyCompatibilityStore> { DataStoreProxyCompatibilityStore(get(), get()) }
 
 	single {
@@ -56,6 +60,8 @@ val repositoryModule = module {
 	factory<UserSettingsRepository> { UserSettingsRepository(get(), get()) }
 
 	factory { GlobalSettingsRepository(get()) }
+
+	factory { AppUpdateRepository(get(named("json")), get()) }
 
 	factory<InfoCenterNotificationStore> { ProtoInfoCenterNotificationStore(get()) }
 

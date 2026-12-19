@@ -1,0 +1,4 @@
+- Add device calendar overlay in the timetable
+- Show an in-app update warning when a newer version is available
+- Fix class register absences loading for some accounts
+- Fix timetable calendar event interaction and one-day view navigation

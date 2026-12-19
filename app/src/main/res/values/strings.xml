@@ -370,6 +370,8 @@
 	<string name="update_check_up_to_date_dev">This dev build matches commit %1$s on the dev branch.</string>
 	<string name="update_check_failed">Could not check GitHub. Please try again later.</string>
 	<string name="update_check_open">Open</string>
+	<string name="update_check_open_fdroid">F-Droid</string>
+	<string name="update_available_banner">Update available: %1$s (you have %2$s)</string>
 	<string name="update_check_release_notes">Release notes</string>
     <string name="preference_info_export_logs">Export logs</string>
     <string name="preference_info_export_logs_desc">Save recent app logs to share for debugging</string>
@@ -430,6 +432,9 @@
 	<string name="stream_target_school">Whole school</string>
 	<string name="timetable_imported_calendars_show">Show imported calendars</string>
 	<string name="timetable_imported_calendars_hide">Hide imported calendars</string>
+
+	<string name="timetable_device_calendars_show">Show device calendars</string>
+	<string name="timetable_device_calendars_hide">Hide device calendars</string>
 	<string name="preference_timetable_imported_calendars_manage">Imported calendars</string>
 	<string name="preference_timetable_imported_calendars_manage_desc">Add calendars from .ics links or files and overlay their events on your timetable</string>
 	<string name="preference_timetable_imported_calendars_show">Show on timetable</string>
@@ -440,6 +445,19 @@
 	<string name="preference_timetable_imported_calendars_empty">No imported calendars yet</string>
 	<string name="preference_timetable_imported_calendars_name">Name (optional)</string>
 	<string name="preference_timetable_imported_calendars_url">Calendar link (https:// or webcal://)</string>
+
+	<string name="preference_timetable_device_calendars">Device calendars</string>
+	<string name="preference_timetable_device_calendars_desc">Show calendars already synced on this phone (e.g. Outlook) on the timetable</string>
+	<string name="preference_timetable_device_calendars_manage">Manage device calendars</string>
+	<string name="preference_timetable_device_calendars_manage_desc">Choose which calendars from this device are shown on your timetable</string>
+	<string name="preference_timetable_device_calendars_show">Show on timetable</string>
+	<string name="preference_timetable_device_calendars_show_desc">Overlay events from selected device calendars on the timetable</string>
+	<string name="preference_timetable_device_calendars_empty">No calendars found on this device</string>
+	<string name="preference_timetable_device_calendars_permission">Calendar permission is needed to read calendars synced on this device.</string>
+	<string name="preference_timetable_device_calendars_permission_grant">Grant permission</string>
+	<string name="preference_timetable_device_calendars_account">%1$s</string>
+	<string name="preference_timetable_device_calendars_color">Color for %1$s</string>
+	<string name="preference_timetable_device_calendars_color_hint">Tap a calendar’s color circle to change the color of its timetable events.</string>
 	<string name="preference_timetable_imported_calendars_invalid_url">Enter a valid calendar link</string>
 	<string name="preference_timetable_imported_calendars_delete">Delete</string>
 	<string name="preference_timetable_imported_calendars_refresh">Refresh</string>

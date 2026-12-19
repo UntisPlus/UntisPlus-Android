@@ -97,6 +97,9 @@ object AppRoutes {
 		data object ImportedCalendars
 
 		@Serializable
+		data object DeviceCalendars
+
+		@Serializable
 		data class Timetable(@StringRes val highlightTitle: Int = -1)
 
 		@Serializable

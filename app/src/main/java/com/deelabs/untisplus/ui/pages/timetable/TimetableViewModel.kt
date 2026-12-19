@@ -24,6 +24,10 @@ import com.deelabs.untisplus.api.model.untis.timetable.PeriodElement
 import com.deelabs.untisplus.data.database.entities.User
 import com.deelabs.untisplus.data.database.entities.getDisplayedName
 import com.deelabs.untisplus.data.database.entities.ImportedCalendarEventEntity
+import com.deelabs.untisplus.data.repository.AppUpdateRepository
+import com.deelabs.untisplus.data.repository.AppUpdateStatus
+import com.deelabs.untisplus.data.repository.DeviceCalendarEvent
+import com.deelabs.untisplus.data.repository.DeviceCalendarRepository
 import com.deelabs.untisplus.data.repository.ImportedCalendarRepository
 import com.deelabs.untisplus.data.repository.InfoCenterRepository
 import com.deelabs.untisplus.data.repository.MasterDataRepository
@@ -34,6 +38,7 @@ import com.deelabs.untisplus.data.repository.UserSettingsRepository
 import com.deelabs.untisplus.helpers.BuildConfigFieldsProvider
 import com.deelabs.untisplus.mappers.TimetableMapper
 import com.deelabs.untisplus.models.PeriodItem
+import com.deelabs.untisplus.models.DeviceCalendarEventItem
 import com.deelabs.untisplus.models.ImportedCalendarEventItem
 import com.deelabs.untisplus.models.TimetableItem
 import com.deelabs.untisplus.notifications.InfoCenterNotificationController
@@ -80,6 +85,7 @@ class TimetableViewModel constructor(
 	private val userSettingsRepository: UserSettingsRepository,
 	private val timetableMapper: TimetableMapper,
 	private val importedCalendarRepository: ImportedCalendarRepository,
+	private val deviceCalendarRepository: DeviceCalendarRepository,
 	internal val userRepository: UserRepository,
 	internal val timetableRepository: TimetableRepository,
 	internal val infoCenterRepository: InfoCenterRepository,
@@ -90,6 +96,7 @@ class TimetableViewModel constructor(
 	buildConfigFieldsProvider: BuildConfigFieldsProvider,
 	savedStateHandle: SavedStateHandle,
 	private val infoCenterNotificationController: InfoCenterNotificationController,
+	private val appUpdateRepository: AppUpdateRepository,
 ) : ViewModel() {
 	private val args = savedStateHandle.toRoute<AppRoutes.Timetable>()
 
@@ -105,6 +112,9 @@ class TimetableViewModel constructor(
 
 	/** True when a load failed for non-auth reasons (e.g. network). */
 	var loadError by mutableStateOf(false)
+		private set
+
+	var appUpdateStatus by mutableStateOf<AppUpdateStatus>(AppUpdateStatus.NoCheck)
 		private set
 
 	val currentUser: User = userRepository.currentUser!!
@@ -154,6 +164,15 @@ class TimetableViewModel constructor(
 			initialValue = true
 		)
 
+	/** Whether device calendars (Android Calendar Provider) are overlaid on the timetable. */
+	val showDeviceCalendars: StateFlow<Boolean> = userSettingsRepository.getSettings()
+		.map { it.timetableShowDeviceCalendars }
+		.stateIn(
+			scope = viewModelScope,
+			started = kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000),
+			initialValue = false
+		)
+
 	val numDays: StateFlow<Int> = userSettingsRepository.getSettings().map { userSettings ->
 		val customRangeDays = userSettings.weekCustomRangeList
 			.mapNotNull { dayName -> runCatching { DayOfWeek.valueOf(dayName) }.getOrNull() }
@@ -187,6 +206,15 @@ class TimetableViewModel constructor(
 	@Volatile
 	private var showImportedEvents = true
 
+	@Volatile
+	private var showDeviceEvents = false
+
+	@Volatile
+	private var selectedDeviceCalendarIds: Set<Long> = emptySet()
+
+	@Volatile
+	private var deviceCalendarColorOverrides: Map<Long, Int> = emptyMap()
+
 	companion object {
 		private const val ABSENCE_CACHE_MAX_AGE = 60 * 60 * 1000L
 
@@ -215,9 +243,18 @@ class TimetableViewModel constructor(
 
 	init {
 		viewModelScope.launch {
+			appUpdateStatus = appUpdateRepository.checkForUpdate()
+		}
+		viewModelScope.launch {
 			_userSettings.collect { userSettings ->
 				// All properties that are based on preferences are set here
 				showImportedEvents = userSettings.timetableShowImportedCalendars
+				showDeviceEvents = userSettings.timetableShowDeviceCalendars
+				selectedDeviceCalendarIds = userSettings.timetableDeviceCalendarIdsList.toSet()
+				val overrides = userSettings.timetableDeviceCalendarColorOverridesList
+				deviceCalendarColorOverrides = if (overrides.size % 2 == 0)
+					overrides.chunked(2).associate { (id, color) -> id to color.toInt() }
+				else emptyMap()
 				userSettings.timetablePersonalTimetable?.toPeriodElement()?.let {
 					_personalElement.value = it
 					_needsPersonalTimetable.emit(false)
@@ -308,13 +345,12 @@ class TimetableViewModel constructor(
 			((pageOffset - 1)..(pageOffset + 1)).map { targetPage ->
 				async {
 					val startDate = weekLogicService.currentWeekStartDate().plusWeeks(targetPage.toLong())
-					loadEvents(
+					loadAndEmitEvents(
 						startDate,
 						// Always refresh so revisited weeks don't stay stale.
-						FromCache.CACHED_THEN_LOAD
+						FromCache.CACHED_THEN_LOAD,
+						targetPage == pageOffset
 					)
-						.catch(loadingExceptionHandler)
-						.collectEvents(startDate, targetPage == pageOffset)
 					loadAbsences(startDate)
 				}
 			}.awaitAll()
@@ -324,14 +360,20 @@ class TimetableViewModel constructor(
 
 	suspend fun onPageReload(pageOffset: Int) {
 		val startDate = weekLogicService.currentWeekStartDate().plusWeeks(pageOffset.toLong())
-		loadEvents(startDate, FromCache.NEVER)
-			.catch(loadingExceptionHandler)
-			.collectEvents(startDate)
+		loadAndEmitEvents(startDate, FromCache.NEVER)
 		loadAbsences(startDate, FromCache.NEVER)
 	}
 
 	fun dismissSessionError() {
 		sessionError = false
+	}
+
+	fun dismissAppUpdate() {
+		val status = appUpdateStatus
+		if (status is AppUpdateStatus.UpdateAvailable) {
+			viewModelScope.launch { appUpdateRepository.dismiss(status.latestVersion) }
+			appUpdateStatus = AppUpdateStatus.NoCheck
+		}
 	}
 
 	fun reloginFromSessionError() {
@@ -351,9 +393,6 @@ class TimetableViewModel constructor(
 	}
 
 	fun onItemClick(itemsWithIndex: Pair<List<Event<TimetableItem>>, Int>) {
-		// Imported calendar events have no lesson details; only open the dialog
-		// when at least one native lesson was tapped.
-		if (itemsWithIndex.first.none { it.data is PeriodItem }) return
 		timetableItemDetailsDialog = itemsWithIndex
 	}
 
@@ -363,6 +402,16 @@ class TimetableViewModel constructor(
 		showImportedEvents = next
 		viewModelScope.launch {
 			userSettingsRepository.updateSettings { timetableShowImportedCalendars = next }
+			onPageReload(currentPage)
+		}
+	}
+
+	/** Toggles the device-calendar overlay and reloads the visible week. */
+	fun toggleDeviceCalendars() {
+		val next = !showDeviceCalendars.value
+		showDeviceEvents = next
+		viewModelScope.launch {
+			userSettingsRepository.updateSettings { timetableShowDeviceCalendars = next }
 			onPageReload(currentPage)
 		}
 	}
@@ -477,6 +526,42 @@ class TimetableViewModel constructor(
 			.mapNotNull { it.toWeekViewEvent() }
 	}
 
+	/** Loads device calendar events (Android Calendar Provider) for the week starting at [startDate]. */
+	private suspend fun loadDeviceCalendarEvents(startDate: LocalDate): List<Event<TimetableItem>> {
+		if (!showDeviceEvents) return emptyList()
+		val ids = selectedDeviceCalendarIds
+		if (ids.isEmpty()) return emptyList()
+		val days = maxOf(numDays.value, 7)
+		return deviceCalendarRepository.events(
+			ids,
+			startDate,
+			startDate.plusDays(days.toLong()),
+		).map { it.toWeekViewEvent() }
+	}
+
+	private fun DeviceCalendarEvent.toWeekViewEvent(): Event<TimetableItem> {
+		val effectiveColor = deviceCalendarColorOverrides[calendarId] ?: color
+		val item = DeviceCalendarEventItem(
+			calendarId = calendarId,
+			summary = title,
+			description = description,
+			location = location,
+			start = start,
+			end = end,
+			allDay = allDay,
+			color = effectiveColor,
+		)
+		return Event<TimetableItem>(
+			title = title,
+			top = location.orEmpty(),
+			bottom = "",
+			eventStyle = EventStyle.Custom(Color(effectiveColor)),
+			start = start,
+			end = end,
+			data = item,
+		).apply { this.allDay = this@toWeekViewEvent.allDay }
+	}
+
 	private fun ImportedCalendarEventEntity.toWeekViewEvent(): Event<TimetableItem>? {
 		val start = ImportedCalendarEventEntity.parse(this.start)?.toJavaLocalDateTime() ?: return null
 		val end = ImportedCalendarEventEntity.parse(this.end)?.toJavaLocalDateTime() ?: start
@@ -545,18 +630,32 @@ class TimetableViewModel constructor(
 			}
 	}
 
-	private suspend fun Flow<CachedSourceResult<List<Period>>>.collectEvents(
+	private suspend fun loadAndEmitEvents(
 		startDate: LocalDate,
+		fromCache: FromCache,
 		updateLastRefresh: Boolean = true
-	) = collect { result ->
-		val events = timetableMapper.mapTimetablePeriodsToWeekViewEvents(result.value, requestedElement?.type ?: ElementType.STUDENT) +
-			loadImportedEvents(startDate)
-		val refreshTimestamp = result.originTimeStamp?.let { Instant.ofEpochMilli(it) } ?: Instant.now()
-		emitEvents(mapOf(startDate to events))
-		if (updateLastRefresh) {
-			_lastRefresh.emit(refreshTimestamp)
-			sessionError = false
-			loadError = false
+	) {
+		var emitted = false
+		loadEvents(startDate, fromCache)
+			.catch(loadingExceptionHandler)
+			.collect { result ->
+				emitted = true
+				val events = timetableMapper.mapTimetablePeriodsToWeekViewEvents(
+					result.value,
+					requestedElement?.type ?: ElementType.STUDENT
+				) + loadImportedEvents(startDate) + loadDeviceCalendarEvents(startDate)
+				val refreshTimestamp = result.originTimeStamp?.let { Instant.ofEpochMilli(it) } ?: Instant.now()
+				emitEvents(mapOf(startDate to events))
+				if (updateLastRefresh) {
+					_lastRefresh.emit(refreshTimestamp)
+					sessionError = false
+					loadError = false
+				}
+			}
+
+		if (!emitted) {
+			// No timetable element/source; still show imported calendar overlay.
+			emitEvents(mapOf(startDate to loadImportedEvents(startDate) + loadDeviceCalendarEvents(startDate)))
 		}
 	}
 }

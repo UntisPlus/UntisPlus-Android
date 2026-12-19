@@ -286,6 +286,9 @@ fun SettingsCategoryAbout(navController: NavController, viewModel: SettingsScree
 	}
 }
 
+private const val URL_FDROID_PACKAGE =
+	"https://f-droid.org/en/packages/com.deelabs.untisplus/"
+
 @Composable
 private fun UpdateCheckDialog(viewModel: SettingsScreenViewModel, onDismiss: () -> Unit) {
 	val uriHandler = LocalUriHandler.current
@@ -333,13 +336,14 @@ private fun UpdateCheckDialog(viewModel: SettingsScreenViewModel, onDismiss: () 
 					}
 
 					SettingsScreenViewModel.UpdateCheckResult.UpToDate -> {
+						val localSha = BuildConfig.GIT_COMMIT_SHA
 						Text(
 							stringResource(
-								if (BuildConfig.DEBUG)
+								if (BuildConfig.DEBUG && localSha.isNotBlank() && localSha != "unknown")
 									R.string.update_check_up_to_date_dev
 								else
 									R.string.update_check_up_to_date_release,
-								if (BuildConfig.DEBUG) BuildConfig.GIT_COMMIT_SHA else BuildConfig.VERSION_NAME
+								if (BuildConfig.DEBUG && localSha.isNotBlank() && localSha != "unknown") localSha else BuildConfig.VERSION_NAME
 							)
 						)
 					}
@@ -352,18 +356,29 @@ private fun UpdateCheckDialog(viewModel: SettingsScreenViewModel, onDismiss: () 
 			}
 		},
 		confirmButton = {
-			if (openUrl != null) {
+			Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+				if (openUrl != null) {
+					TextButton(
+						onClick = {
+							uriHandler.openUri(openUrl)
+							onDismiss()
+						}
+					) {
+						Text(stringResource(R.string.update_check_open))
+					}
+				}
 				TextButton(
 					onClick = {
-						uriHandler.openUri(openUrl)
+						uriHandler.openUri(URL_FDROID_PACKAGE)
 						onDismiss()
 					}
 				) {
-					Text(stringResource(R.string.update_check_open))
+					Text(stringResource(R.string.update_check_open_fdroid))
 				}
-			} else {
-				TextButton(onClick = onDismiss) {
-					Text(stringResource(R.string.all_ok))
+				if (openUrl == null) {
+					TextButton(onClick = onDismiss) {
+						Text(stringResource(R.string.all_ok))
+					}
 				}
 			}
 		},

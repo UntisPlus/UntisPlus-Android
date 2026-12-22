@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,15 +30,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,8 +71,10 @@ import coil3.compose.rememberAsyncImagePainter
 import com.deelabs.untisplus.R
 import com.deelabs.untisplus.api.model.untis.Attachment
 import com.deelabs.untisplus.api.model.untis.MessageOfDay
+import com.deelabs.untisplus.model.rest.DraftMessage
 import com.deelabs.untisplus.model.rest.Message
 import com.deelabs.untisplus.model.rest.MessageAttachment
+import com.deelabs.untisplus.model.rest.RecipientsPersonGroup
 import com.deelabs.untisplus.ui.dialogs.AttachmentsDialog
 import com.deelabs.untisplus.ui.dialogs.MessageAttachmentsDialog
 import com.deelabs.untisplus.ui.pages.infocenter.InfoCenterViewModel
@@ -88,12 +97,18 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 	val selectedMessage by viewModel.selectedMessage.collectAsStateWithLifecycle()
 	val selectedMessageDetails by viewModel.selectedMessageDetails.collectAsStateWithLifecycle()
 	val selectedMessageContent by viewModel.selectedMessageContent.collectAsStateWithLifecycle()
+	val messageActionError by viewModel.messageActionError.collectAsStateWithLifecycle()
+	val composeVisible by viewModel.composeVisible.collectAsStateWithLifecycle()
+	val composeDraft by viewModel.composeDraft.collectAsStateWithLifecycle()
+	val recipientGroups by viewModel.recipientGroups.collectAsStateWithLifecycle()
 
 	var attachmentsDialog by remember { mutableStateOf<List<Attachment>?>(null) }
 	var messageAttachmentsDialog by remember { mutableStateOf<List<MessageAttachment>?>(null) }
+	var actionDialog by remember { mutableStateOf<MessageActionDialog?>(null) }
 	var selectedFolder by rememberSaveable { mutableStateOf(0) } // 0 inbox,1 sent,2 drafts
 
-	Crossfade(targetState = uiState, label = "InfoCenter Messages Content") { state ->
+	Box(modifier = Modifier.fillMaxSize()) {
+		Crossfade(targetState = uiState, label = "InfoCenter Messages Content") { state ->
 		SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
 			LazyColumn(
 				horizontalAlignment = Alignment.CenterHorizontally,
@@ -142,12 +157,48 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 							)
 						}
 
-						val folderMessages = when (selectedFolder) {
-							1 -> state.sent
-							2 -> state.drafts
-							else -> state.messages
-						}
-						folderMessages.fold(
+						if (selectedFolder == 2) {
+							state.drafts.fold(
+								onSuccess = { drafts ->
+									if (drafts.isEmpty()) {
+										item {
+											Text(
+												text = stringResource(R.string.infocenter_messages_empty),
+												textAlign = TextAlign.Center,
+												modifier = Modifier.fillMaxWidth().padding(24.dp)
+											)
+										}
+									}
+									items(drafts, key = { it.id }) { draft ->
+										Card(
+											modifier = Modifier
+												.padding(horizontal = 16.dp, vertical = 8.dp)
+												.clip(CardDefaults.shape),
+											onClick = { viewModel.onDraftClick(draft) }
+										) {
+											MessagePreview(
+												subject = draft.subject.orEmpty(),
+												body = listOfNotNull(
+													draft.contentPreview?.takeIf { it.isNotBlank() },
+													draft.content?.takeIf { it.isNotBlank() }
+												).firstOrNull().orEmpty(),
+												sender = null,
+												imageUrl = null,
+												time = draft.sentDateTime?.toJavaLocalDateTime(),
+												read = true,
+												attachments = null
+											)
+										}
+									}
+								},
+								onFailure = { throwable -> item { InfoCenterError(throwable) } }
+							)
+						} else {
+							val folderMessages = when (selectedFolder) {
+								1 -> state.sent
+								else -> state.messages
+							}
+							folderMessages.fold(
 							onSuccess = {
 								if (it.isEmpty() && (selectedFolder != 0 || state.messagesOfDay.getOrDefault(emptyList()).isEmpty())) {
 									item {
@@ -210,6 +261,7 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 								}
 							}
 						)
+						}
 					}
 				}
 			}
@@ -218,15 +270,31 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 				message = selectedMessage,
 				messageDetails = selectedMessageDetails,
 				messageContent = selectedMessageContent,
-				canReply = selectedMessage?.isReplyAllowed == true,
-				canDelete = selectedMessage?.allowMessageDeletion == true,
-				onReply = { viewModel.onMessageReply() },
-				onDelete = { viewModel.onMessageDelete() },
+				canReply = selectedMessage?.isReplyAllowed == true || selectedMessageDetails?.isReplyAllowed == true,
+				canDelete = selectedMessage?.allowMessageDeletion == true || selectedMessageDetails?.allowMessageDeletion == true,
+				canConfirmRead = (selectedMessageDetails ?: selectedMessage)?.requestConfirmation?.allowSendRequestConfirmation == true,
+				canRevoke = selectedFolder == 1 && (selectedMessageDetails ?: selectedMessage)?.isRevoked != true,
+				onReply = { actionDialog = MessageActionDialog.Reply },
+				onDelete = { actionDialog = MessageActionDialog.Delete },
+				onConfirmRead = { actionDialog = MessageActionDialog.ConfirmRead },
+				onRevoke = { actionDialog = MessageActionDialog.Revoke },
 				onShowMessageAttachments = { messageAttachmentsDialog = it },
 			)
 
 			BackHandler(selectedMessage != null) {
 				viewModel.onMessageDismiss()
+			}
+		}
+	}
+
+		if (selectedMessage == null && !composeVisible) {
+			FloatingActionButton(
+				onClick = viewModel::onComposeClick,
+				modifier = Modifier
+					.align(Alignment.BottomEnd)
+					.padding(16.dp)
+			) {
+				Text(text = "+")
 			}
 		}
 	}
@@ -238,6 +306,359 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 	messageAttachmentsDialog?.let { attachments ->
 		MessageAttachmentsDialog(attachments = attachments, onDismiss = { messageAttachmentsDialog = null })
 	}
+
+	val dismissActionDialog = { actionDialog = null }
+	when (actionDialog) {
+		MessageActionDialog.Reply -> ReplyMessageDialog(
+			initialSubject = "Re: " + (selectedMessage?.subject?.htmlToPlainText().orEmpty()),
+			onDismiss = dismissActionDialog,
+			onSend = { subject, content ->
+				actionDialog = null
+				viewModel.onMessageReply(subject, content)
+			}
+		)
+		MessageActionDialog.Delete -> MessageConfirmDialog(
+			title = R.string.infocenter_messages_delete_title,
+			message = R.string.infocenter_messages_delete_message,
+			confirmLabel = R.string.infocenter_messages_delete,
+			onDismiss = dismissActionDialog,
+			onConfirm = {
+				actionDialog = null
+				viewModel.onMessageDelete()
+			}
+		)
+		MessageActionDialog.ConfirmRead -> MessageConfirmDialog(
+			title = R.string.infocenter_messages_confirm_read_title,
+			message = R.string.infocenter_messages_confirm_read_message,
+			confirmLabel = R.string.infocenter_messages_confirm_read,
+			onDismiss = dismissActionDialog,
+			onConfirm = {
+				actionDialog = null
+				viewModel.onMessageConfirmRead()
+			}
+		)
+		MessageActionDialog.Revoke -> MessageConfirmDialog(
+			title = R.string.infocenter_messages_revoke_title,
+			message = R.string.infocenter_messages_revoke_message,
+			confirmLabel = R.string.infocenter_messages_revoke,
+			onDismiss = dismissActionDialog,
+			onConfirm = {
+				actionDialog = null
+				viewModel.onMessageRevoke()
+			}
+		)
+		null -> Unit
+	}
+
+	if (composeVisible) {
+		ComposeMessageDialog(
+			recipientGroups = recipientGroups,
+			initialDraft = composeDraft,
+			onDismiss = viewModel::onComposeDismiss,
+			onSend = { subject, content, recipientIds, forbidReply, requestReadConfirmation ->
+				viewModel.onSendMessage(
+					subject = subject,
+					content = content,
+					recipientIds = recipientIds,
+					forbidReply = forbidReply,
+					requestReadConfirmation = requestReadConfirmation,
+				)
+			},
+			onSaveDraft = { subject, content, recipientIds, forbidReply, requestReadConfirmation ->
+				viewModel.onSaveDraft(
+					subject = subject,
+					content = content,
+					recipientIds = recipientIds,
+					forbidReply = forbidReply,
+					requestReadConfirmation = requestReadConfirmation,
+				)
+			}
+		)
+	}
+
+	messageActionError?.let { error ->
+		AlertDialog(
+			onDismissRequest = viewModel::onMessageActionErrorDismiss,
+			title = { Text(stringResource(R.string.infocenter_messages_action_failed)) },
+			text = { Text(error) },
+			confirmButton = {
+				TextButton(onClick = viewModel::onMessageActionErrorDismiss) {
+					Text(stringResource(R.string.all_ok))
+				}
+			}
+		)
+	}
+}
+
+private sealed interface MessageActionDialog {
+	data object Reply : MessageActionDialog
+	data object Delete : MessageActionDialog
+	data object ConfirmRead : MessageActionDialog
+	data object Revoke : MessageActionDialog
+}
+
+@Composable
+private fun ComposeMessageDialog(
+	recipientGroups: List<RecipientsPersonGroup>,
+	initialDraft: DraftMessage?,
+	onDismiss: () -> Unit,
+	onSend: (String, String, List<Long>, Boolean, Boolean) -> Unit,
+	onSaveDraft: (String, String, List<Long>, Boolean, Boolean) -> Unit,
+) {
+	val draftKey = initialDraft?.id
+	var subject by remember(draftKey) { mutableStateOf(initialDraft?.subject.orEmpty()) }
+	var content by remember(draftKey) {
+		mutableStateOf(initialDraft?.content ?: initialDraft?.contentPreview.orEmpty())
+	}
+	var selectedIds by remember(draftKey) {
+		mutableStateOf(
+			(initialDraft?.recipientPersons.orEmpty() + initialDraft?.recipients.orEmpty())
+				.mapNotNull { it.userId ?: it.personId ?: it.id }
+				.toSet()
+		)
+	}
+	var forbidReplies by remember(draftKey) { mutableStateOf(initialDraft?.forbidReply == true) }
+	var requestReadConfirmation by remember(draftKey) { mutableStateOf(initialDraft?.requestConfirmation == true) }
+	var showRecipientPicker by remember(draftKey) { mutableStateOf(false) }
+
+	val recipients = remember(recipientGroups, initialDraft) {
+		(
+			recipientGroups.flatMap { it.persons.orEmpty() } +
+				initialDraft?.recipientPersons.orEmpty() +
+				initialDraft?.recipients.orEmpty()
+			)
+			.mapNotNull { recipient ->
+				(recipient.userId ?: recipient.personId ?: recipient.id)?.let { it to recipient }
+			}
+			.distinctBy { it.first }
+	}
+
+	val selectedSummary = remember(selectedIds, recipients) {
+		recipients
+			.filter { it.first in selectedIds }
+			.map { (id, recipient) -> recipient.displayName?.takeIf { it.isNotBlank() } ?: id.toString() }
+			.distinct()
+			.joinToString(", ")
+	}
+
+	if (showRecipientPicker) {
+		AlertDialog(
+			onDismissRequest = { showRecipientPicker = false },
+			title = { Text(stringResource(R.string.infocenter_messages_select_teachers_title)) },
+			text = {
+				if (recipients.isEmpty()) {
+					Text(
+						text = stringResource(R.string.infocenter_messages_no_recipients),
+						style = MaterialTheme.typography.bodyMedium
+					)
+				} else {
+					LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+						items(recipients, key = { it.first }) { (id, recipient) ->
+							Row(
+								modifier = Modifier
+									.fillMaxWidth()
+									.clickable {
+										selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+									},
+								verticalAlignment = Alignment.CenterVertically
+							) {
+								Checkbox(
+									checked = id in selectedIds,
+									onCheckedChange = null
+								)
+								Column(modifier = Modifier.padding(vertical = 4.dp)) {
+									Text(
+										text = listOfNotNull(
+											recipient.displayName?.takeIf { it.isNotBlank() },
+											recipient.className?.takeIf { it.isNotBlank() }
+										).joinToString(" · ").ifBlank { id.toString() },
+										style = MaterialTheme.typography.bodyMedium
+									)
+									val details = listOfNotNull(
+										recipient.subtitle?.takeIf { it.isNotBlank() },
+										recipient.role?.name?.takeIf { it.isNotBlank() }
+									).joinToString(" · ")
+									if (details.isNotBlank()) {
+										Text(
+											text = details,
+											style = MaterialTheme.typography.bodySmall,
+											color = MaterialTheme.colorScheme.onSurfaceVariant
+										)
+									}
+								}
+							}
+						}
+					}
+				}
+			},
+			confirmButton = {
+				TextButton(onClick = { showRecipientPicker = false }) {
+					Text(stringResource(R.string.all_ok))
+				}
+			}
+		)
+	} else {
+		AlertDialog(
+			onDismissRequest = onDismiss,
+			title = { Text(stringResource(R.string.infocenter_messages_new)) },
+			text = {
+				Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+					FilledTonalButton(
+						onClick = { showRecipientPicker = true },
+						modifier = Modifier.fillMaxWidth()
+					) {
+						Text(stringResource(R.string.infocenter_messages_select_teachers, selectedIds.size))
+					}
+					Text(
+						text = if (selectedSummary.isBlank())
+							stringResource(R.string.infocenter_messages_selected_teachers_none)
+						else
+							stringResource(R.string.infocenter_messages_selected_teachers_summary, selectedSummary),
+						style = MaterialTheme.typography.bodySmall,
+						color = MaterialTheme.colorScheme.onSurfaceVariant
+					)
+
+					OutlinedTextField(
+						value = subject,
+						onValueChange = { subject = it },
+						label = { Text(stringResource(R.string.infocenter_messages_reply_subject)) },
+						singleLine = true,
+						modifier = Modifier.fillMaxWidth()
+					)
+					OutlinedTextField(
+						value = content,
+						onValueChange = { content = it },
+						label = { Text(stringResource(R.string.infocenter_messages_reply_message)) },
+						minLines = 4,
+						modifier = Modifier.fillMaxWidth()
+					)
+
+					Row(verticalAlignment = Alignment.CenterVertically) {
+						Checkbox(
+							checked = forbidReplies,
+							onCheckedChange = { forbidReplies = it }
+						)
+						Text(stringResource(R.string.infocenter_messages_forbid_replies))
+					}
+					Row(verticalAlignment = Alignment.CenterVertically) {
+						Checkbox(
+							checked = requestReadConfirmation,
+							onCheckedChange = { requestReadConfirmation = it }
+						)
+						Text(stringResource(R.string.infocenter_messages_request_read_confirmation))
+					}
+				}
+			},
+			confirmButton = {
+				TextButton(
+					onClick = {
+						onSend(
+							subject.trim(),
+							content.trim(),
+							selectedIds.toList(),
+							forbidReplies,
+							requestReadConfirmation,
+						)
+					},
+					enabled = subject.isNotBlank() && content.isNotBlank() && selectedIds.isNotEmpty()
+				) {
+					Text(stringResource(R.string.infocenter_messages_send))
+				}
+			},
+			dismissButton = {
+				Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+					TextButton(
+						onClick = {
+							onSaveDraft(
+								subject.trim(),
+								content.trim(),
+								selectedIds.toList(),
+								forbidReplies,
+								requestReadConfirmation,
+							)
+						},
+						enabled = subject.isNotBlank() || content.isNotBlank() || selectedIds.isNotEmpty()
+					) {
+						Text(stringResource(R.string.infocenter_messages_save_draft))
+					}
+					TextButton(onClick = onDismiss) {
+						Text(stringResource(R.string.all_cancel))
+					}
+				}
+			}
+		)
+	}
+}
+
+@Composable
+private fun ReplyMessageDialog(
+	initialSubject: String,
+	onDismiss: () -> Unit,
+	onSend: (String, String) -> Unit,
+) {
+	var subject by remember(initialSubject) { mutableStateOf(initialSubject) }
+	var content by remember { mutableStateOf("") }
+
+	AlertDialog(
+		onDismissRequest = onDismiss,
+		title = { Text(stringResource(R.string.infocenter_messages_reply)) },
+		text = {
+			Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+				OutlinedTextField(
+					value = subject,
+					onValueChange = { subject = it },
+					label = { Text(stringResource(R.string.infocenter_messages_reply_subject)) },
+					singleLine = true,
+					modifier = Modifier.fillMaxWidth()
+				)
+				OutlinedTextField(
+					value = content,
+					onValueChange = { content = it },
+					label = { Text(stringResource(R.string.infocenter_messages_reply_message)) },
+					minLines = 4,
+					modifier = Modifier.fillMaxWidth()
+				)
+			}
+		},
+		confirmButton = {
+			TextButton(
+				onClick = { onSend(subject, content) },
+				enabled = content.isNotBlank()
+			) {
+				Text(stringResource(R.string.infocenter_messages_send))
+			}
+		},
+		dismissButton = {
+			TextButton(onClick = onDismiss) {
+				Text(stringResource(R.string.all_cancel))
+			}
+		}
+	)
+}
+
+@Composable
+private fun MessageConfirmDialog(
+	title: Int,
+	message: Int,
+	confirmLabel: Int,
+	onDismiss: () -> Unit,
+	onConfirm: () -> Unit,
+) {
+	AlertDialog(
+		onDismissRequest = onDismiss,
+		title = { Text(stringResource(title)) },
+		text = { Text(stringResource(message)) },
+		confirmButton = {
+			TextButton(onClick = onConfirm) {
+				Text(stringResource(confirmLabel))
+			}
+		},
+		dismissButton = {
+			TextButton(onClick = onDismiss) {
+				Text(stringResource(R.string.all_cancel))
+			}
+		}
+	)
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -249,8 +670,12 @@ private fun SharedTransitionScope.MessageDetails(
 	modifier: Modifier = Modifier,
 	canReply: Boolean = false,
 	canDelete: Boolean = false,
+	canConfirmRead: Boolean = false,
+	canRevoke: Boolean = false,
 	onReply: () -> Unit,
 	onDelete: () -> Unit,
+	onConfirmRead: () -> Unit,
+	onRevoke: () -> Unit,
 	onShowMessageAttachments: (List<MessageAttachment>) -> Unit,
 ) {
 	AnimatedContent(
@@ -324,12 +749,14 @@ private fun SharedTransitionScope.MessageDetails(
 									onShowAttachments = { onShowMessageAttachments(attachments) }
 								)
 
-								if (showReply || showDelete) {
-									Column(
-										modifier = Modifier
-											.fillMaxWidth()
-											.padding(horizontal = 16.dp, vertical = 12.dp)
-									) {
+							if (showReply || showDelete || canConfirmRead || canRevoke) {
+								Column(
+									modifier = Modifier
+										.fillMaxWidth()
+										.padding(horizontal = 16.dp, vertical = 12.dp),
+									verticalArrangement = Arrangement.spacedBy(8.dp)
+								) {
+									if (showReply || showDelete) {
 										Row(
 											modifier = Modifier.fillMaxWidth(),
 											horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -337,7 +764,6 @@ private fun SharedTransitionScope.MessageDetails(
 											if (showReply) {
 												FilledTonalButton(
 													modifier = Modifier.weight(1f),
-													enabled = false,
 													onClick = onReply
 												) {
 													Text(text = stringResource(R.string.infocenter_messages_reply))
@@ -346,23 +772,40 @@ private fun SharedTransitionScope.MessageDetails(
 											if (showDelete) {
 												FilledTonalButton(
 													modifier = Modifier.weight(1f),
-													enabled = false,
 													onClick = onDelete
 												) {
 													Text(text = stringResource(R.string.infocenter_messages_delete))
 												}
 											}
 										}
-										Text(
-											text = stringResource(R.string.infocenter_messages_actions_unavailable),
-											style = MaterialTheme.typography.labelSmall,
-											color = MaterialTheme.colorScheme.onSurfaceVariant,
-											modifier = Modifier.padding(top = 6.dp)
-										)
 									}
-								} else {
-									Spacer(modifier = Modifier.height(12.dp))
+									if (canConfirmRead || canRevoke) {
+										Row(
+											modifier = Modifier.fillMaxWidth(),
+											horizontalArrangement = Arrangement.spacedBy(12.dp)
+										) {
+											if (canConfirmRead) {
+												FilledTonalButton(
+													modifier = Modifier.weight(1f),
+													onClick = onConfirmRead
+												) {
+													Text(text = stringResource(R.string.infocenter_messages_confirm_read))
+												}
+											}
+											if (canRevoke) {
+												FilledTonalButton(
+													modifier = Modifier.weight(1f),
+													onClick = onRevoke
+												) {
+													Text(text = stringResource(R.string.infocenter_messages_revoke))
+												}
+											}
+										}
+									}
 								}
+							} else {
+								Spacer(modifier = Modifier.height(12.dp))
+							}
 							}
 						}
 					}
@@ -662,7 +1105,7 @@ sealed interface MessagesUiState {
 		val messagesOfDay: Result<List<MessageOfDay>>,
 		val messages: Result<List<Message>>,
 		val sent: Result<List<Message>> = Result.success(emptyList()),
-		val drafts: Result<List<Message>> = Result.success(emptyList()),
+		val drafts: Result<List<DraftMessage>> = Result.success(emptyList()),
 	) : MessagesUiState {
 		val isMessagesEmpty: Boolean
 			get() = messagesOfDay.getOrDefault(emptyList()).isEmpty()

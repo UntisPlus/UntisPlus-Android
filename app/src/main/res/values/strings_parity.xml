@@ -62,4 +62,53 @@
 	<string name="substitution_requests_state_aborted">Aborted</string>
 	<string name="substitution_requests_state_taken">Taken</string>
 	<string name="substitution_requests_state_unknown">Open</string>
+
+	<!-- Messenger actions -->
+	<string name="infocenter_messages_reply_subject">Subject</string>
+	<string name="infocenter_messages_reply_message">Reply</string>
+	<string name="infocenter_messages_send">Send</string>
+	<string name="infocenter_messages_save_draft">Save draft</string>
+	<string name="infocenter_messages_confirm_read">Confirm read</string>
+	<string name="infocenter_messages_revoke">Revoke</string>
+	<string name="infocenter_messages_delete_title">Delete message</string>
+	<string name="infocenter_messages_delete_message">Do you want to delete this message?</string>
+	<string name="infocenter_messages_confirm_read_title">Confirm read</string>
+	<string name="infocenter_messages_confirm_read_message">Do you want to confirm that you have read this message?</string>
+	<string name="infocenter_messages_revoke_title">Revoke message</string>
+	<string name="infocenter_messages_revoke_message">Do you want to revoke this message? It will be removed from the recipients\' inboxes.</string>
+	<string name="infocenter_messages_action_failed">The action could not be completed</string>
+	<string name="infocenter_messages_new">New message</string>
+	<string name="infocenter_messages_no_recipients">No recipients available for this account</string>
+	<string name="infocenter_messages_select_teachers">Select teachers (%1$d selected)</string>
+	<string name="infocenter_messages_select_teachers_title">Select teachers</string>
+	<string name="infocenter_messages_selected_teachers_none">No teachers selected</string>
+	<string name="infocenter_messages_selected_teachers_summary">Selected: %1$s</string>
+	<string name="infocenter_messages_forbid_replies">Do not allow replies</string>
+	<string name="infocenter_messages_request_read_confirmation">Request read confirmation</string>
+	<!-- Student Absence Administration (SAA, teacher) -->
+	<string name="saa_add_absence">Add absence</string>
+	<string name="saa_edit_absence">Edit absence</string>
+	<string name="saa_delete_absence">Delete absence</string>
+	<string name="saa_search_student">Search student</string>
+	<string name="saa_student">Student</string>
+	<string name="saa_student_hint">Type a name and pick a student from the official classbook/absence data.</string>
+	<string name="saa_date">Date (YYYY-MM-DD)</string>
+	<string name="saa_start_time">Start (HH:MM)</string>
+	<string name="saa_end_time">End (HH:MM)</string>
+	<string name="saa_reason">Reason</string>
+	<string name="saa_excuse_status">Excuse status</string>
+	<string name="saa_text">Text</string>
+	<string name="saa_excuse_text">Excuse text</string>
+	<string name="saa_save">Save</string>
+	<string name="saa_none">None</string>
+	<string name="saa_select">Select</string>
+	<!-- Timetable element search -->
+	<string name="all_students">Students</string>
+	<string name="all_students_abbr">Stud.</string>
+	<string name="all_classes_abbr">Cls.</string>
+	<string name="all_teachers_abbr">Teach.</string>
+	<string name="all_subjects_abbr">Subj.</string>
+	<string name="all_rooms_abbr">Rm.</string>
+	<string name="student_directory_loading">Loading students…</string>
+	<string name="student_directory_empty">No students available from official classbook data</string>
 </resources>

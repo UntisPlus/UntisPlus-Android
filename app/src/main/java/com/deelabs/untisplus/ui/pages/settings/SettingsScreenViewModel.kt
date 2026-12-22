@@ -95,6 +95,10 @@ class SettingsScreenViewModel constructor(
 	val canChangePassword: Boolean
 		get() = userRepository.currentUser?.let { !it.anonymous && it.restApiUrlString.isNotBlank() } == true
 
+	/** Contact details are profile data on the official REST API for real accounts. */
+	val canEditContactData: Boolean
+		get() = userRepository.currentUser?.let { !it.anonymous && it.restApiUrlString.isNotBlank() } == true
+
 	/** Support contact uses the account's auth token, so anonymous accounts are excluded. */
 	val canContactSupport: Boolean
 		get() = userRepository.currentUser?.let { !it.anonymous } == true

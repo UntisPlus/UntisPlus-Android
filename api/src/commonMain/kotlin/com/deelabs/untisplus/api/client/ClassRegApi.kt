@@ -2,9 +2,12 @@ package com.deelabs.untisplus.api.client
 
 import com.deelabs.untisplus.api.exception.UntisApiException
 import com.deelabs.untisplus.api.model.request.ExamsParams
+import com.deelabs.untisplus.api.model.request.GetClassregDataParams
 import com.deelabs.untisplus.api.model.request.HomeworkParams
 import com.deelabs.untisplus.api.model.request.RequestData
 import com.deelabs.untisplus.api.model.response.ExamsResponse
+import com.deelabs.untisplus.api.model.response.GetClassregDataResponse
+import com.deelabs.untisplus.api.model.response.GetClassregDataResult
 import com.deelabs.untisplus.api.model.response.ExamsResult
 import com.deelabs.untisplus.api.model.response.HomeworkResponse
 import com.deelabs.untisplus.api.model.response.HomeworkResult
@@ -76,6 +79,30 @@ open class ClassRegApi(
 
 		val response: HomeworkResponse = request(apiUrl, body).body()
 
+		return response.result ?: throw UntisApiException(response.error)
+	}
+
+	/** Official `getClassregData2017` (Untis Mobile classbook/events + absences by class and date range). */
+	open suspend fun getClassregData(
+		apiUrl: String,
+		klasseId: Long,
+		startDate: LocalDate,
+		endDate: LocalDate,
+		user: String?,
+		key: String?
+	): GetClassregDataResult {
+		val body = RequestData(
+			method = METHOD_GET_CLASSREG_DATA,
+			params = listOf(
+				GetClassregDataParams(
+					klasseId = klasseId,
+					startDate = startDate.toString(),
+					endDate = endDate.toString(),
+					auth = Auth(user, key)
+				)
+			)
+		)
+		val response: GetClassregDataResponse = request(apiUrl, body).body()
 		return response.result ?: throw UntisApiException(response.error)
 	}
 }

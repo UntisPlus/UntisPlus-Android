@@ -131,6 +131,14 @@ fun SettingsCategoryGeneral(navController: NavController, viewModel: SettingsScr
 			)
 		}
 
+		if (viewModel.canEditContactData) {
+			Preference(
+				title = { Text(stringResource(R.string.preference_account_contact_data)) },
+				summary = { Text(stringResource(R.string.preference_account_contact_data_desc)) },
+				onClick = { navController.navigate(AppRoutes.Settings.ContactData) }
+			)
+		}
+
 		if (viewModel.canContactSupport) {
 			Preference(
 				title = { Text(stringResource(R.string.preference_account_support)) },

@@ -9,16 +9,28 @@ import com.deelabs.untisplus.api.rest.MessagesApi
 import com.deelabs.untisplus.api.rest.UserApi
 import com.deelabs.untisplus.data.repository.UserRepository
 import com.deelabs.untisplus.exceptions.UntisRestApiException
+import com.deelabs.untisplus.model.rest.DraftMessage
 import com.deelabs.untisplus.model.rest.ErrorResponse
+import io.ktor.client.HttpClientConfig
 import io.ktor.client.call.body
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.cookies.CookiesStorage
+import io.ktor.client.request.forms.formData
+import io.ktor.http.ContentType
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.json.Json
 import org.koin.dsl.module
+import org.openapitools.client.infrastructure.HttpResponse
+import org.openapitools.client.infrastructure.RequestConfig
+import org.openapitools.client.infrastructure.RequestMethod
+import org.openapitools.client.infrastructure.wrap
 import kotlin.reflect.KProperty
 
 val restApiClientModule = module {
@@ -28,10 +40,87 @@ val restApiClientModule = module {
 	single<UserApiFactory> {
 		DefaultUserApiFactory(get(), get(), get(), get())
 	}
+	single<SaaApiFactory> {
+		DefaultSaaApiFactory(get(), get(), get(), get())
+	}
 }
 
 interface MessagesApiFactory {
-	suspend fun create(): MessagesApi
+	suspend fun create(): UntisMessagesApi
+}
+
+open class UntisMessagesApi(
+	baseUrl: String,
+	httpClientEngine: HttpClientEngine? = null,
+	httpClientConfig: ((HttpClientConfig<*>) -> Unit)? = null,
+) : MessagesApi(
+	baseUrl,
+	httpClientEngine,
+	httpClientConfig,
+) {
+	@Suppress("UNCHECKED_CAST")
+	override suspend fun saveDraftMessage(request: kotlin.String): HttpResponse<DraftMessage> {
+		val localVariableAuthNames = listOf<String>("bearerAuth")
+
+		val localVariableBody = formData {
+			append(
+				"request",
+				request,
+				Headers.build {
+					append(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+				}
+			)
+		}
+
+		val localVariableQuery = mutableMapOf<String, List<String>>()
+		val localVariableHeaders = mutableMapOf<String, String>()
+
+		val localVariableConfig = RequestConfig<kotlin.Any?>(
+			RequestMethod.POST,
+			"/view/v2/messages/drafts",
+			query = localVariableQuery,
+			headers = localVariableHeaders,
+			requiresAuthentication = true,
+		)
+
+		return multipartFormRequest(
+			localVariableConfig,
+			localVariableBody,
+			localVariableAuthNames
+		).wrap()
+	}
+
+	@Suppress("UNCHECKED_CAST")
+	override suspend fun editDraftMessage(draftId: kotlin.String, request: kotlin.String): HttpResponse<DraftMessage> {
+		val localVariableAuthNames = listOf<String>("bearerAuth")
+
+		val localVariableBody = formData {
+			append(
+				"request",
+				request,
+				Headers.build {
+					append(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+				}
+			)
+		}
+
+		val localVariableQuery = mutableMapOf<String, List<String>>()
+		val localVariableHeaders = mutableMapOf<String, String>()
+
+		val localVariableConfig = RequestConfig<kotlin.Any?>(
+			RequestMethod.PUT,
+			"/view/v2/messages/drafts/{draftId}".replace("{" + "draftId" + "}", "$draftId"),
+			query = localVariableQuery,
+			headers = localVariableHeaders,
+			requiresAuthentication = true,
+		)
+
+		return multipartFormRequest(
+			localVariableConfig,
+			localVariableBody,
+			localVariableAuthNames
+		).wrap()
+	}
 }
 
 class DefaultMessagesApiFactory constructor(
@@ -41,14 +130,14 @@ class DefaultMessagesApiFactory constructor(
 	private val cookiesStorage: CookiesStorage
 ) : MessagesApiFactory {
 	val messagesApi by keyedLazy({ userRepository.currentUser!!.id }) {
-		MessagesApi(
+		UntisMessagesApi(
 			baseUrl = userRepository.currentUser!!.restApiUrl.toString(),
 			httpClientEngine = httpClientEngineFactory.create()
 		) {
 			it.expectSuccess = true
 			it.installCookieStorage(cookiesStorage)
 			it.install(ContentNegotiation) {
-				json()
+				json(REST_JSON)
 			}
 			it.install(HttpRequestRetry) {
 				retryOnServerErrors(maxRetries = 3)
@@ -66,7 +155,7 @@ class DefaultMessagesApiFactory constructor(
 		}
 	}
 
-	override suspend fun create(): MessagesApi = messagesApi.apply {
+	override suspend fun create(): UntisMessagesApi = messagesApi.apply {
 		val user = userRepository.currentUser!!
 		// TODO: Only fetch token if missing or expired
 		val token = userDataApi.getAuthToken(user.jsonRpcApiUrl.toString(), user.user, user.key)
@@ -93,7 +182,7 @@ class DefaultUserApiFactory constructor(
 			it.expectSuccess = true
 			it.installCookieStorage(cookiesStorage)
 			it.install(ContentNegotiation) {
-				json()
+				json(REST_JSON)
 			}
 			it.install(HttpRequestRetry) {
 				retryOnServerErrors(maxRetries = 3)
@@ -114,6 +203,48 @@ class DefaultUserApiFactory constructor(
 		val token = userDataApi.getAuthToken(user.jsonRpcApiUrl.toString(), user.user, user.key)
 		setBearerToken(token)
 	}
+}
+
+interface SaaApiFactory {
+	suspend fun create(): com.deelabs.untisplus.api.client.StudentAbsenceAdminApi
+	suspend fun bearerToken(): String
+	suspend fun restApiUrl(): String
+}
+
+class DefaultSaaApiFactory constructor(
+	private val userRepository: UserRepository,
+	private val userDataApi: UserDataApi,
+	private val httpClientEngineFactory: HttpClientEngineFactory<*>,
+	private val cookiesStorage: CookiesStorage
+) : SaaApiFactory {
+	val saaApi by keyedLazy({ userRepository.currentUser!!.id }) {
+		com.deelabs.untisplus.api.client.StudentAbsenceAdminApi(
+			engineFactory = httpClientEngineFactory,
+			config = {
+				it.expectSuccess = true
+				it.installCookieStorage(cookiesStorage)
+				it.install(HttpRequestRetry) {
+					retryOnServerErrors(maxRetries = 2)
+					retryOnException(maxRetries = 2)
+					exponentialDelay()
+				}
+			}
+		)
+	}
+
+	override suspend fun create(): com.deelabs.untisplus.api.client.StudentAbsenceAdminApi = saaApi
+	override suspend fun bearerToken(): String {
+		val user = userRepository.currentUser!!
+		return userDataApi.getAuthToken(user.jsonRpcApiUrl.toString(), user.user, user.key)
+	}
+	override suspend fun restApiUrl(): String = userRepository.currentUser!!.restApiUrl.toString()
+}
+
+/** Untis REST responses carry extra fields not declared in our generated models. */
+private val REST_JSON = Json {
+	ignoreUnknownKeys = true
+	isLenient = true
+	encodeDefaults = true
 }
 
 class KeyedLazy<K, V>(

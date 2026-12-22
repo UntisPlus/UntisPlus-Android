@@ -20,6 +20,7 @@ import com.deelabs.untisplus.api.client.UserDataApi
 import com.deelabs.untisplus.api.client.installCookieStorage
 import com.deelabs.untisplus.api.client.installSse
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpRequestRetry
@@ -71,48 +72,64 @@ val jsonRpcApiClientModule = module {
 		}
 	}
 
-	single {
-		val cookies = get<CookiesStorage>()
-		SchoolSearchApi(get(), { it.installCookieStorage(cookies) })
+	fun HttpClientConfig<*>.installDefaultJsonRpcConfig(cookies: CookiesStorage) {
+		installCookieStorage(cookies)
+		install(HttpRequestRetry) {
+			retryOnServerErrors(maxRetries = 2)
+			retryOnException(maxRetries = 2, retryOnTimeout = true)
+			exponentialDelay()
+		}
+		expectSuccess = true
 	}
 
 	single {
 		val cookies = get<CookiesStorage>()
-		UserDataApi(get(), { it.installCookieStorage(cookies) })
+		SchoolSearchApi(get(), { it.installDefaultJsonRpcConfig(cookies) })
 	}
 
 	single {
 		val cookies = get<CookiesStorage>()
-		TimetableApi(get(), { it.installCookieStorage(cookies) })
+		UserDataApi(get(), { it.installDefaultJsonRpcConfig(cookies) })
 	}
 
 	single {
 		val cookies = get<CookiesStorage>()
-		MessagesApi(get(), { it.installCookieStorage(cookies) })
+		TimetableApi(get(), { it.installDefaultJsonRpcConfig(cookies) })
 	}
 
 	single {
 		val cookies = get<CookiesStorage>()
-		ClassRegApi(get(), { it.installCookieStorage(cookies) })
+		MessagesApi(get(), { it.installDefaultJsonRpcConfig(cookies) })
 	}
 
 	single {
 		val cookies = get<CookiesStorage>()
-		AbsenceApi(get(), { it.installCookieStorage(cookies) })
+		ClassRegApi(get(), { it.installDefaultJsonRpcConfig(cookies) })
 	}
 
 	single {
 		val cookies = get<CookiesStorage>()
-		OfficeHoursApi(get(), { it.installCookieStorage(cookies) })
+		com.deelabs.untisplus.api.client.PublicClassRegApi(get(), { it.installDefaultJsonRpcConfig(cookies) })
 	}
 
 	single {
 		val cookies = get<CookiesStorage>()
-		ParentDayApi(get(), { it.installCookieStorage(cookies) })
+		AbsenceApi(get(), { it.installDefaultJsonRpcConfig(cookies) })
 	}
 
 	single {
-		SubstitutionPlanningApi(get())
+		val cookies = get<CookiesStorage>()
+		OfficeHoursApi(get(), { it.installDefaultJsonRpcConfig(cookies) })
+	}
+
+	single {
+		val cookies = get<CookiesStorage>()
+		ParentDayApi(get(), { it.installDefaultJsonRpcConfig(cookies) })
+	}
+
+	single {
+		val cookies = get<CookiesStorage>()
+		SubstitutionPlanningApi(get(), { it.installDefaultJsonRpcConfig(cookies) })
 	}
 
 	single {

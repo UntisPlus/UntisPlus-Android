@@ -66,6 +66,15 @@ class TimetableDrawerViewModel constructor(
 	private val isParent: Boolean
 		get() = userRepository.currentUser?.userData?.isParentAccount() == true
 
+	private val isStudentLike: Boolean
+		get() {
+			val userData = userRepository.currentUser?.userData ?: return false
+			return userData.elemType == ElementType.STUDENT ||
+				userData.elemType == ElementType.PARENT ||
+				userData.elemType == ElementType.LEGAL_GUARDIAN ||
+				userData.elemType == ElementType.APPRENTICE_REPRESENTATIVE
+		}
+
 	val selectedChildId: StateFlow<Long?> = childSelectionRepository.selectedChildId
 
 	/** Parents only get the personal timetable shortcut once configured in settings. */
@@ -76,7 +85,7 @@ class TimetableDrawerViewModel constructor(
 	val showClassTools: Boolean
 		get() {
 			val userData = userRepository.currentUser?.userData ?: return false
-			return Right.CLASSREGISTER in userData.rights.orEmpty()
+			return !isStudentLike && Right.CLASSREGISTER in userData.rights.orEmpty()
 		}
 
 	/** Parents' day; shown when the server grants `R_PARENTSDAY`. */
@@ -97,13 +106,16 @@ class TimetableDrawerViewModel constructor(
 		}
 		viewModelScope.launch {
 			proxyRepository.teacherAbsencesSupported.collect {
-				teacherAbsencesAvailable = !isParent && it && proxyRepository.canUseTeacherAbsences
+				teacherAbsencesAvailable = !isStudentLike && it && proxyRepository.canUseTeacherAbsences
 			}
 		}
 		viewModelScope.launch {
 			customLinksRepository.load()
 				.onSuccess { _customLinks.value = it }
-				.onFailure { _customLinks.value = emptyList() }
+				.onFailure {
+					android.util.Log.w("TimetableDrawerVM", "Failed to load home integrations/custom links", it)
+					_customLinks.value = emptyList()
+				}
 		}
 		viewModelScope.launch {
 			val userData = userRepository.currentUser?.userData ?: return@launch

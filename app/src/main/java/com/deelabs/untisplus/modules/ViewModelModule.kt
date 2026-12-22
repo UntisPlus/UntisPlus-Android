@@ -16,6 +16,7 @@ import com.deelabs.untisplus.ui.pages.settings.CalendarSubscriptionsViewModel
 import com.deelabs.untisplus.ui.pages.settings.ChangeSubscriptionsViewModel
 import com.deelabs.untisplus.ui.pages.settings.ImportedCalendarsViewModel
 import com.deelabs.untisplus.ui.pages.settings.SettingsScreenViewModel
+import com.deelabs.untisplus.ui.pages.settings.contactdata.ContactDataViewModel
 import com.deelabs.untisplus.ui.pages.settings.automute.AutoMuteSettingsViewModel
 import com.deelabs.untisplus.ui.pages.substitutionrequests.SubstitutionRequestsViewModel
 import com.deelabs.untisplus.ui.pages.teacherabsences.TeacherAbsencesViewModel
@@ -82,6 +83,8 @@ val viewModelModule = module {
 	viewModelOf(::CalendarSubscriptionsViewModel)
 
 	viewModelOf(::ChangeSubscriptionsViewModel)
+
+	viewModelOf(::ContactDataViewModel)
 
 	viewModel { params ->
 		SsoLoginViewModel(

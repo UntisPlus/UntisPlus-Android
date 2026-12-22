@@ -24,7 +24,9 @@ import com.deelabs.untisplus.domain.GetMessagesOfDayUseCase
 import com.deelabs.untisplus.domain.GetMessagesUseCase
 import com.deelabs.untisplus.domain.GetOfficeHourRegistrationsUseCase
 import com.deelabs.untisplus.domain.GetOfficeHoursUseCase
+import com.deelabs.untisplus.model.rest.DraftMessage
 import com.deelabs.untisplus.model.rest.Message
+import com.deelabs.untisplus.model.rest.RecipientsPersonGroup
 import com.deelabs.untisplus.notifications.InfoCenterNotificationController
 import com.deelabs.untisplus.notifications.toMessageNotificationEntries
 import com.deelabs.untisplus.notifications.toMessageOfDayNotificationEntries
@@ -89,6 +91,15 @@ class InfoCenterViewModel constructor(
 
 	private val isParent: Boolean
 		get() = userRepository.currentUser?.userData?.isParentAccount() == true
+
+	private val isStudentLike: Boolean
+		get() {
+			val userData = userRepository.currentUser?.userData ?: return false
+			return userData.elemType == ElementType.STUDENT ||
+				userData.elemType == ElementType.PARENT ||
+				userData.elemType == ElementType.LEGAL_GUARDIAN ||
+				userData.elemType == ElementType.APPRENTICE_REPRESENTATIVE
+		}
 
 	val selectedChildId: StateFlow<Long?> = childSelectionRepository.selectedChildId
 
@@ -165,8 +176,10 @@ class InfoCenterViewModel constructor(
 			}
 	}
 
+	// Student/parent own-absence flow (getStudentAbsences2017). Teacher absences are handled
+	// separately via the dedicated Teacher Absences screen/analytics.
 	val shouldShowAbsences: Boolean
-		get() = Right.R_MY_ABSENCES in userRepository.currentUser!!.userData.rights
+		get() = isStudentLike && Right.R_MY_ABSENCES in userRepository.currentUser!!.userData.rights
 	val shouldShowAbsencesAdd: Boolean
 		get() = Right.W_OWN_ABSENCE in userRepository.currentUser!!.userData.rights
 	val shouldShowAbsencesAddReason: Boolean
@@ -207,6 +220,100 @@ class InfoCenterViewModel constructor(
 	private val _selectedMessageDetails = MutableStateFlow<Message?>(null)
 	val selectedMessageDetails: StateFlow<Message?> = _selectedMessageDetails
 
+	private val _messageActionError = MutableStateFlow<String?>(null)
+	val messageActionError: StateFlow<String?> = _messageActionError.asStateFlow()
+
+	private val _composeVisible = MutableStateFlow(false)
+	val composeVisible: StateFlow<Boolean> = _composeVisible.asStateFlow()
+
+	private val _composeDraft = MutableStateFlow<DraftMessage?>(null)
+	val composeDraft: StateFlow<DraftMessage?> = _composeDraft.asStateFlow()
+
+	private val _recipientGroups = MutableStateFlow<List<RecipientsPersonGroup>>(emptyList())
+	val recipientGroups: StateFlow<List<RecipientsPersonGroup>> = _recipientGroups.asStateFlow()
+
+	fun onMessageActionErrorDismiss() {
+		_messageActionError.value = null
+	}
+
+	fun onComposeClick() {
+		openCompose(null)
+	}
+
+	fun onDraftClick(draft: DraftMessage) {
+		viewModelScope.launch {
+			val fullDraft = runCatching { getMessages.getDraft(draft.id) }
+				.onFailure(::reportMessageActionError)
+				.getOrNull()
+			openCompose(fullDraft ?: draft)
+		}
+	}
+
+	private fun openCompose(draft: DraftMessage?) {
+		_selectedMessage.value = null
+		_composeDraft.value = draft
+		_composeVisible.value = true
+		viewModelScope.launch {
+			_recipientGroups.value = runCatching { getMessages.getRecipientGroups() }
+				.getOrDefault(emptyList())
+		}
+	}
+
+	fun onComposeDismiss() {
+		_composeVisible.value = false
+		_composeDraft.value = null
+	}
+
+	fun onSendMessage(
+		subject: String,
+		content: String,
+		recipientIds: List<Long>,
+		forbidReply: Boolean,
+		requestReadConfirmation: Boolean,
+	) {
+		val draftId = _composeDraft.value?.id
+		viewModelScope.launch {
+			runCatching {
+				getMessages.sendMessage(
+					subject = subject,
+					content = content,
+					recipientIds = recipientIds,
+					forbidReply = forbidReply,
+					requestReadConfirmation = requestReadConfirmation,
+					draftId = draftId,
+				)
+			}.onSuccess {
+				_composeVisible.value = false
+				_composeDraft.value = null
+			}.onFailure { reportMessageActionError(it) }
+		}
+	}
+
+	fun onSaveDraft(
+		subject: String,
+		content: String,
+		recipientIds: List<Long>,
+		forbidReply: Boolean,
+		requestReadConfirmation: Boolean,
+	) {
+		val draftId = _composeDraft.value?.id
+		viewModelScope.launch {
+			runCatching {
+				getMessages.saveDraft(
+					subject = subject,
+					content = content,
+					recipientIds = recipientIds,
+					forbidReply = forbidReply,
+					requestReadConfirmation = requestReadConfirmation,
+					draftId = draftId,
+				)
+			}.onSuccess {
+				_composeVisible.value = false
+				_composeDraft.value = null
+			}.onFailure { reportMessageActionError(it) }
+		}
+	}
+
 	fun onMessageClicked(message: Message) {
 		_selectedMessage.value = message
 		_selectedMessageContent.value = null
@@ -234,12 +341,47 @@ class InfoCenterViewModel constructor(
 		_selectedMessageDetails.value = null
 	}
 
-	fun onMessageReply() {
-		onMessageDismiss()
+	fun onMessageReply(subject: String, content: String) {
+		val id = _selectedMessage.value?.id ?: return
+		viewModelScope.launch {
+			runCatching { getMessages.replyToMessage(id, content, subject) }
+				.onFailure { reportMessageActionError(it) }
+			onMessageDismiss()
+		}
 	}
 
 	fun onMessageDelete() {
-		onMessageDismiss()
+		val id = _selectedMessage.value?.id ?: return
+		viewModelScope.launch {
+			runCatching { getMessages.deleteMessage(id) }
+				.onFailure { reportMessageActionError(it) }
+			onMessageDismiss()
+		}
+	}
+
+	fun onMessageConfirmRead() {
+		val id = _selectedMessage.value?.id ?: return
+		viewModelScope.launch {
+			runCatching { getMessages.confirmMessageRead(id) }
+				.onFailure { reportMessageActionError(it) }
+			onMessageDismiss()
+		}
+	}
+
+	fun onMessageRevoke() {
+		val id = _selectedMessage.value?.id ?: return
+		viewModelScope.launch {
+			runCatching { getMessages.revokeMessage(id) }
+				.onFailure { reportMessageActionError(it) }
+			onMessageDismiss()
+		}
+	}
+
+	private fun reportMessageActionError(throwable: Throwable) {
+		_messageActionError.value = throwable.message
+			?.takeIf { it.isNotBlank() }
+			?: throwable::class.simpleName
+			?: "Unknown error"
 	}
 
 	private data class EventElement(val id: Long, val type: ElementType, val name: String?)

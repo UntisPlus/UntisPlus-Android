@@ -401,18 +401,21 @@ fun Timetable(
 
 	// TODO: Implement a nicer animation (see https://m3.material.io/components/dialogs/guidelines#007536b9-76b1-474a-a152-2f340caaff6f)
 	val details = viewModel.timetableItemDetailsDialog
+	var cachedDetails by remember { mutableStateOf(details) }
+	if (details != null) cachedDetails = details
 	AnimatedVisibility(
 		visible = details != null,
 		enter = fullscreenDialogAnimationEnter(),
 		exit = fullscreenDialogAnimationExit()
 	) {
-		val selectedItems = details?.first.orEmpty()
+		val currentDetails = details ?: cachedDetails ?: return@AnimatedVisibility
+		val selectedItems = currentDetails.first
 		val periodItems = selectedItems.mapNotNull { it.data as? PeriodItem }
 		if (periodItems.isNotEmpty()) {
 			TimetableItemDetailsDialog(
 				timetableRepository = viewModel.timetableRepository,
 				periodItems = periodItems,
-				initialPage = details?.second ?: 0,
+				initialPage = currentDetails.second,
 				masterDataRepository = viewModel.masterDataRepository,
 				onDismiss = {
 					viewModel.timetableItemDetailsDialog = null
@@ -420,12 +423,12 @@ fun Timetable(
 				}
 			)
 		} else {
-			val event = selectedItems.getOrNull(details?.second ?: 0) ?: selectedItems.firstOrNull()
-			val data = event?.data
+			val event = selectedItems.getOrNull(currentDetails.second) ?: selectedItems.firstOrNull() ?: return@AnimatedVisibility
+			val data = event.data
 			val title: String = when (data) {
 				is ImportedCalendarEventItem -> data.summary
 				is DeviceCalendarEventItem -> data.summary
-				else -> event?.title?.toString() ?: ""
+				else -> event.title.toString()
 			}
 			val description = when (data) {
 				is ImportedCalendarEventItem -> data.description
@@ -437,10 +440,10 @@ fun Timetable(
 				is DeviceCalendarEventItem -> data.location
 				else -> null
 			}
-			val timeText = event?.let { e ->
+			val timeText = run {
 				val fmt = DateTimeFormatter.ofPattern("EEE dd MMM, HH:mm")
-				if (e.allDay) "${e.start.toLocalDate()}" else "${e.start.format(fmt)} - ${e.end.format(fmt)}"
-			} ?: ""
+				if (event.allDay) "${event.start.toLocalDate()}" else "${event.start.format(fmt)} - ${event.end.format(fmt)}"
+			}
 			AlertDialog(
 				onDismissRequest = { viewModel.timetableItemDetailsDialog = null },
 				title = { Text(title) },

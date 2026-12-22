@@ -43,6 +43,9 @@ val restApiClientModule = module {
 	single<SaaApiFactory> {
 		DefaultSaaApiFactory(get(), get(), get(), get())
 	}
+	single<TimetableFilterApiFactory> {
+		DefaultTimetableFilterApiFactory(get(), get(), get(), get())
+	}
 }
 
 interface MessagesApiFactory {
@@ -233,6 +236,41 @@ class DefaultSaaApiFactory constructor(
 	}
 
 	override suspend fun create(): com.deelabs.untisplus.api.client.StudentAbsenceAdminApi = saaApi
+	override suspend fun bearerToken(): String {
+		val user = userRepository.currentUser!!
+		return userDataApi.getAuthToken(user.jsonRpcApiUrl.toString(), user.user, user.key)
+	}
+	override suspend fun restApiUrl(): String = userRepository.currentUser!!.restApiUrl.toString()
+}
+
+interface TimetableFilterApiFactory {
+	suspend fun create(): com.deelabs.untisplus.api.client.TimetableFilterApi
+	suspend fun bearerToken(): String
+	suspend fun restApiUrl(): String
+}
+
+class DefaultTimetableFilterApiFactory constructor(
+	private val userRepository: UserRepository,
+	private val userDataApi: UserDataApi,
+	private val httpClientEngineFactory: HttpClientEngineFactory<*>,
+	private val cookiesStorage: CookiesStorage
+) : TimetableFilterApiFactory {
+	val timetableFilterApi by keyedLazy({ userRepository.currentUser!!.id }) {
+		com.deelabs.untisplus.api.client.TimetableFilterApi(
+			engineFactory = httpClientEngineFactory,
+			config = {
+				it.expectSuccess = true
+				it.installCookieStorage(cookiesStorage)
+				it.install(HttpRequestRetry) {
+					retryOnServerErrors(maxRetries = 2)
+					retryOnException(maxRetries = 2)
+					exponentialDelay()
+				}
+			}
+		)
+	}
+
+	override suspend fun create(): com.deelabs.untisplus.api.client.TimetableFilterApi = timetableFilterApi
 	override suspend fun bearerToken(): String {
 		val user = userRepository.currentUser!!
 		return userDataApi.getAuthToken(user.jsonRpcApiUrl.toString(), user.user, user.key)

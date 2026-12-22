@@ -198,7 +198,8 @@ fun ClassRegister(
 		onSelectYear = viewModel::selectYear,
 		filterOptions = lessonFilters,
 		matches = { event, query, filter ->
-			val matchesQuery = query.isBlank() || listOf(event.lesson, event.reason, event.text).any { it.contains(query, ignoreCase = true) }
+			val matchesQuery = query.isBlank() || listOf(event.studentName, event.lesson, event.reason, event.text)
+				.any { it.contains(query, ignoreCase = true) }
 			val matchesFilter = filter == null || event.lesson == filter
 			matchesQuery && matchesFilter
 		},
@@ -241,7 +242,15 @@ private fun AbsenceRow(
 @Composable
 private fun ClassRegisterRow(entry: ClassRegisterEntry) {
 	ListItem(
-		headlineContent = { Text(stringResource(R.string.class_register_event, entry.date, entry.time, entry.lesson)) },
+		headlineContent = {
+			Text(
+				if (entry.studentName.isNotBlank()) {
+					stringResource(R.string.class_register_student_event, entry.studentName, entry.date, entry.time, entry.lesson)
+				} else {
+					stringResource(R.string.class_register_event, entry.date, entry.time, entry.lesson)
+				}
+			)
+		},
 		supportingContent = {
 			Text(listOfNotNull(entry.reason.takeIf { it.isNotBlank() }, entry.text.takeIf { it.isNotBlank() }).joinToString(" · "))
 		},

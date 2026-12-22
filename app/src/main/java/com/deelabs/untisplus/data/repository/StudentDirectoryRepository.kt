@@ -3,7 +3,6 @@ package com.deelabs.untisplus.data.repository
 import com.deelabs.untisplus.api.client.ClassRegApi
 import com.deelabs.untisplus.api.model.untis.enumeration.ElementType
 import com.deelabs.untisplus.api.model.untis.saa.SaaDataRequestDto
-import com.deelabs.untisplus.api.model.untis.saa.SaaDateRangeDto
 import com.deelabs.untisplus.api.model.untis.timetable.PeriodElement
 import com.deelabs.untisplus.data.database.entities.UserDao
 import com.deelabs.untisplus.data.database.entities.jsonRpcApiUrlString
@@ -41,11 +40,15 @@ class StudentDirectoryRepository(
 ) {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 	private val _students = MutableStateFlow<Map<Long, String>>(emptyMap())
+	private val _studentClasses = MutableStateFlow<Map<Long, Long>>(emptyMap())
 	val allStudents: StateFlow<List<PeriodElement>> = _students
 		.map { names -> names.keys.sorted().map { PeriodElement(ElementType.STUDENT, it) } }
 		.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
 	fun nameOf(id: Long): String? = _students.value[id]
+
+	/** Class id of a student, from official `getClassregData2017.referencedStudents`. */
+	fun classOf(id: Long): Long? = _studentClasses.value[id]
 
 	private var cachedUserId: Long? = null
 	private var cachedAtMillis: Long = 0L
@@ -58,6 +61,7 @@ class StudentDirectoryRepository(
 				return@runCatching
 			}
 			val names = linkedMapOf<Long, String>()
+			val classes = linkedMapOf<Long, Long>()
 			user.userData.children.filterNotNull().forEach { child ->
 				val name = listOfNotNull(child.firstName, child.lastName).filter { it.isNotBlank() }.joinToString(" ")
 				if (child.id > 0 && name.isNotBlank()) names[child.id] = name
@@ -96,6 +100,7 @@ class StudentDirectoryRepository(
 						if (student.id > 0) {
 							val name = listOfNotNull(student.firstName, student.lastName).filter { it.isNotBlank() }.joinToString(" ")
 							names.putIfAbsent(student.id, name.ifBlank { student.id.toString() })
+							if (student.klasseId > 0) classes.putIfAbsent(student.id, student.klasseId)
 						}
 					}
 				}
@@ -108,7 +113,6 @@ class StudentDirectoryRepository(
 					restApiUrl = saaApiFactory.restApiUrl(),
 					bearerToken = saaApiFactory.bearerToken(),
 					request = SaaDataRequestDto(
-						dateRange = SaaDateRangeDto("${from}T00:00:00", "${to}T23:59:59"),
 						dateRangeType = "SCHOOL_YEAR",
 					),
 				)
@@ -118,8 +122,12 @@ class StudentDirectoryRepository(
 				names.putIfAbsent(id, name)
 			}
 
-			if (cachedUserId != user.id) _students.value = emptyMap()
+			if (cachedUserId != user.id) {
+				_students.value = emptyMap()
+				_studentClasses.value = emptyMap()
+			}
 			_students.value = names.toSortedMap().toMap()
+			_studentClasses.value = classes.toMap()
 			cachedUserId = user.id
 			cachedAtMillis = now
 		}

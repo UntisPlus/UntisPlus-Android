@@ -8,6 +8,9 @@ import com.deelabs.untisplus.data.database.entities.UserWithData
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
+/** A responsible class teacher (Klassenlehrer) from official timetable filter data. */
+data class ClassTeacherRef(val id: Long, val name: String)
+
 interface MasterDataRepository {
 	val user: User?
 	val userData: UserWithData?
@@ -21,8 +24,18 @@ interface MasterDataRepository {
 	val allRooms: StateFlow<List<PeriodElement>>
 	val allStudents: StateFlow<List<PeriodElement>>
 
+	/** Responsible class teacher names by class id, from official `view/v1/timetable/filter`. */
+	val classTeachers: StateFlow<Map<Long, List<String>>>
+		get() = MutableStateFlow(emptyMap())
+
+	/** Class id of a student, when available from official data. */
+	fun classOfStudent(id: Long): Long? = null
+
 	/** Loads official-direct student names for element search (no proxy data). */
 	suspend fun loadStudents(): Result<Unit> = Result.success(Unit)
+
+	/** Loads responsible class teachers from official `view/v1/timetable/filter`. */
+	suspend fun loadClassTeachers(): Result<Unit> = Result.success(Unit)
 
 	fun getShortName(id: Long, type: ElementType? = null, default: String = ELEMENT_NAME_UNKNOWN): String
 	fun getShortName(periodElement: PeriodElement, default: String = ELEMENT_NAME_UNKNOWN): String
@@ -52,6 +65,7 @@ class DefaultMasterDataRepository : MasterDataRepository {
 	override val allSubjects: StateFlow<List<PeriodElement>> = MutableStateFlow(emptyList())
 	override val allRooms: StateFlow<List<PeriodElement>> = MutableStateFlow(emptyList())
 	override val allStudents: StateFlow<List<PeriodElement>> = MutableStateFlow(emptyList())
+	override val classTeachers: StateFlow<Map<Long, List<String>>> = MutableStateFlow(emptyMap())
 
 	override fun getShortName(id: Long, type: ElementType?, default: String): String = "$type:$id"
 	override fun getShortName(periodElement: PeriodElement, default: String) = getShortName(periodElement.id, periodElement.type, default)

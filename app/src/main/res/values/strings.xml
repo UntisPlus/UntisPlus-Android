@@ -816,6 +816,7 @@
 	<string name="class_register_retry">Retry</string>
 	<string name="class_register_student_absence">%1$s · %2$s · %3$s</string>
 	<string name="class_register_event">%1$s · %2$s · %3$s</string>
+	<string name="class_register_student_event">%1$s · %2$s · %3$s · %4$s</string>
 	<string name="class_register_excused">Excused</string>
 	<string name="class_register_unexcused">Not excused</string>
 	<string name="class_register_search">Search entries</string>

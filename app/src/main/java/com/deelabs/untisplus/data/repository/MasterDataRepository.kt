@@ -22,14 +22,18 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class UntisMasterDataRepository constructor(
 	private val userDao: UserDao,
 	private val userRepository: UserRepository,
 	private val studentDirectoryRepository: StudentDirectoryRepository? = null,
+	private val timetableFilterApiFactory: com.deelabs.untisplus.modules.TimetableFilterApiFactory? = null,
 ) : MasterDataRepository {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO);
+	private val classTeachersMutex = kotlinx.coroutines.sync.Mutex()
+	private var classTeachersLoadedFor: Long? = null
 
 	override val user: User?
 		get() = (userRepository.userState.value as? UserRepository.UserState.User)?.user
@@ -59,12 +63,44 @@ class UntisMasterDataRepository constructor(
 	override val allStudents: StateFlow<List<PeriodElement>>
 		get() = studentDirectoryRepository?.allStudents ?: MutableStateFlow(emptyList())
 
+	override fun classOfStudent(id: Long): Long? = studentDirectoryRepository?.classOf(id)
+
+	private val _classTeachers = MutableStateFlow<Map<Long, List<String>>>(emptyMap())
+	override val classTeachers: StateFlow<Map<Long, List<String>>> = _classTeachers
+
 	override suspend fun loadStudents(): Result<Unit> =
 		studentDirectoryRepository?.loadStudents() ?: Result.success(Unit)
+
+	override suspend fun loadClassTeachers(): Result<Unit> {
+		val factory = timetableFilterApiFactory ?: return Result.success(Unit)
+		val currentUserId = user?.id ?: return Result.success(Unit)
+		return classTeachersMutex.withLock {
+			if (classTeachersLoadedFor == currentUserId) return@withLock Result.success(Unit)
+			runCatching {
+				val response = factory.create().getTimetableFilter(factory.restApiUrl(), factory.bearerToken())
+				val mapped = response.classes.mapNotNull { entry ->
+					val classId = entry.`class`?.id?.takeIf { it > 0 } ?: return@mapNotNull null
+					val names = listOfNotNull(
+						entry.classTeacher1?.displayName?.takeIf { it.isNotBlank() }
+							?: entry.classTeacher1?.longName?.takeIf { it.isNotBlank() }
+							?: entry.classTeacher1?.shortName?.takeIf { it.isNotBlank() },
+						entry.classTeacher2?.displayName?.takeIf { it.isNotBlank() }
+							?: entry.classTeacher2?.longName?.takeIf { it.isNotBlank() }
+							?: entry.classTeacher2?.shortName?.takeIf { it.isNotBlank() },
+					)
+					classId to names
+				}.toMap()
+				_classTeachers.value = mapped
+				classTeachersLoadedFor = currentUserId
+			}
+		}
+	}
 
 	init {
 		scope.launch {
 			userRepository.userState.collectLatest { userState ->
+				_classTeachers.value = emptyMap()
+				classTeachersLoadedFor = null
 				(userState as? UserRepository.UserState.User)?.user?.let { user ->
 					userDao.getByIdWithDataFlow(user.id).collectLatest { userData ->
 						_userData.value = userData

@@ -72,7 +72,7 @@ val repositoryModule = module {
 
 	single<StudentDirectoryRepository> { StudentDirectoryRepository(get(), get(), get(), get()) }
 
-	factory<MasterDataRepository> { UntisMasterDataRepository(get(), get(), get()) }
+	factory<MasterDataRepository> { UntisMasterDataRepository(get(), get(), get(), getOrNull()) }
 
 	factory<TimetableRepository> {
 		UntisTimetableRepository(get(), get(), get(named("cacheDir")), get(), get())

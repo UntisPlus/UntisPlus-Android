@@ -1,6 +1,9 @@
 package com.deelabs.untisplus.data.repository
 
+import com.deelabs.untisplus.api.model.response.ClassRegDataAbsence
+import com.deelabs.untisplus.api.model.response.ClassRegDataEvent
 import com.deelabs.untisplus.api.model.untis.classreg.ClassRegEvent
+import com.deelabs.untisplus.api.model.untis.enumeration.ElementType
 import com.deelabs.untisplus.api.model.untis.timetable.Period
 import com.deelabs.untisplus.data.database.entities.jsonRpcApiUrlString
 import com.deelabs.untisplus.data.database.entities.publicJsonRpcApiUrlString
@@ -10,6 +13,10 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 /** A student absence from official SAA or period-data fallback. */
 data class StudentAbsenceEntry(
@@ -32,7 +39,7 @@ data class StudentAbsenceEntry(
 	val endDateTime: String? = null,
 )
 
-/** A class register entry attached to one of the current user's lessons. */
+/** A class register event or individual-student absence attached to one of the current user's lessons. */
 data class ClassRegisterEntry(
 	val id: Long,
 	val date: String,
@@ -40,6 +47,8 @@ data class ClassRegisterEntry(
 	val lesson: String,
 	val reason: String,
 	val text: String,
+	val studentName: String = "",
+	val studentId: Long? = null,
 )
 
 /** A student id/name pair derived from official API responses (no third-party directory). */
@@ -103,12 +112,17 @@ class RestClassRegisterRepository constructor(
 		val restBase = saaApiFactory.restApiUrl()
 		val meta = runCatching { api.getMeta(restBase, token) }.getOrNull()
 		val effectiveRangeType = dateRangeType ?: inferDateRangeType(from, to)
+		// Official SAA sends either a named range type (e.g. SCHOOL_YEAR) or an
+		// explicit dateRange, never both.
+		val customRange = if (effectiveRangeType == null) {
+			com.deelabs.untisplus.api.model.untis.saa.SaaDateRangeDto("${from}T00:00:00", "${to}T23:59:59")
+		} else null
 		val response = api.getAbsences(
 			restApiUrl = restBase,
 			bearerToken = token,
 			request = com.deelabs.untisplus.api.model.untis.saa.SaaDataRequestDto(
 				classId = classId,
-				dateRange = com.deelabs.untisplus.api.model.untis.saa.SaaDateRangeDto("${from}T00:00:00", "${to}T23:59:59"),
+				dateRange = customRange,
 				dateRangeType = effectiveRangeType,
 				studentId = studentId,
 				excuseStatusType = excuseStatusType,
@@ -233,8 +247,12 @@ class RestClassRegisterRepository constructor(
 							students[student.id] = StudentRef(student.id, name.ifBlank { student.id.toString() })
 						}
 					}
-					result.classRegEvents.forEach { event ->
+					result.classRegEvents.filter { !it.delete }.forEach { event ->
 						out[event.id] = event.toEntry(classId)
+					}
+					// Individual-student entries come from `absences`, with names in `referencedStudents`.
+					result.absences.forEach { absence ->
+						if (absence.id > 0) out[-absence.id - 1] = absence.toEntry(students)
 					}
 				}.onFailure { error ->
 					warnings += "getClassregData2017($classId, $cursor): ${error.message ?: error::class.simpleName}"
@@ -245,22 +263,53 @@ class RestClassRegisterRepository constructor(
 		if (cursor <= to) warnings += "Class register range truncated after $calls requests for safety"
 	}
 
-	private fun com.deelabs.untisplus.api.model.response.ClassRegDataEvent.toEntry(fallbackClassId: Long): ClassRegisterEntry {
-		val elementId = element?.id?.takeIf { it > 0 } ?: fallbackClassId
-		val elementType = element?.type?.let { elementTypeFor(it) } ?: com.deelabs.untisplus.api.model.untis.enumeration.ElementType.CLASS
+	private fun ClassRegDataEvent.toEntry(fallbackClassId: Long): ClassRegisterEntry {
+		val elementId = elementId.takeIf { it > 0 } ?: fallbackClassId
+		val type = parseElementType(elementType) ?: ElementType.CLASS
 		return ClassRegisterEntry(
 			id = id,
-			date = date,
-			time = startTime?.removePrefix("T")?.take(5).orEmpty(),
-			lesson = masterDataRepository.getShortName(elementId, elementType, "").ifBlank { elementId.toString() },
-			reason = masterDataRepository.getEventReasonName(reasonId)
-				?: reasonId.takeIf { it > 0 }?.toString().orEmpty(),
+			date = dateTime?.substringBefore('T').orEmpty(),
+			time = dateTime?.substringAfter('T', "")?.take(5).orEmpty(),
+			lesson = masterDataRepository.getShortName(elementId, type, "").ifBlank { elementId.toString() },
+			reason = masterDataRepository.getEventReasonName(eventReasonId)
+				?: eventReasonId.takeIf { it > 0 }?.toString().orEmpty(),
 			text = text.orEmpty(),
 		)
 	}
 
-	private fun elementTypeFor(id: Long): com.deelabs.untisplus.api.model.untis.enumeration.ElementType? =
-		com.deelabs.untisplus.api.model.untis.enumeration.ElementType.entries.firstOrNull { it.id.toLong() == id }
+	private fun ClassRegDataAbsence.toEntry(students: Map<Long, StudentRef>): ClassRegisterEntry {
+		val studentId = studentId.takeIf { it > 0 }
+		val studentName = students[studentId]?.name
+			?: masterDataRepository.getShortName(studentId ?: 0, ElementType.STUDENT, "").takeIf { it.isNotBlank() }
+			.orEmpty()
+		val date = startDateTime?.substringBefore('T').orEmpty()
+		val start = startDateTime?.substringAfter('T', "")?.take(5).orEmpty()
+		val end = endDateTime?.substringAfter('T', "")?.take(5).orEmpty()
+		val time = listOfNotNull(start.takeIf { it.isNotBlank() }, end.takeIf { it.isNotBlank() && it != start }).joinToString(" – ")
+		return ClassRegisterEntry(
+			id = -id - 1,
+			date = date,
+			time = time,
+			lesson = klasseId.takeIf { it > 0 }?.let { masterDataRepository.getShortName(it, ElementType.CLASS, "") }.orEmpty(),
+			reason = listOfNotNull(
+				absenceReason?.takeIf { it.isNotBlank() },
+				masterDataRepository.getEventReasonName(absenceReasonId),
+			).distinct().joinToString(" · "),
+			text = listOfNotNull(text?.takeIf { it.isNotBlank() }, excuse?.text?.takeIf { it.isNotBlank() }).joinToString(" · "),
+			studentName = studentName,
+			studentId = studentId,
+		)
+	}
+
+	private fun parseElementType(value: JsonElement?): ElementType? {
+		val primitive = value?.jsonPrimitive ?: return null
+		primitive.intOrNull?.toLong()?.let { return elementTypeFor(it) }
+		primitive.longOrNull?.let { return elementTypeFor(it) }
+		return primitive.content.let { name -> ElementType.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } }
+	}
+
+	private fun elementTypeFor(id: Long): ElementType? =
+		ElementType.entries.firstOrNull { it.id.toLong() == id }
 
 	private suspend fun loadEventsFromPeriodData(
 		userId: Long,

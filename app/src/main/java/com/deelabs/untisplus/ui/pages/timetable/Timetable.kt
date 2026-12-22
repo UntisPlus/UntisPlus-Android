@@ -124,9 +124,20 @@ fun Timetable(
 	) {
 		AppScaffold(
 			topBar = {
+				val subtitle = viewModel.getSubtitle()
 				CenterAlignedTopAppBar(
 					title = {
-						Text(viewModel.getTitle(LocalContext.current))
+						Column(horizontalAlignment = Alignment.CenterHorizontally) {
+							Text(viewModel.getTitle(LocalContext.current))
+							if (!subtitle.isNullOrBlank()) {
+								Text(
+									subtitle,
+									style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+									color = LocalContentColor.current.copy(alpha = 0.7f),
+									maxLines = 1,
+								)
+							}
+						}
 					},
 					navigationIcon = {
 						IconButton(onClick = {

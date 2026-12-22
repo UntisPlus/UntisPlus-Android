@@ -26,3 +26,28 @@ internal fun timetableTitle(
 	if (target.type == ElementType.STUDENT) childNames[target.id]?.let { return it }
 	return masterDataRepository.getLongName(target)
 }
+
+/** Class and responsible class teacher(s) for a student or class timetable. */
+data class TimetableHeaderInfo(
+	val className: String,
+	val teachers: List<String>,
+)
+
+internal fun timetableHeaderInfo(
+	requestedElement: PeriodElement?,
+	personalElement: PeriodElement?,
+	masterDataRepository: MasterDataRepository,
+	classTeachers: Map<Long, List<String>>,
+): TimetableHeaderInfo? {
+	val displayed = requestedElement ?: personalElement ?: return null
+	val classId = when (displayed.type) {
+		ElementType.CLASS -> displayed.id.takeIf { it > 0 }
+		ElementType.STUDENT -> masterDataRepository.classOfStudent(displayed.id)
+			?: masterDataRepository.userData?.user?.userData?.klassenIds?.firstOrNull { it > 0 }
+		else -> null
+	} ?: return null
+	val className = masterDataRepository.getShortName(classId, ElementType.CLASS, "")
+	val teachers = classTeachers[classId].orEmpty().filter { it.isNotBlank() }.distinct()
+	if (className.isBlank() && teachers.isEmpty()) return null
+	return TimetableHeaderInfo(className, teachers)
+}

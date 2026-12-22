@@ -11,6 +11,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
@@ -116,6 +117,31 @@ open class ApiClient() {
 		return@withContext client.delete(path)
 	}
 
+	/** Plain REST DELETE with explicit [headers]. */
+	protected suspend fun delete(
+		path: String,
+		headers: Map<String, String>
+	): HttpResponse = withContext(Dispatchers.IO) {
+		return@withContext client.delete(path) {
+			headers.forEach { (name, value) -> header(name, value) }
+		}
+	}
+
+	/** Plain REST PUT with explicit [headers] and a JSON [body]. */
+	protected suspend fun put(
+		path: String,
+		headers: Map<String, String>,
+		body: Any? = null
+	): HttpResponse = withContext(Dispatchers.IO) {
+		return@withContext client.put(path) {
+			headers.forEach { (name, value) -> header(name, value) }
+			if (body != null) {
+				contentType(ContentType.Application.Json)
+				setBody(body)
+			}
+		}
+	}
+
 	/** Plain REST PATCH of [body] as JSON to an absolute [path]. */
 	protected suspend fun patch(path: String, body: Any?): HttpResponse = withContext(Dispatchers.IO) {
 		return@withContext client.patch(path) {
@@ -162,6 +188,7 @@ open class ApiClient() {
 		const val METHOD_GET_AUTH_TOKEN = "getAuthToken"
 		const val METHOD_GET_EXAMS = "getExams2017"
 		const val METHOD_GET_HOMEWORK = "getHomeWork2017"
+		const val METHOD_GET_CLASSREG_DATA = "getClassregData2017"
 		const val METHOD_GET_MESSAGES = "getMessagesOfDay2017"
 		const val METHOD_GET_OFFICEHOURS = "getOfficeHours2017"
 		const val METHOD_GET_OFFICE_HOUR_REGISTRATIONS = "getOfficeHourRegistrations2017"

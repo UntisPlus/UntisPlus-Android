@@ -18,6 +18,7 @@ import com.deelabs.untisplus.data.repository.MessagesRepository
 import com.deelabs.untisplus.data.repository.ProxyCompatibilityStore
 import com.deelabs.untisplus.data.repository.ProxyRepository
 import com.deelabs.untisplus.data.repository.RestCustomLinksRepository
+import com.deelabs.untisplus.data.repository.StudentDirectoryRepository
 import com.deelabs.untisplus.data.repository.SubstitutionPlanningRepository
 import com.deelabs.untisplus.data.repository.TimetableChangeBus
 import com.deelabs.untisplus.data.repository.TimetableRepository
@@ -69,7 +70,9 @@ val repositoryModule = module {
 
 	factory<InfoCenterNotificationController> { DefaultInfoCenterNotificationController(get(), get()) }
 
-	factory<MasterDataRepository> { UntisMasterDataRepository(get(), get()) }
+	single<StudentDirectoryRepository> { StudentDirectoryRepository(get(), get(), get(), get()) }
+
+	factory<MasterDataRepository> { UntisMasterDataRepository(get(), get(), get()) }
 
 	factory<TimetableRepository> {
 		UntisTimetableRepository(get(), get(), get(named("cacheDir")), get(), get())
@@ -81,7 +84,7 @@ val repositoryModule = module {
 		)
 	}
 
-	factory<MessagesRepository> {
+	single<MessagesRepository> {
 		UntisMessagesRepository(get(), get(named("cacheDir")), get())
 	}
 
@@ -91,7 +94,7 @@ val repositoryModule = module {
 
 	single<ChildSelectionRepository> { DefaultChildSelectionRepository() }
 
-	factory<ClassRegisterRepository> { RestClassRegisterRepository(get(), get(), get()) }
+	factory<ClassRegisterRepository> { RestClassRegisterRepository(get(), get(), get(), get(), get(), get()) }
 
 	factory { TimetableMapper(get(), get(), get(), get()) }
 }

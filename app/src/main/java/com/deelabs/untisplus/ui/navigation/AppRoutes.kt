@@ -109,6 +109,9 @@ object AppRoutes {
 		data object ChangeSubscriptions
 
 		@Serializable
+		data object ContactData
+
+		@Serializable
 		data object About {
 
 			@Serializable

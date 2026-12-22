@@ -60,6 +60,10 @@ fun buildJsonRpcApiUrlString(apiUrl: String, schoolName: String): String {
 	return "$apiUrl/jsonrpc_intern.do?school=${encodeQueryComponent(schoolName)}"
 }
 
+fun buildPublicJsonRpcApiUrlString(apiUrl: String, schoolName: String): String {
+	return "$apiUrl/jsonrpc.do?school=${encodeQueryComponent(schoolName)}"
+}
+
 /**
  * Rewrites the scheme/authority of [url] based on the user's proxy/custom-host
  * configuration, mirroring [User.resolveApiEndpoint] on the Android side.
@@ -82,6 +86,16 @@ val User.jsonRpcApiUrlString: String
 		val schoolName = schoolInfo?.loginName ?: queryParameter(apiHost, "school") ?: ""
 		return resolveApiEndpoint(
 			buildJsonRpcApiUrlString(apiUrlString, schoolName),
+			customApiHost,
+			useUntisPlusApi
+		)
+	}
+
+val User.publicJsonRpcApiUrlString: String
+	get() {
+		val schoolName = schoolInfo?.loginName ?: queryParameter(apiHost, "school") ?: ""
+		return resolveApiEndpoint(
+			buildPublicJsonRpcApiUrlString(apiUrlString, schoolName),
 			customApiHost,
 			useUntisPlusApi
 		)

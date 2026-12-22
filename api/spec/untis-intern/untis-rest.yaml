@@ -69,6 +69,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Send a new message
+      operationId: sendMessage
+      tags:
+        - messages
+      security:
+        - bearerAuth: []
+      requestBody:
+        description: The message to send
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+      responses:
+        200:
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        204:
+          description: Message sent
+        401:
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /view/v1/messages/{messageId}:
     get:
       summary: Get details of a specific message
@@ -92,6 +121,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Message'
+        401:
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Delete a received message or draft
+      operationId: deleteMessage
+      tags:
+        - messages
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          description: The ID of the message to delete
+          schema:
+            type: integer
+            format: int64
+      responses:
+        200:
+          description: Message deleted
+        204:
+          description: Message deleted
         401:
           description: Unauthorized
           content:
@@ -134,6 +189,113 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MessagesDraftsResponse'
+        401:
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /view/v1/messages/drafts/{draftId}:
+    get:
+      summary: Get details of a message draft
+      operationId: getMessageDraft
+      tags:
+        - messages
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: draftId
+          in: path
+          required: true
+          description: The ID of the draft to retrieve
+          schema:
+            type: string
+      responses:
+        200:
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftMessage'
+        401:
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /view/v2/messages/drafts:
+    post:
+      summary: Save a message draft
+      operationId: saveDraftMessage
+      tags:
+        - messages
+      security:
+        - bearerAuth: []
+      requestBody:
+        description: The draft body and optional file attachments
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - request
+              properties:
+                request:
+                  type: string
+                  description: JSON-encoded message body.
+      responses:
+        200:
+          description: Draft saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftMessage'
+        204:
+          description: Draft saved
+        401:
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /view/v2/messages/drafts/{draftId}:
+    put:
+      summary: Update a message draft
+      operationId: editDraftMessage
+      tags:
+        - messages
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: draftId
+          in: path
+          required: true
+          description: The ID of the draft to update
+          schema:
+            type: string
+      requestBody:
+        description: The draft body and optional file attachments
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - request
+              properties:
+                request:
+                  type: string
+                  description: JSON-encoded message body.
+      responses:
+        200:
+          description: Draft updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftMessage'
+        204:
+          description: Draft updated
         401:
           description: Unauthorized
           content:
@@ -206,6 +368,100 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /view/v1/messages/{messageId}/read-confirmation:
+    post:
+      summary: Confirm that a received message has been read
+      operationId: confirmMessageRead
+      tags:
+        - messages
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          description: The ID of the message to confirm
+          schema:
+            type: integer
+            format: int64
+      responses:
+        200:
+          description: Confirmation state after the request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageRequestConfirmation'
+        401:
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /view/v1/messages/{messageId}/revoke:
+    post:
+      summary: Revoke a sent message
+      operationId: revokeMessage
+      tags:
+        - messages
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          description: The ID of the sent message to revoke
+          schema:
+            type: integer
+            format: int64
+      responses:
+        200:
+          description: Message revoked
+        204:
+          description: Message revoked
+        401:
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /view/v1/messages/{messageId}/reply:
+    post:
+      summary: Reply to a message
+      operationId: replyMessage
+      tags:
+        - messages
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          description: The ID of the message to reply to
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        description: The reply to send
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageReplyRequest'
+      responses:
+        200:
+          description: Reply sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        204:
+          description: Reply sent
+        401:
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /view/v1/mobile/data:
     get:
       summary: Get user data
@@ -232,6 +488,28 @@ paths:
     get:
       summary: Get information about the user home page
       operationId: getHome
+      tags:
+        - user
+      security:
+        - bearerAuth: []
+      responses:
+        200:
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeResponse'
+        401:
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /view/v2/home:
+    get:
+      summary: Get information about the user home page (v2)
+      operationId: getHomeV2
       tags:
         - user
       security:
@@ -378,7 +656,63 @@ components:
         draftMessages:
           type: array
           items:
-            $ref: '#/components/schemas/Message'
+            $ref: '#/components/schemas/DraftMessage'
+
+    DraftMessage:
+      type: object
+      description: |
+        Model can be found in Untis Mobile source:
+        com/untis/mobile/messages/data/model/DraftMessage
+      required:
+        - id
+      properties:
+        id:
+          type: string
+        subject:
+          type: string
+        contentPreview:
+          type: string
+        content:
+          type: string
+        sentDateTime:
+          type: string
+          format: date-time
+        hasAttachments:
+          type: boolean
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageAttachment'
+        blobAttachment:
+          $ref: '#/components/schemas/MessageAttachment'
+        storageAttachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageAttachment'
+        recipientGroups:
+          type: array
+          items:
+            $ref: '#/components/schemas/Recipient'
+        recipientPersons:
+          type: array
+          items:
+            $ref: '#/components/schemas/Recipient'
+        numberOfRecipients:
+          type: integer
+        allowMessageDeletion:
+          type: boolean
+        recipients:
+          type: array
+          items:
+            $ref: '#/components/schemas/Recipient'
+        recipientOption:
+          type: string
+        copyToStudents:
+          type: boolean
+        requestConfirmation:
+          type: boolean
+        forbidReply:
+          type: boolean
 
     MessagesStatusResponse:
       type: object
@@ -515,6 +849,129 @@ components:
         requestConfirmationStatus:
           $ref: '#/components/schemas/RequestConfirmationStatus'
 
+    MessageReplyRequest:
+      type: object
+      required:
+        - content
+      properties:
+        content:
+          type: string
+          description: The reply text. May contain HTML.
+        subject:
+          type: string
+          description: The subject of the reply. Usually prefixed with "Re:".
+        storageAttachments:
+          type: array
+          description: Attachments uploaded through the attachment endpoint.
+          items:
+            $ref: '#/components/schemas/MessageAttachment'
+
+    DraftMessageBody:
+      type: object
+      description: The JSON body sent as the request part of the official draft endpoint.
+      properties:
+        recipientOption:
+          type: string
+          description: The recipient option selected in the official app.
+        recipientGroupIds:
+          type: array
+          description: IDs of selected recipient groups.
+          items:
+            type: string
+        subject:
+          type: string
+        content:
+          type: string
+        recipientPersonIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+        copyToStudent:
+          type: boolean
+          nullable: true
+        requestConfirmation:
+          type: boolean
+          default: false
+        recipientUserIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+        draftMessageId:
+          type: string
+          nullable: true
+        attachmentIdsToDelete:
+          type: array
+          items:
+            type: string
+        oneDriveAttachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageAttachment'
+        forbidReply:
+          type: boolean
+          default: false
+
+    SendMessageRequest:
+      type: object
+      required:
+        - subject
+        - content
+        - recipientUserIds
+      properties:
+        subject:
+          type: string
+          description: The subject of the message.
+        content:
+          type: string
+          description: The message body. May contain HTML.
+        recipientUserIds:
+          type: array
+          description: User IDs of the recipients.
+          items:
+            type: integer
+            format: int64
+        recipientPersons:
+          type: array
+          description: Person references for the recipients.
+          items:
+            $ref: '#/components/schemas/RecipientIdRef'
+        forbidReply:
+          type: boolean
+          description: Whether recipients are allowed to reply.
+          default: false
+        requestReadConfirmation:
+          type: boolean
+          description: Whether recipients should confirm reading the message.
+          default: false
+        draftMessageId:
+          type: string
+          nullable: true
+          description: ID of a draft that this message was sent from.
+        storageAttachments:
+          type: array
+          description: Attachments uploaded through the attachment endpoint.
+          items:
+            $ref: '#/components/schemas/MessageAttachment'
+
+    RecipientIdRef:
+      type: object
+      required:
+        - id
+        - userId
+        - personId
+      properties:
+        id:
+          type: integer
+          format: int64
+        userId:
+          type: integer
+          format: int64
+        personId:
+          type: integer
+          format: int64
+
     MessageAttachment:
       type: object
       properties:
@@ -568,8 +1025,7 @@ components:
           type: string
           description: The display name of the user who confirmed the request.
         confirmerUserId:
-          type: integer
-          format: int64
+          type: string
           description: The unique identifier of the user who confirmed the request.
         isReplyAllowed:
           type: boolean
@@ -815,6 +1271,8 @@ components:
             - WEB
         appId:
           type: string
+        isMessenger:
+          type: boolean
 
     UserContactData:
       type: object

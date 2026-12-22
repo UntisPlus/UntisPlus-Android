@@ -160,7 +160,6 @@
 	<string name="infocenter_messages_reply_unknown_sender">Unknown sender</string>
 	<string name="infocenter_messages_reply">Reply</string>
 	<string name="infocenter_messages_delete">Delete</string>
-	<string name="infocenter_messages_actions_unavailable">Not available in this app yet</string>
 	<string name="infocenter_messages_empty">No messages</string>
 	<string name="infocenter_officehours_empty">No office hours</string>
 	<string name="infocenter_timeformat">%2$s, %1$s - %4$s, %3$s</string>
@@ -337,6 +336,20 @@
     <string name="preference_account_current">Current account</string>
     <string name="preference_account_switch">Switch or add account</string>
     <string name="preference_account_switch_desc">Open the login screen to manage profiles</string>
+    <string name="preference_account_contact_data">Contact details</string>
+    <string name="preference_account_contact_data_desc">View or update the contact details stored in your WebUntis profile</string>
+    <string name="account_contact_data_email">Email</string>
+    <string name="account_contact_data_telephone">Telephone</string>
+    <string name="account_contact_data_mobile">Mobile phone</string>
+    <string name="account_contact_data_street">Street</string>
+    <string name="account_contact_data_post_code">Postal code</string>
+    <string name="account_contact_data_city">City</string>
+    <string name="account_contact_data_save">Save contact details</string>
+    <string name="account_contact_data_save_success">Contact details saved</string>
+    <string name="account_contact_data_save_failed">Could not save contact details: %1$s</string>
+    <string name="account_contact_data_load_failed">Could not load contact details: %1$s</string>
+    <string name="account_contact_data_read_only">These contact details are read-only for this account.</string>
+    <string name="account_contact_data_email_mismatch">Your email address is missing or differs from the school master data. Please check it.</string>
 
     <string name="preference_category_styling_backgrounds">Item Colors</string>
     <string name="preference_category_styling_colors">Colors</string>

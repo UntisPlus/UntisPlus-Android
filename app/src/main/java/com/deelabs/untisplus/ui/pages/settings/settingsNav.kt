@@ -28,6 +28,7 @@ import com.deelabs.untisplus.ui.pages.settings.fragments.SettingsCategoryChangeS
 import com.deelabs.untisplus.ui.pages.settings.fragments.SettingsCategoryDeviceCalendars
 import com.deelabs.untisplus.ui.pages.settings.fragments.SettingsCategoryImportedCalendars
 import com.deelabs.untisplus.ui.pages.settings.fragments.SettingsCategoryTimetable
+import com.deelabs.untisplus.ui.pages.settings.contactdata.ContactDataScreen
 import soup.compose.material.motion.animation.materialSharedAxisXIn
 import soup.compose.material.motion.animation.materialSharedAxisXOut
 
@@ -177,6 +178,10 @@ fun NavGraphBuilder.settingsNav(
 		) {
 			SettingsCategoryChangeSubscriptions()
 		}
+	}
+
+	composable<AppRoutes.Settings.ContactData> {
+		ContactDataScreen(navController = navController)
 	}
 
 	composable<AppRoutes.Settings.About> {

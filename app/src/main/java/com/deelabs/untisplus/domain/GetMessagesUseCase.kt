@@ -2,11 +2,24 @@ package com.deelabs.untisplus.domain
 
 import com.deelabs.untisplus.data.repository.MessagesRepository
 import com.deelabs.untisplus.data.repository.UserRepository
+import com.deelabs.untisplus.model.rest.DraftMessage
+import com.deelabs.untisplus.model.rest.DraftMessageBody
 import com.deelabs.untisplus.model.rest.Message
+import com.deelabs.untisplus.model.rest.MessageReplyRequest
+import com.deelabs.untisplus.model.rest.MessageRequestConfirmation
+import com.deelabs.untisplus.model.rest.RecipientIdRef
+import com.deelabs.untisplus.model.rest.RecipientsPersonGroup
+import com.deelabs.untisplus.model.rest.SendMessageRequest
+import crocodile8.universal_cache.CachedSource
 import crocodile8.universal_cache.FromCache
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.launch
 
 interface GetMessagesUseCase {
 	operator fun invoke(): Flow<Result<List<Message>>>
@@ -15,7 +28,39 @@ interface GetMessagesUseCase {
 
 	fun sent(): Flow<Result<List<Message>>>
 
-	fun drafts(): Flow<Result<List<Message>>>
+	fun drafts(): Flow<Result<List<DraftMessage>>>
+
+	suspend fun confirmMessageRead(id: Long): MessageRequestConfirmation
+
+	suspend fun deleteMessage(id: Long)
+
+	suspend fun revokeMessage(id: Long)
+
+	suspend fun replyToMessage(id: Long, content: String, subject: String? = null): Message?
+
+	suspend fun getRecipientGroups(): List<RecipientsPersonGroup>
+
+	suspend fun getRecipientOption(): String
+
+	suspend fun sendMessage(
+		subject: String,
+		content: String,
+		recipientIds: List<Long>,
+		forbidReply: Boolean = false,
+		requestReadConfirmation: Boolean = false,
+		draftId: String? = null,
+	): Message?
+
+	suspend fun getDraft(id: String): DraftMessage?
+
+	suspend fun saveDraft(
+		subject: String,
+		content: String,
+		recipientIds: List<Long>,
+		forbidReply: Boolean,
+		requestReadConfirmation: Boolean,
+		draftId: String? = null,
+	): DraftMessage?
 }
 
 class GetMessagesUseCaseImpl constructor(
@@ -26,24 +71,104 @@ class GetMessagesUseCaseImpl constructor(
 		private const val ONE_HOUR: Long = 60 * 60 * 1000
 	}
 
-	override operator fun invoke(): Flow<Result<List<Message>>> = messagesRepository.messagesSource()
-		.get(Unit, FromCache.CACHED_THEN_LOAD, maxAge = ONE_HOUR, additionalKey = userRepository.currentUser!!.id)
-		.map { (it.incomingMessages ?: emptyList()) + (it.readConfirmationMessages ?: emptyList()) }
-		.map(Result.Companion::success)
-		.catch { emit(Result.failure(it)) }
+	private val userKey: Long
+		get() = userRepository.currentUser!!.id
 
-	override operator fun invoke(id: Long): Flow<Result<Message>> = messagesRepository.messageSource()
-		.get(id, FromCache.IF_HAVE, maxAge = ONE_HOUR, additionalKey = userRepository.currentUser!!.id)
-		.map(Result.Companion::success)
-		.catch { emit(Result.failure(it)) }
+	/** Emits cached data, a fresh load, and every later refresh triggered by a write. */
+	private fun <P : Any, T : Any, R : Any> observe(
+		source: CachedSource<P, T>,
+		params: P,
+		transform: (T) -> R,
+	): Flow<Result<R>> = channelFlow {
+		val subscribed = CompletableDeferred<Unit>()
+		launch {
+			source.updates
+				.onSubscription { subscribed.complete(Unit) }
+				.filter { it.first == params }
+				.collect { send(Result.success(transform(it.second.value))) }
+		}
+		subscribed.await()
+		source.get(params, FromCache.CACHED_THEN_LOAD, maxAge = ONE_HOUR, additionalKey = userKey)
+			.collect { send(Result.success(transform(it))) }
+	}.catch { emit(Result.failure(it)) }
 
-	override fun sent(): Flow<Result<List<Message>>> = messagesRepository.messagesSentSource()
-		.get(Unit, FromCache.CACHED_THEN_LOAD, maxAge = ONE_HOUR, additionalKey = userRepository.currentUser!!.id)
-		.map(Result.Companion::success)
-		.catch { emit(Result.failure(it)) }
+	override operator fun invoke(): Flow<Result<List<Message>>> = observe(
+		messagesRepository.messagesSource(), Unit
+	) { response ->
+		(response.incomingMessages ?: emptyList()) + (response.readConfirmationMessages ?: emptyList())
+	}
 
-	override fun drafts(): Flow<Result<List<Message>>> = messagesRepository.messagesDraftsSource()
-		.get(Unit, FromCache.CACHED_THEN_LOAD, maxAge = ONE_HOUR, additionalKey = userRepository.currentUser!!.id)
-		.map(Result.Companion::success)
-		.catch { emit(Result.failure(it)) }
+	override operator fun invoke(id: Long): Flow<Result<Message>> = observe(
+		messagesRepository.messageSource(), id
+	) { it }
+
+	override fun sent(): Flow<Result<List<Message>>> = observe(
+		messagesRepository.messagesSentSource(), Unit
+	) { it }
+
+	override fun drafts(): Flow<Result<List<DraftMessage>>> = observe(
+		messagesRepository.messagesDraftsSource(), Unit
+	) { it }
+
+	override suspend fun confirmMessageRead(id: Long): MessageRequestConfirmation =
+		messagesRepository.confirmMessageRead(id)
+
+	override suspend fun deleteMessage(id: Long) = messagesRepository.deleteMessage(id)
+
+	override suspend fun revokeMessage(id: Long) = messagesRepository.revokeMessage(id)
+
+	override suspend fun replyToMessage(id: Long, content: String, subject: String?): Message? =
+		messagesRepository.replyToMessage(id, MessageReplyRequest(content = content, subject = subject))
+
+	override suspend fun getRecipientGroups(): List<RecipientsPersonGroup> =
+		messagesRepository.getRecipientGroups()
+
+	override suspend fun getRecipientOption(): String = messagesRepository.getRecipientOption()
+
+	override suspend fun getDraft(id: String): DraftMessage? = messagesRepository.getDraft(id)
+
+	override suspend fun sendMessage(
+		subject: String,
+		content: String,
+		recipientIds: List<Long>,
+		forbidReply: Boolean,
+		requestReadConfirmation: Boolean,
+		draftId: String?,
+	): Message? = messagesRepository.sendMessage(
+		SendMessageRequest(
+			subject = subject,
+			content = content,
+			recipientUserIds = recipientIds,
+			recipientPersons = recipientIds.map { id ->
+				RecipientIdRef(id = id, userId = id, personId = id)
+			},
+			forbidReply = forbidReply,
+			requestReadConfirmation = requestReadConfirmation,
+			draftMessageId = draftId,
+		)
+	)
+
+	override suspend fun saveDraft(
+		subject: String,
+		content: String,
+		recipientIds: List<Long>,
+		forbidReply: Boolean,
+		requestReadConfirmation: Boolean,
+		draftId: String?,
+	): DraftMessage? {
+		val body = DraftMessageBody(
+			recipientOption = runCatching { getRecipientOption() }.getOrDefault("CUSTOM"),
+			subject = subject,
+			content = content,
+			recipientUserIds = recipientIds,
+			recipientPersonIds = recipientIds,
+			requestConfirmation = requestReadConfirmation,
+			forbidReply = forbidReply,
+		)
+		return if (draftId == null) {
+			messagesRepository.saveDraft(body)
+		} else {
+			messagesRepository.updateDraft(draftId, body)
+		}
+	}
 }

@@ -26,7 +26,8 @@ import kotlinx.coroutines.withContext
 
 class UntisMasterDataRepository constructor(
 	private val userDao: UserDao,
-	private val userRepository: UserRepository
+	private val userRepository: UserRepository,
+	private val studentDirectoryRepository: StudentDirectoryRepository? = null,
 ) : MasterDataRepository {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO);
 
@@ -55,6 +56,12 @@ class UntisMasterDataRepository constructor(
 	private val _allRooms = MutableStateFlow<Map<Long, RoomEntity>>(emptyMap())
 	override val allRooms: StateFlow<List<PeriodElement>> = _allRooms.mapToPeriodElements(scope, ElementType.ROOM)
 
+	override val allStudents: StateFlow<List<PeriodElement>>
+		get() = studentDirectoryRepository?.allStudents ?: MutableStateFlow(emptyList())
+
+	override suspend fun loadStudents(): Result<Unit> =
+		studentDirectoryRepository?.loadStudents() ?: Result.success(Unit)
+
 	init {
 		scope.launch {
 			userRepository.userState.collectLatest { userState ->
@@ -81,13 +88,17 @@ class UntisMasterDataRepository constructor(
 		elements.filter { it.active }.sortedBy { it.name }.associateBy { it.id }
 
 	override fun getShortName(id: Long, type: ElementType?, default: String): String =
-		ElementDisplayName.shortName(id, type, _userData.value) ?: default
+		ElementDisplayName.shortName(id, type, _userData.value)
+			?: (type?.takeIf { it == ElementType.STUDENT }?.let { studentDirectoryRepository?.nameOf(id) })
+			?: default
 
 	override fun getShortName(periodElement: PeriodElement, default: String) =
 		getShortName(periodElement.id, periodElement.type, default)
 
 	override fun getLongName(id: Long, type: ElementType, default: String): String =
-		ElementDisplayName.longName(id, type, _userData.value) ?: default
+		ElementDisplayName.longName(id, type, _userData.value)
+			?: (type.takeIf { it == ElementType.STUDENT }?.let { studentDirectoryRepository?.nameOf(id) })
+			?: default
 
 	override fun getLongName(periodElement: PeriodElement, default: String) =
 		getLongName(periodElement.id, periodElement.type, default)
@@ -98,11 +109,21 @@ class UntisMasterDataRepository constructor(
 			ElementType.TEACHER -> _allTeachers.value[id]?.displayAllowed
 			ElementType.SUBJECT -> _allSubjects.value[id]?.displayAllowed
 			ElementType.ROOM -> _allRooms.value[id]?.displayAllowed
+			ElementType.STUDENT -> studentDirectoryRepository?.nameOf(id) != null
+				|| _userData.value?.user?.userData?.children?.any { it?.id == id } == true
 			else -> null
 		} ?: false
 	}
 
 	override fun isAllowed(periodElement: PeriodElement) = isAllowed(periodElement.id, periodElement.type)
+
+	override fun getAbsenceReasonName(id: Long): String? =
+		userData?.absenceReasons?.firstOrNull { it.id == id }?.longName?.takeIf { it.isNotBlank() }
+			?: userData?.absenceReasons?.firstOrNull { it.id == id }?.name?.takeIf { it.isNotBlank() }
+
+	override fun getEventReasonName(id: Long): String? =
+		userData?.eventReasons?.firstOrNull { it.id == id }?.longName?.takeIf { it.isNotBlank() }
+			?: userData?.eventReasons?.firstOrNull { it.id == id }?.name?.takeIf { it.isNotBlank() }
 }
 
 private fun <T : ElementEntity> StateFlow<Map<Long, T>>.mapToPeriodElements(scope: CoroutineScope, type: ElementType): StateFlow<List<PeriodElement>> {

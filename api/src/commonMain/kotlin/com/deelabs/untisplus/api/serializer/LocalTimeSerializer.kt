@@ -1,9 +1,6 @@
 package com.deelabs.untisplus.api.serializer
 
-import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
@@ -25,7 +22,7 @@ object LocalTimeSerializer : KSerializer<LocalTime> {
 		return try {
 			LocalTime.parse(string.removePrefix("T"))
 		} catch (e: IllegalArgumentException) {
-			Instant.fromEpochMilliseconds(0).toLocalDateTime(TimeZone.currentSystemDefault()).time
+			LocalTime(0, 0)
 		}
 	}
 }

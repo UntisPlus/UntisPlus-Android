@@ -1,11 +1,21 @@
 package com.deelabs.untisplus.data.repository
 
 import com.deelabs.untisplus.data.cache.DiskCache
+import com.deelabs.untisplus.model.rest.DraftMessage
+import com.deelabs.untisplus.model.rest.DraftMessageBody
 import com.deelabs.untisplus.model.rest.Message
+import com.deelabs.untisplus.model.rest.MessageReplyRequest
+import com.deelabs.untisplus.model.rest.MessageRequestConfirmation
 import com.deelabs.untisplus.model.rest.MessagesResponse
+import com.deelabs.untisplus.model.rest.RecipientsPersonGroup
+import com.deelabs.untisplus.model.rest.SendMessageRequest
 import com.deelabs.untisplus.modules.MessagesApiFactory
 import crocodile8.universal_cache.CachedSource
+import crocodile8.universal_cache.FromCache
 import crocodile8.universal_cache.time.TimeProvider
+import kotlinx.coroutines.flow.collect
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.serializer
 import okio.Path
 
@@ -16,7 +26,35 @@ interface MessagesRepository {
 
 	fun messagesSentSource(): CachedSource<Unit, List<Message>>
 
-	fun messagesDraftsSource(): CachedSource<Unit, List<Message>>
+	fun messagesDraftsSource(): CachedSource<Unit, List<DraftMessage>>
+
+	suspend fun refreshMessages()
+
+	suspend fun refreshSent()
+
+	suspend fun refreshDrafts()
+
+	suspend fun refreshMessage(id: Long)
+
+	suspend fun confirmMessageRead(id: Long): MessageRequestConfirmation
+
+	suspend fun deleteMessage(id: Long)
+
+	suspend fun revokeMessage(id: Long)
+
+	suspend fun replyToMessage(id: Long, request: MessageReplyRequest): Message?
+
+	suspend fun getRecipientGroups(): List<RecipientsPersonGroup>
+
+	suspend fun getRecipientOption(): String
+
+	suspend fun sendMessage(request: SendMessageRequest): Message?
+
+	suspend fun getDraft(id: String): DraftMessage?
+
+	suspend fun saveDraft(request: DraftMessageBody): DraftMessage?
+
+	suspend fun updateDraft(id: String, request: DraftMessageBody): DraftMessage?
 }
 
 class UntisMessagesRepository constructor(
@@ -24,43 +62,119 @@ class UntisMessagesRepository constructor(
 	private val cacheDir: Path,
 	private val timeProvider: TimeProvider,
 ) : MessagesRepository {
-	override fun messageSource(): CachedSource<Long, Message> {
-		return CachedSource(
-			source = { params ->
-				messagesApiFactory.create().getMessage(params).body()
-			},
-			cache = DiskCache(cacheDir.resolve("messenger").resolve("message"), serializer()),
-			timeProvider = timeProvider
-		)
+	private val json = Json {
+		ignoreUnknownKeys = true
+		encodeDefaults = true
 	}
 
-	override fun messagesSource(): CachedSource<Unit, MessagesResponse> {
-		return CachedSource(
-			source = { params ->
-				messagesApiFactory.create().getMessages().body()
-			},
-			cache = DiskCache(cacheDir.resolve("messenger").resolve("messages"), serializer()),
-			timeProvider = timeProvider
-		)
+	private val messageSource = CachedSource(
+		source = { params: Long ->
+			messagesApiFactory.create().getMessage(params).body()
+		},
+		cache = DiskCache(cacheDir.resolve("messenger").resolve("message"), serializer()),
+		timeProvider = timeProvider
+	)
+
+	private val messagesSource = CachedSource(
+		source = { _: Unit ->
+			messagesApiFactory.create().getMessages().body()
+		},
+		cache = DiskCache(cacheDir.resolve("messenger").resolve("messages"), serializer()),
+		timeProvider = timeProvider
+	)
+
+	private val messagesSentSource = CachedSource(
+		source = { _: Unit ->
+			messagesApiFactory.create().getMessagesSent().body().sentMessages ?: emptyList()
+		},
+		cache = DiskCache(cacheDir.resolve("messenger").resolve("messagesSent"), serializer()),
+		timeProvider = timeProvider
+	)
+
+	private val messagesDraftsSource = CachedSource(
+		source = { _: Unit ->
+			messagesApiFactory.create().getMessagesDrafts().body().draftMessages.orEmpty()
+		},
+		cache = DiskCache(cacheDir.resolve("messenger").resolve("messagesDraftsV2"), serializer()),
+		timeProvider = timeProvider
+	)
+
+	override fun messageSource(): CachedSource<Long, Message> = messageSource
+
+	override fun messagesSource(): CachedSource<Unit, MessagesResponse> = messagesSource
+
+	override fun messagesSentSource(): CachedSource<Unit, List<Message>> = messagesSentSource
+
+	override fun messagesDraftsSource(): CachedSource<Unit, List<DraftMessage>> = messagesDraftsSource
+
+	override suspend fun refreshMessages() = reload(messagesSource, Unit)
+
+	override suspend fun refreshSent() = reload(messagesSentSource, Unit)
+
+	override suspend fun refreshDrafts() = reload(messagesDraftsSource, Unit)
+
+	override suspend fun refreshMessage(id: Long) = reload(messageSource, id)
+
+	private suspend fun <P : Any, T : Any> reload(source: CachedSource<P, T>, params: P) {
+		runCatching { source.get(params, FromCache.NEVER).collect { } }
 	}
 
-	override fun messagesSentSource(): CachedSource<Unit, List<Message>> {
-		return CachedSource(
-			source = { params ->
-				messagesApiFactory.create().getMessagesSent().body().sentMessages ?: emptyList()
-			},
-			cache = DiskCache(cacheDir.resolve("messenger").resolve("messagesSent"), serializer()),
-			timeProvider = timeProvider
-		)
+	override suspend fun confirmMessageRead(id: Long): MessageRequestConfirmation {
+		val confirmation = messagesApiFactory.create().confirmMessageRead(id).body()
+		reload(messagesSource, Unit)
+		reload(messageSource, id)
+		return confirmation
 	}
 
-	override fun messagesDraftsSource(): CachedSource<Unit, List<Message>> {
-		return CachedSource(
-			source = { params ->
-				messagesApiFactory.create().getMessagesDrafts().body().draftMessages ?: emptyList()
-			},
-			cache = DiskCache(cacheDir.resolve("messenger").resolve("messagesDrafts"), serializer()),
-			timeProvider = timeProvider
-		)
+	override suspend fun deleteMessage(id: Long) {
+		messagesApiFactory.create().deleteMessage(id)
+		reload(messagesSource, Unit)
+		reload(messagesSentSource, Unit)
+		reload(messagesDraftsSource, Unit)
 	}
+
+	override suspend fun revokeMessage(id: Long) {
+		messagesApiFactory.create().revokeMessage(id)
+		reload(messagesSentSource, Unit)
+		reload(messageSource, id)
+	}
+
+	override suspend fun replyToMessage(id: Long, request: MessageReplyRequest): Message? {
+		val response = messagesApiFactory.create().replyMessage(id, request)
+		reload(messagesSentSource, Unit)
+		reload(messageSource, id)
+		return runCatching { response.body() }.getOrNull()
+	}
+
+	override suspend fun getRecipientGroups(): List<RecipientsPersonGroup> =
+		messagesApiFactory.create().getMessagesRecipientsStaticPersons().body()
+
+	override suspend fun sendMessage(request: SendMessageRequest): Message? {
+		val response = messagesApiFactory.create().sendMessage(request)
+		reload(messagesSentSource, Unit)
+		reload(messagesSource, Unit)
+		return runCatching { response.body() }.getOrNull()
+	}
+
+	override suspend fun getRecipientOption(): String =
+		messagesApiFactory.create().getMessagesPermissions().body().recipientOptions?.value ?: "CUSTOM"
+
+	override suspend fun getDraft(id: String): DraftMessage? {
+		return messagesApiFactory.create().getMessageDraft(id).body()
+	}
+
+	override suspend fun saveDraft(request: DraftMessageBody): DraftMessage? {
+		val response = messagesApiFactory.create().saveDraftMessage(encodeDraftRequest(request))
+		reload(messagesDraftsSource, Unit)
+		return runCatching { response.body() }.getOrNull()
+	}
+
+	override suspend fun updateDraft(id: String, request: DraftMessageBody): DraftMessage? {
+		val response = messagesApiFactory.create().editDraftMessage(id, encodeDraftRequest(request))
+		reload(messagesDraftsSource, Unit)
+		return runCatching { response.body() }.getOrNull()
+	}
+
+	private fun encodeDraftRequest(request: DraftMessageBody): String =
+		json.encodeToString(DraftMessageBody.serializer(), request)
 }

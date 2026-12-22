@@ -112,7 +112,21 @@ private class FakeMessagesRepository(
 	override fun messageSource(): CachedSource<Long, Message> = message.source.cachedSource()
 	override fun messagesSource(): CachedSource<Unit, MessagesResponse> = messages.source.cachedSource()
 	override fun messagesSentSource(): CachedSource<Unit, List<Message>> = throw UnsupportedOperationException()
-	override fun messagesDraftsSource(): CachedSource<Unit, List<Message>> = throw UnsupportedOperationException()
+	override fun messagesDraftsSource(): CachedSource<Unit, List<com.deelabs.untisplus.model.rest.DraftMessage>> = throw UnsupportedOperationException()
+	override suspend fun refreshMessages() = throw UnsupportedOperationException()
+	override suspend fun refreshSent() = throw UnsupportedOperationException()
+	override suspend fun refreshDrafts() = throw UnsupportedOperationException()
+	override suspend fun refreshMessage(id: Long) = throw UnsupportedOperationException()
+	override suspend fun confirmMessageRead(id: Long): com.deelabs.untisplus.model.rest.MessageRequestConfirmation = throw UnsupportedOperationException()
+	override suspend fun deleteMessage(id: Long) = throw UnsupportedOperationException()
+	override suspend fun revokeMessage(id: Long) = throw UnsupportedOperationException()
+	override suspend fun replyToMessage(id: Long, request: com.deelabs.untisplus.model.rest.MessageReplyRequest): Message? = throw UnsupportedOperationException()
+	override suspend fun getRecipientGroups(): List<com.deelabs.untisplus.model.rest.RecipientsPersonGroup> = throw UnsupportedOperationException()
+	override suspend fun getRecipientOption(): String = throw UnsupportedOperationException()
+	override suspend fun sendMessage(request: com.deelabs.untisplus.model.rest.SendMessageRequest): Message? = throw UnsupportedOperationException()
+	override suspend fun getDraft(id: String): com.deelabs.untisplus.model.rest.DraftMessage? = throw UnsupportedOperationException()
+	override suspend fun saveDraft(request: com.deelabs.untisplus.model.rest.DraftMessageBody): com.deelabs.untisplus.model.rest.DraftMessage? = throw UnsupportedOperationException()
+	override suspend fun updateDraft(id: String, request: com.deelabs.untisplus.model.rest.DraftMessageBody): com.deelabs.untisplus.model.rest.DraftMessage? = throw UnsupportedOperationException()
 }
 
 private fun userRepository(provider: MutableCurrentUserProvider): UserRepository =

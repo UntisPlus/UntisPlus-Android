@@ -44,9 +44,19 @@ fun DrawerItems(
 			elementType = ElementType.TEACHER
 		),
 		NavItemTimetable(
+			icon = painterResource(id = R.drawable.all_subject),
+			label = stringResource(id = R.string.all_subjects),
+			elementType = ElementType.SUBJECT
+		),
+		NavItemTimetable(
 			icon = painterResource(id = R.drawable.all_rooms),
 			label = stringResource(id = R.string.all_rooms),
 			elementType = ElementType.ROOM
+		),
+		NavItemTimetable(
+			icon = painterResource(id = R.drawable.settings_account_personal),
+			label = stringResource(id = R.string.all_students),
+			elementType = ElementType.STUDENT
 		),
 	)
 

@@ -19,6 +19,10 @@ interface MasterDataRepository {
 	val allTeachers: StateFlow<List<PeriodElement>>
 	val allSubjects: StateFlow<List<PeriodElement>>
 	val allRooms: StateFlow<List<PeriodElement>>
+	val allStudents: StateFlow<List<PeriodElement>>
+
+	/** Loads official-direct student names for element search (no proxy data). */
+	suspend fun loadStudents(): Result<Unit> = Result.success(Unit)
 
 	fun getShortName(id: Long, type: ElementType? = null, default: String = ELEMENT_NAME_UNKNOWN): String
 	fun getShortName(periodElement: PeriodElement, default: String = ELEMENT_NAME_UNKNOWN): String
@@ -28,6 +32,9 @@ interface MasterDataRepository {
 
 	fun isAllowed(id: Long, type: ElementType? = null): Boolean
 	fun isAllowed(periodElement: PeriodElement): Boolean
+
+	fun getAbsenceReasonName(id: Long): String? = null
+	fun getEventReasonName(id: Long): String? = null
 
 	companion object {
 		const val ELEMENT_NAME_UNKNOWN = "?"
@@ -44,6 +51,7 @@ class DefaultMasterDataRepository : MasterDataRepository {
 	override val allTeachers: StateFlow<List<PeriodElement>> = MutableStateFlow(emptyList())
 	override val allSubjects: StateFlow<List<PeriodElement>> = MutableStateFlow(emptyList())
 	override val allRooms: StateFlow<List<PeriodElement>> = MutableStateFlow(emptyList())
+	override val allStudents: StateFlow<List<PeriodElement>> = MutableStateFlow(emptyList())
 
 	override fun getShortName(id: Long, type: ElementType?, default: String): String = "$type:$id"
 	override fun getShortName(periodElement: PeriodElement, default: String) = getShortName(periodElement.id, periodElement.type, default)

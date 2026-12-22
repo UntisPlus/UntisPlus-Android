@@ -127,12 +127,14 @@ private class WidgetMasterData(
 	override val allTeachers = MutableStateFlow(elements(ElementType.TEACHER))
 	override val allSubjects = MutableStateFlow(elements(ElementType.SUBJECT))
 	override val allRooms = MutableStateFlow(elements(ElementType.ROOM))
+	override val allStudents = MutableStateFlow(elements(ElementType.STUDENT))
 
 	private fun elements(type: ElementType): List<PeriodElement> = when (type) {
 		ElementType.CLASS -> data?.klassen.orEmpty().map { PeriodElement(type, it.id) }
 		ElementType.TEACHER -> data?.teachers.orEmpty().map { PeriodElement(type, it.id) }
 		ElementType.SUBJECT -> data?.subjects.orEmpty().map { PeriodElement(type, it.id) }
 		ElementType.ROOM -> data?.rooms.orEmpty().map { PeriodElement(type, it.id) }
+		ElementType.STUDENT -> data?.user?.userData?.children?.filterNotNull().orEmpty().map { PeriodElement(type, it.id) }
 		else -> emptyList()
 	}
 

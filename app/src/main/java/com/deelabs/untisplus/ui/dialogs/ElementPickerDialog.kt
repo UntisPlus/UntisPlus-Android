@@ -1,6 +1,7 @@
 package com.deelabs.untisplus.ui.dialogs
 
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -81,6 +82,8 @@ fun ElementPickerDialogFullscreen(
 	var selectedType by remember { mutableStateOf(initialType) }
 	var showSearch by remember { mutableStateOf(false) }
 	var search by remember { mutableStateOf("") }
+	var studentsLoading by remember { mutableStateOf(false) }
+	val studentElements by masterDataRepository.allStudents.collectAsStateWithLifecycle()
 
 	val items = remember { mutableStateMapOf<PeriodElement, Boolean>() }
 	LaunchedEffect(selectedType) {
@@ -90,7 +93,18 @@ fun ElementPickerDialogFullscreen(
 			ElementType.TEACHER -> masterDataRepository.allTeachers.value.associateWith { false }.let { items.putAll(it) }
 			ElementType.SUBJECT -> masterDataRepository.allSubjects.value.associateWith { false }.let { items.putAll(it) }
 			ElementType.ROOM -> masterDataRepository.allRooms.value.associateWith { false }.let { items.putAll(it) }
+			ElementType.STUDENT -> {
+				studentsLoading = true
+				masterDataRepository.loadStudents()
+				studentsLoading = false
+				items.putAll(masterDataRepository.allStudents.value.associateWith { false })
+			}
 			else -> {}
+		}
+	}
+	LaunchedEffect(selectedType, studentElements) {
+		if (selectedType == ElementType.STUDENT) {
+			studentElements.forEach { items.putIfAbsent(it, false) }
 		}
 	}
 
@@ -203,6 +217,8 @@ fun ElementPickerDialogFullscreen(
 				onSelect = onSelect,
 				items = items,
 				filter = search,
+				loading = studentsLoading && selectedType == ElementType.STUDENT,
+				emptyMessage = stringResource(R.string.student_directory_empty).takeIf { selectedType == ElementType.STUDENT },
 				modifier = Modifier
 					.fillMaxWidth()
 					.weight(1f),
@@ -232,6 +248,8 @@ fun ElementPickerDialog(
 	onSelect: (selectedItem: PeriodElement?) -> Unit = {}
 ) {
 	var selectedType by remember { mutableStateOf(initialType) }
+	var studentsLoading by remember { mutableStateOf(false) }
+	val studentElements by masterDataRepository.allStudents.collectAsStateWithLifecycle()
 
 	val items = remember { mutableStateMapOf<PeriodElement, Boolean>() }
 	LaunchedEffect(selectedType) {
@@ -241,7 +259,18 @@ fun ElementPickerDialog(
 			ElementType.TEACHER -> masterDataRepository.allTeachers.value.associateWith { false }.let { items.putAll(it) }
 			ElementType.SUBJECT -> masterDataRepository.allSubjects.value.associateWith { false }.let { items.putAll(it) }
 			ElementType.ROOM -> masterDataRepository.allRooms.value.associateWith { false }.let { items.putAll(it) }
+			ElementType.STUDENT -> {
+				studentsLoading = true
+				masterDataRepository.loadStudents()
+				studentsLoading = false
+				items.putAll(masterDataRepository.allStudents.value.associateWith { false })
+			}
 			else -> {}
+		}
+	}
+	LaunchedEffect(selectedType, studentElements) {
+		if (selectedType == ElementType.STUDENT) {
+			studentElements.forEach { items.putIfAbsent(it, false) }
 		}
 	}
 
@@ -271,6 +300,8 @@ fun ElementPickerDialog(
 					onDismiss = onDismiss,
 					onSelect = onSelect,
 					items = items,
+					loading = studentsLoading && selectedType == ElementType.STUDENT,
+					emptyMessage = stringResource(R.string.student_directory_empty).takeIf { selectedType == ElementType.STUDENT },
 					modifier = Modifier
 						.fillMaxWidth()
 						.weight(1f)
@@ -300,6 +331,8 @@ fun ElementPickerElements(
 	onSelect: (selectedItem: PeriodElement?) -> Unit = {},
 	items: MutableMap<PeriodElement, Boolean>,
 	filter: String = "",
+	loading: Boolean = false,
+	emptyMessage: String? = null,
 	contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
 	Box(
@@ -379,6 +412,13 @@ fun ElementPickerElements(
 				)
 				Text(stringResource(R.string.elementpicker_timetable_select))
 			}
+		} else if (loading) {
+			Column(horizontalAlignment = Alignment.CenterHorizontally) {
+				androidx.compose.material3.CircularProgressIndicator()
+				Text(stringResource(R.string.student_directory_loading), modifier = Modifier.padding(top = 12.dp))
+			}
+		} else if (items.isEmpty() && emptyMessage != null) {
+			Text(emptyMessage, modifier = Modifier.padding(16.dp))
 		}
 	}
 }
@@ -420,7 +460,7 @@ fun ElementPickerTypeSelection(
 					contentDescription = null
 				)
 			},
-			label = { Text(stringResource(id = R.string.all_classes)) },
+			label = { AbbreviatedText(stringResource(id = R.string.all_classes), stringResource(id = R.string.all_classes_abbr)) },
 			selected = selectedType == ElementType.CLASS,
 			onClick = { onTypeChange(ElementType.CLASS) }
 		)
@@ -431,9 +471,20 @@ fun ElementPickerTypeSelection(
 					contentDescription = null
 				)
 			},
-			label = { Text(stringResource(id = R.string.all_teachers)) },
+			label = { AbbreviatedText(stringResource(id = R.string.all_teachers), stringResource(id = R.string.all_teachers_abbr)) },
 			selected = selectedType == ElementType.TEACHER,
 			onClick = { onTypeChange(ElementType.TEACHER) }
+		)
+		NavigationBarItem(
+			icon = {
+				Icon(
+					painterResource(id = R.drawable.all_subject),
+					contentDescription = null
+				)
+			},
+			label = { AbbreviatedText(stringResource(id = R.string.all_subjects), stringResource(id = R.string.all_subjects_abbr)) },
+			selected = selectedType == ElementType.SUBJECT,
+			onClick = { onTypeChange(ElementType.SUBJECT) }
 		)
 		NavigationBarItem(
 			icon = {
@@ -442,9 +493,20 @@ fun ElementPickerTypeSelection(
 					contentDescription = null
 				)
 			},
-			label = { Text(stringResource(id = R.string.all_rooms)) },
+			label = { AbbreviatedText(stringResource(id = R.string.all_rooms), stringResource(id = R.string.all_rooms_abbr)) },
 			selected = selectedType == ElementType.ROOM,
 			onClick = { onTypeChange(ElementType.ROOM) }
+		)
+		NavigationBarItem(
+			icon = {
+				Icon(
+					painterResource(id = R.drawable.settings_account_personal),
+					contentDescription = null
+				)
+			},
+			label = { AbbreviatedText(stringResource(id = R.string.all_students), stringResource(id = R.string.all_students_abbr)) },
+			selected = selectedType == ElementType.STUDENT,
+			onClick = { onTypeChange(ElementType.STUDENT) }
 		)
 	}
 }

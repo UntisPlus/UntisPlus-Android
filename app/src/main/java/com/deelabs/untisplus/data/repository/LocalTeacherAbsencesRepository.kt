@@ -1,0 +1,277 @@
+package com.deelabs.untisplus.data.repository
+
+import com.deelabs.untisplus.api.model.proxy.AnalyticsBucket
+import com.deelabs.untisplus.api.model.proxy.AnalyticsChangeCount
+import com.deelabs.untisplus.api.model.proxy.AnalyticsCoverPair
+import com.deelabs.untisplus.api.model.proxy.AnalyticsElementReference
+import com.deelabs.untisplus.api.model.proxy.AnalyticsLessonChange
+import com.deelabs.untisplus.api.model.proxy.AnalyticsOptions
+import com.deelabs.untisplus.api.model.proxy.AnalyticsReport
+import com.deelabs.untisplus.api.model.proxy.AnalyticsTarget
+import com.deelabs.untisplus.api.model.proxy.AnalyticsTeacher
+import com.deelabs.untisplus.api.model.proxy.AnalyticsWindow
+import com.deelabs.untisplus.api.model.untis.enumeration.ElementType
+import com.deelabs.untisplus.api.model.untis.enumeration.PeriodState
+import com.deelabs.untisplus.api.model.untis.timetable.Period
+import com.deelabs.untisplus.api.model.untis.timetable.PeriodData
+import com.deelabs.untisplus.api.model.untis.timetable.PeriodElement
+import crocodile8.universal_cache.FromCache
+import kotlinx.coroutines.flow.last
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+import kotlinx.datetime.toJavaLocalDate
+import java.time.LocalDate
+import java.time.temporal.WeekFields
+import java.util.Locale
+
+/**
+ * Local-only teacher absence analytics built from official-direct WebUntis data.
+ *
+ * Scans the timetables the account can access (`getTimetable2017`), using
+ * official `PeriodState.CANCELLED` plus `getPeriodData2017` class-register
+ * events for substitution hints. No proxy or third-party service is contacted;
+ * the resulting [AnalyticsReport] reuses the existing dashboard UI.
+ */
+class LocalTeacherAbsencesRepository constructor(
+	private val timetableRepository: TimetableRepository,
+	private val masterDataRepository: MasterDataRepository,
+) {
+	private val userId: Long? get() = masterDataRepository.user?.id
+
+	suspend fun options(): AnalyticsOptions = AnalyticsOptions(
+		school = masterDataRepository.userData?.user?.userData?.schoolName,
+		targets = accessibleTargets(),
+	)
+
+	suspend fun accessibleTargets(): List<AnalyticsTarget> = buildList {
+		val personal = personalElement()
+		add(
+			AnalyticsTarget(
+				mode = "personal",
+				id = personal?.id,
+				name = masterDataRepository.userData?.user?.userData?.displayName
+					?.takeIf { it.isNotBlank() }
+					?: masterDataRepository.getLongName(personal?.id ?: 0, personal?.type ?: ElementType.TEACHER, "Personal timetable"),
+			)
+		)
+		add(AnalyticsTarget(mode = "all", name = "All accessible timetables"))
+		masterDataRepository.allClasses.value
+			.filter { masterDataRepository.isAllowed(it) }
+			.forEach { add(AnalyticsTarget(mode = "class", id = it.id, name = masterDataRepository.getLongName(it))) }
+		masterDataRepository.allTeachers.value
+			.filter { masterDataRepository.isAllowed(it) }
+			.forEach { add(AnalyticsTarget(mode = "teacher", id = it.id, name = masterDataRepository.getLongName(it))) }
+		masterDataRepository.allRooms.value
+			.filter { masterDataRepository.isAllowed(it) }
+			.forEach { add(AnalyticsTarget(mode = "room", id = it.id, name = masterDataRepository.getLongName(it))) }
+	}
+
+	suspend fun buildReport(
+		target: AnalyticsTarget,
+		from: LocalDate,
+		to: LocalDate,
+	): AnalyticsReport {
+		val elements = targetElements(target)
+		val fromKt = from.toKotlinDate()
+		val toKt = to.toKotlinDate()
+		val periodById = linkedMapOf<Long, Period>()
+		var cursor = fromKt
+		var windowsLoaded = 0
+		while (cursor <= toKt && windowsLoaded < MAX_WINDOWS) {
+			val windowEnd = minOf(cursor.plus(WINDOW_DAYS, DateTimeUnit.DAY).minus(1, DateTimeUnit.DAY), toKt)
+			for (element in elements) {
+				runCatching {
+					timetableRepository.timetableSource().get(
+						params = TimetableRepository.TimetableParams(element.id, element.type, cursor, windowEnd),
+						fromCache = FromCache.IF_FAILED,
+						maxAge = ONE_HOUR,
+						additionalKey = userId,
+					).last()
+				}.getOrNull()?.forEach { period ->
+					val date = period.startDateTime.date
+					if (date >= cursor && date <= windowEnd) periodById.putIfAbsent(period.id, period)
+				}
+			}
+			windowsLoaded++
+			cursor = windowEnd.plus(1, DateTimeUnit.DAY)
+		}
+		var truncated = cursor <= toKt
+
+		val periods = periodById.values.sortedBy { it.startDateTime }
+		val dataByTTId = linkedMapOf<Long, PeriodData>()
+		var dataCalls = 0
+		for (chunk in periods.chunked(PERIOD_DATA_CHUNK_SIZE)) {
+			if (dataCalls >= MAX_PERIOD_DATA_CALLS) {
+				truncated = true
+				break
+			}
+			dataCalls++
+			runCatching {
+				timetableRepository.periodDataSource().get(
+					params = chunk.toSet(),
+					fromCache = FromCache.IF_FAILED,
+					maxAge = ONE_HOUR,
+					additionalKey = userId,
+				).last()
+			}.getOrNull()?.dataByTTId?.let { dataByTTId.putAll(it) }
+		}
+
+		val changes = mutableListOf<AnalyticsLessonChange>()
+		val scheduledTeacherCounts = linkedMapOf<Long, AnalyticsChangeCount>()
+		val missedTeacherCounts = linkedMapOf<Long, AnalyticsChangeCount>()
+		val missedSubjectCounts = linkedMapOf<Long, AnalyticsChangeCount>()
+		val coverTeacherCounts = linkedMapOf<Long, AnalyticsChangeCount>()
+		val weekBuckets = linkedMapOf<String, AnalyticsBucket>()
+
+		val knownTeachers = masterDataRepository.allTeachers.value
+			.map { it.id to masterDataRepository.getShortName(it, "") }
+			.filter { (_, name) -> name.isNotBlank() && name != "?" }
+
+		periods.forEach { period ->
+			val date = period.startDateTime.date
+			val weekKey = "${date.year}-W${String.format("%02d", date.toJavaLocalDate().get(WeekFields.of(Locale.GERMANY).weekOfWeekBasedYear()))}"
+			val week = weekBuckets.getOrPut(weekKey) { AnalyticsBucket(key = weekKey, scheduled = 1) }
+
+			val subjects = period.elements.filter { it.type == ElementType.SUBJECT }.map { ref ->
+				AnalyticsElementReference(ref.id.toString(), masterDataRepository.getShortName(ref, ref.id.toString()).takeIf { it != "?" } ?: ref.id.toString())
+			}
+			val teachers = period.elements.filter { it.type == ElementType.TEACHER }.map { ref ->
+				AnalyticsElementReference(ref.id.toString(), masterDataRepository.getShortName(ref, ref.id.toString()).takeIf { it != "?" } ?: ref.id.toString())
+			}
+			teachers.forEach { teacher ->
+				val teacherId = teacher.id?.toLongOrNull()
+				if (teacherId != null) {
+					val count = scheduledTeacherCounts.getOrPut(teacherId) { AnalyticsChangeCount(id = teacher.id, name = teacher.name) }
+					scheduledTeacherCounts[teacherId] = count.copy(lessons = count.lessons + 1)
+				}
+			}
+
+			val cancelled = period.`is`(PeriodState.CANCELLED)
+			val eventText = dataByTTId[period.id]?.classRegEvents.orEmpty()
+				.filter { !it.delete && isAbsenceOrSubstitutionEvent(it) }
+				.joinToString(" · ") { listOfNotNull(masterDataRepository.getEventReasonName(it.eventReasonId), it.text).joinToString(": ").takeIf { it.isNotBlank() }.orEmpty() }
+			val substitutionText = listOfNotNull(eventText, period.text.substitution.takeIf { it.isNotBlank() }, period.text.info.takeIf { it.isNotBlank() })
+				.joinToString(" · ")
+			val hasSubstitutionSignal = eventText.isNotBlank() || SUBSTITUTION_KEYWORDS.any { substitutionText.lowercase().contains(it) }
+			if (!cancelled && !hasSubstitutionSignal) return@forEach
+
+			val covers = mutableListOf<AnalyticsCoverPair>()
+			if (substitutionText.isNotBlank()) {
+				knownTeachers.forEach { (teacherId, name) ->
+					val last = name.substringAfterLast(' ', name)
+					if (last.length >= 3 && substitutionText.contains(last, ignoreCase = true)) {
+						covers += AnalyticsCoverPair(
+							original = teachers.firstOrNull() ?: AnalyticsElementReference(),
+							teacher = AnalyticsElementReference(teacherId.toString(), name),
+						)
+					}
+				}
+			}
+			val change = AnalyticsLessonChange(
+				date = date.toString(),
+				start = period.startDateTime.time.toString().take(5),
+				end = period.endDateTime.time.toString().take(5),
+				cancelled = cancelled,
+				subjects = subjects,
+				missedTeachers = teachers,
+				covers = covers.distinctBy { it.teacher.id },
+			)
+			changes += change
+			weekBuckets[weekKey] = week.copy(
+				cancelled = week.cancelled + if (cancelled) 1 else 0,
+				notCancelled = week.notCancelled + if (cancelled) 0 else 1,
+			)
+
+			teachers.forEach { teacher ->
+				val teacherId = teacher.id?.toLongOrNull()
+				if (teacherId != null) {
+					val count = missedTeacherCounts.getOrPut(teacherId) { AnalyticsChangeCount(id = teacher.id, name = teacher.name) }
+					missedTeacherCounts[teacherId] = count.copy(
+						cancelled = count.cancelled + if (cancelled) 1 else 0,
+						covered = count.covered + change.covers.size,
+					)
+				}
+			}
+			subjects.forEach { subject ->
+				val subjectId = subject.id?.toLongOrNull()
+				if (subjectId != null) {
+					val count = missedSubjectCounts.getOrPut(subjectId) { AnalyticsChangeCount(id = subject.id, name = subject.name) }
+					missedSubjectCounts[subjectId] = count.copy(lessons = count.lessons + 1, cancelled = count.cancelled + if (cancelled) 1 else 0)
+				}
+			}
+			change.covers.forEach { cover ->
+				val coverId = cover.teacher.id?.toLongOrNull()
+				if (coverId != null) {
+					val count = coverTeacherCounts.getOrPut(coverId) { AnalyticsChangeCount(id = cover.teacher.id, name = cover.teacher.name) }
+					coverTeacherCounts[coverId] = count.copy(covered = count.covered + 1)
+				}
+			}
+		}
+
+		return AnalyticsReport(
+			source = "local",
+			dataSource = "local-direct",
+			from = from.toString(),
+			to = to.toString(),
+			complete = !truncated,
+			warnings = buildList { if (truncated) add("Range truncated for safety; narrow the period to see all lessons.") },
+			windows = listOf(AnalyticsWindow(from = from.toString(), to = to.toString(), status = if (truncated) "partial" else "observed")),
+			teachers = scheduledTeacherCounts.values.mapIndexed { index, count ->
+				AnalyticsTeacher(
+					id = count.id,
+					name = count.name,
+					rank = index + 1,
+					scheduled = count.lessons,
+					cancelled = missedTeacherCounts[count.id?.toLongOrNull()]?.cancelled ?: 0,
+				)
+			},
+			uniqueLessons = periods.size,
+			cancelledLessons = changes.count { it.cancelled },
+			coveredLessons = changes.sumOf { it.covers.size },
+			lessonChanges = changes,
+			missedTeachers = missedTeacherCounts.values.toList(),
+			missedSubjects = missedSubjectCounts.values.toList(),
+			coverTeachers = coverTeacherCounts.values.toList(),
+			byWeek = weekBuckets.values.sortedBy { it.key },
+		)
+	}
+
+	private fun personalElement(): PeriodElement? =
+		masterDataRepository.userData?.user?.userData?.getUsablePeriodElement()
+			?: masterDataRepository.userData?.user?.userData?.getFallbackPeriodElements()?.firstOrNull()
+
+	private suspend fun targetElements(target: AnalyticsTarget): List<PeriodElement> = when (target.mode) {
+		"all" -> buildList {
+			personalElement()?.let { add(it) }
+			masterDataRepository.allClasses.value
+				.filter { masterDataRepository.isAllowed(it) }
+				.take(MAX_CLASSES)
+				.forEach { add(it) }
+		}.distinct().ifEmpty { listOfNotNull(personalElement()) }
+		"personal" -> listOfNotNull(personalElement())
+		"teacher" -> target.id?.let { listOf(PeriodElement(ElementType.TEACHER, it)) }.orEmpty()
+		"class", "class-history" -> target.id?.let { listOf(PeriodElement(ElementType.CLASS, it)) }.orEmpty()
+		"room" -> target.id?.let { listOf(PeriodElement(ElementType.ROOM, it)) }.orEmpty()
+		else -> emptyList()
+	}
+
+	private fun isAbsenceOrSubstitutionEvent(event: com.deelabs.untisplus.api.model.untis.classreg.ClassRegEvent): Boolean {
+		val reason = masterDataRepository.getEventReasonName(event.eventReasonId).orEmpty()
+		val combined = "$reason ${event.text.orEmpty()}".lowercase()
+		return (CANCELLATION_KEYWORDS + SUBSTITUTION_KEYWORDS).any { combined.contains(it) }
+	}
+
+	private fun LocalDate.toKotlinDate() = kotlinx.datetime.LocalDate.parse(toString())
+
+	private companion object {
+		const val ONE_HOUR = 60 * 60 * 1000L
+		const val WINDOW_DAYS = 30
+		const val MAX_WINDOWS = 12
+		const val MAX_CLASSES = 12
+		const val PERIOD_DATA_CHUNK_SIZE = 20
+		const val MAX_PERIOD_DATA_CALLS = 60
+		val CANCELLATION_KEYWORDS = listOf("entfall", "ausfall", "fällt aus", "verfällt", "cancel", "cancelled", "canceled")
+		val SUBSTITUTION_KEYWORDS = listOf("vertretung", "vertritt", "substitut", "substitute", "cover", "ersatz")
+	}
+}

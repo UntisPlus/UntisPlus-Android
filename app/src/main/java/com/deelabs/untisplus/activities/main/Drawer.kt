@@ -24,6 +24,7 @@ fun DrawerItems(
 	disableTypeSelection: Boolean = false,
 	displayedElement: PeriodElement? = null,
 	showTeacherAbsences: Boolean = false,
+	showTeacherAbsencesLocal: Boolean = false,
 	showClassTools: Boolean = false,
 	showParentsDay: Boolean = false,
 	showSubstitutionRequests: Boolean = false,
@@ -112,6 +113,15 @@ fun DrawerItems(
 					icon = painterResource(id = R.drawable.all_absences),
 					label = stringResource(id = R.string.activity_title_teacher_absences),
 					route = AppRoutes.TeacherAbsences
+				)
+			)
+		}
+		if (showTeacherAbsencesLocal) {
+			add(
+				NavItemNavigation(
+					icon = painterResource(id = R.drawable.all_absences),
+					label = stringResource(id = R.string.activity_title_teacher_absences_local),
+					route = AppRoutes.TeacherAbsencesLocal
 				)
 			)
 		}

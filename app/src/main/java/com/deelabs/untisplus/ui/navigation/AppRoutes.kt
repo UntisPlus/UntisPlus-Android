@@ -62,6 +62,10 @@ object AppRoutes {
 	@Serializable
 	data object TeacherAbsences
 
+	/** Local-only teacher absence tracker built from direct WebUntis timetables. */
+	@Serializable
+	data object TeacherAbsencesLocal
+
 	/** Parents' day appointments (official: `R_PARENTSDAY`). */
 	@Serializable
 	data object ParentDay

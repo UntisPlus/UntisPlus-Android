@@ -22,12 +22,14 @@ import java.time.temporal.ChronoUnit
 const val TEACHER_ABSENCES_MAX_YEARS = 6
 
 enum class AnalyticsReportMode(val apiValue: String, val labelRes: Int) {
+	ALL("all", R.string.teacher_absences_all_timetables),
 	TEACHER("teacher", R.string.all_teachers),
 	PERSONAL("personal", R.string.all_personal_timetable),
 	CLASS("class", R.string.all_classes),
 	ROOM("room", R.string.all_rooms);
 
 	fun matches(target: AnalyticsTarget): Boolean = when (this) {
+		ALL -> target.mode == "all"
 		TEACHER -> target.mode == "teacher"
 		PERSONAL -> target.mode == "personal"
 		CLASS -> target.mode == "class" || target.mode == "class-history"

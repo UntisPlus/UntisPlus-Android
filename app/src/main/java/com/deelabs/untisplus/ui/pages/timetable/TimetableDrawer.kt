@@ -252,7 +252,7 @@ fun TimetableDrawer(
 					disableTypeSelection = displayedElement == null || isBookmarkSelected,
 					displayedElement = displayedElement,
 					showTeacherAbsences = viewModel.teacherAbsencesAvailable,
-					showTeacherAbsencesLocal = viewModel.showStudentTimetableOptions,
+					showTeacherAbsencesLocal = true,
 					showClassTools = viewModel.showClassTools,
 					showParentsDay = viewModel.parentsDayAvailable,
 					showSubstitutionRequests = viewModel.substitutionRequestsAvailable,

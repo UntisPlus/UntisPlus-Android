@@ -40,6 +40,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.deelabs.untisplus.R
@@ -151,6 +156,7 @@ fun StudentAbsences(
 					items(visibleEntries, key = { it.id }) { absence ->
 						AbsenceRow(
 							entry = absence,
+							highlight = state.studentQueryFilter,
 							onEdit = { viewModel.startEdit(absence) },
 							onDelete = { viewModel.delete(absence) },
 						)
@@ -198,8 +204,7 @@ fun ClassRegister(
 		onSelectYear = viewModel::selectYear,
 		filterOptions = lessonFilters,
 		matches = { event, query, filter ->
-			val matchesQuery = query.isBlank() || listOf(event.studentName, event.lesson, event.reason, event.text)
-				.any { it.contains(query, ignoreCase = true) }
+			val matchesQuery = query.isBlank() || listOf(event.lesson, event.reason, event.text).any { it.contains(query, ignoreCase = true) }
 			val matchesFilter = filter == null || event.lesson == filter
 			matchesQuery && matchesFilter
 		},
@@ -209,12 +214,14 @@ fun ClassRegister(
 @Composable
 private fun AbsenceRow(
 	entry: StudentAbsenceEntry,
+	highlight: String? = null,
 	onEdit: () -> Unit,
 	onDelete: () -> Unit,
 ) {
+	val headline = stringResource(R.string.class_register_student_absence, entry.studentName, entry.date, entry.time)
 	ListItem(
 		headlineContent = {
-			Text(stringResource(R.string.class_register_student_absence, entry.studentName, entry.date, entry.time))
+			Text(highlightSearchMatches(headline, highlight))
 		},
 		supportingContent = {
 			Text(
@@ -239,18 +246,30 @@ private fun AbsenceRow(
 	)
 }
 
+/** Bolds every case-insensitive occurrence of the applied search text. */
+private fun highlightSearchMatches(text: String, query: String?): AnnotatedString {
+	if (query.isNullOrBlank()) return AnnotatedString(text)
+	return buildAnnotatedString {
+		var index = 0
+		while (index < text.length) {
+			val found = text.indexOf(query, index, ignoreCase = true)
+			if (found < 0) {
+				append(text, index, text.length)
+				break
+			}
+			append(text, index, found)
+			withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+				append(text, found, found + query.length)
+			}
+			index = found + query.length
+		}
+	}
+}
+
 @Composable
 private fun ClassRegisterRow(entry: ClassRegisterEntry) {
 	ListItem(
-		headlineContent = {
-			Text(
-				if (entry.studentName.isNotBlank()) {
-					stringResource(R.string.class_register_student_event, entry.studentName, entry.date, entry.time, entry.lesson)
-				} else {
-					stringResource(R.string.class_register_event, entry.date, entry.time, entry.lesson)
-				}
-			)
-		},
+		headlineContent = { Text(stringResource(R.string.class_register_event, entry.date, entry.time, entry.lesson)) },
 		supportingContent = {
 			Text(listOfNotNull(entry.reason.takeIf { it.isNotBlank() }, entry.text.takeIf { it.isNotBlank() }).joinToString(" · "))
 		},

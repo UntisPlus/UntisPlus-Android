@@ -75,6 +75,10 @@ class TimetableDrawerViewModel constructor(
 				userData.elemType == ElementType.APPRENTICE_REPRESENTATIVE
 		}
 
+	/** Student/parent accounts keep the original Classes/Teachers/Rooms timetable options. */
+	val showStudentTimetableOptions: Boolean
+		get() = !isStudentLike
+
 	val selectedChildId: StateFlow<Long?> = childSelectionRepository.selectedChildId
 
 	/** Parents only get the personal timetable shortcut once configured in settings. */

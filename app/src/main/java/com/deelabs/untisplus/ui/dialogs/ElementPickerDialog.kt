@@ -74,6 +74,7 @@ fun ElementPickerDialogFullscreen(
 	multiSelect: Boolean = false,
 	hideTypeSelection: Boolean = false,
 	hideTypeSelectionPersonal: Boolean = false,
+	showStudentTimetableOptions: Boolean = true,
 	onDismiss: (success: Boolean) -> Unit = {},
 	onSelect: (selectedItem: PeriodElement?) -> Unit = {},
 	onMultiSelect: (selectedItems: List<PeriodElement>) -> Unit = {},
@@ -94,10 +95,12 @@ fun ElementPickerDialogFullscreen(
 			ElementType.SUBJECT -> masterDataRepository.allSubjects.value.associateWith { false }.let { items.putAll(it) }
 			ElementType.ROOM -> masterDataRepository.allRooms.value.associateWith { false }.let { items.putAll(it) }
 			ElementType.STUDENT -> {
-				studentsLoading = true
-				masterDataRepository.loadStudents()
-				studentsLoading = false
-				items.putAll(masterDataRepository.allStudents.value.associateWith { false })
+				if (showStudentTimetableOptions) {
+					studentsLoading = true
+					masterDataRepository.loadStudents()
+					studentsLoading = false
+					items.putAll(masterDataRepository.allStudents.value.associateWith { false })
+				}
 			}
 			else -> {}
 		}
@@ -229,6 +232,7 @@ fun ElementPickerDialogFullscreen(
 				ElementPickerTypeSelection(
 					selectedType = selectedType,
 					hideTypeSelectionPersonal = hideTypeSelectionPersonal,
+					showStudentTimetableOptions = showStudentTimetableOptions,
 					onTypeChange = { selectedType = it },
 					onDismiss = onDismiss,
 					onSelect = onSelect
@@ -244,6 +248,7 @@ fun ElementPickerDialog(
 	initialType: ElementType? = null,
 	hideTypeSelection: Boolean = false,
 	hideTypeSelectionPersonal: Boolean = false,
+	showStudentTimetableOptions: Boolean = true,
 	onDismiss: (success: Boolean) -> Unit = {},
 	onSelect: (selectedItem: PeriodElement?) -> Unit = {}
 ) {
@@ -260,10 +265,12 @@ fun ElementPickerDialog(
 			ElementType.SUBJECT -> masterDataRepository.allSubjects.value.associateWith { false }.let { items.putAll(it) }
 			ElementType.ROOM -> masterDataRepository.allRooms.value.associateWith { false }.let { items.putAll(it) }
 			ElementType.STUDENT -> {
-				studentsLoading = true
-				masterDataRepository.loadStudents()
-				studentsLoading = false
-				items.putAll(masterDataRepository.allStudents.value.associateWith { false })
+				if (showStudentTimetableOptions) {
+					studentsLoading = true
+					masterDataRepository.loadStudents()
+					studentsLoading = false
+					items.putAll(masterDataRepository.allStudents.value.associateWith { false })
+				}
 			}
 			else -> {}
 		}
@@ -312,6 +319,7 @@ fun ElementPickerDialog(
 					ElementPickerTypeSelection(
 						selectedType = selectedType,
 						hideTypeSelectionPersonal = hideTypeSelectionPersonal,
+						showStudentTimetableOptions = showStudentTimetableOptions,
 						onTypeChange = { selectedType = it },
 						onDismiss = onDismiss,
 						onSelect = onSelect
@@ -427,6 +435,7 @@ fun ElementPickerElements(
 fun ElementPickerTypeSelection(
 	selectedType: ElementType?,
 	hideTypeSelectionPersonal: Boolean = false,
+	showStudentTimetableOptions: Boolean = true,
 	onTypeChange: (ElementType?) -> Unit,
 	onDismiss: (success: Boolean) -> Unit = {},
 	onSelect: (selectedItem: PeriodElement?) -> Unit = {}
@@ -475,17 +484,19 @@ fun ElementPickerTypeSelection(
 			selected = selectedType == ElementType.TEACHER,
 			onClick = { onTypeChange(ElementType.TEACHER) }
 		)
-		NavigationBarItem(
-			icon = {
-				Icon(
-					painterResource(id = R.drawable.all_subject),
-					contentDescription = null
-				)
-			},
-			label = { AbbreviatedText(stringResource(id = R.string.all_subjects), stringResource(id = R.string.all_subjects_abbr)) },
-			selected = selectedType == ElementType.SUBJECT,
-			onClick = { onTypeChange(ElementType.SUBJECT) }
-		)
+		if (showStudentTimetableOptions) {
+			NavigationBarItem(
+				icon = {
+					Icon(
+						painterResource(id = R.drawable.all_subject),
+						contentDescription = null
+					)
+				},
+				label = { AbbreviatedText(stringResource(id = R.string.all_subjects), stringResource(id = R.string.all_subjects_abbr)) },
+				selected = selectedType == ElementType.SUBJECT,
+				onClick = { onTypeChange(ElementType.SUBJECT) }
+			)
+		}
 		NavigationBarItem(
 			icon = {
 				Icon(
@@ -497,16 +508,18 @@ fun ElementPickerTypeSelection(
 			selected = selectedType == ElementType.ROOM,
 			onClick = { onTypeChange(ElementType.ROOM) }
 		)
-		NavigationBarItem(
-			icon = {
-				Icon(
-					painterResource(id = R.drawable.settings_account_personal),
-					contentDescription = null
-				)
-			},
-			label = { AbbreviatedText(stringResource(id = R.string.all_students), stringResource(id = R.string.all_students_abbr)) },
-			selected = selectedType == ElementType.STUDENT,
-			onClick = { onTypeChange(ElementType.STUDENT) }
-		)
+		if (showStudentTimetableOptions) {
+			NavigationBarItem(
+				icon = {
+					Icon(
+						painterResource(id = R.drawable.all_students),
+						contentDescription = null
+					)
+				},
+				label = { AbbreviatedText(stringResource(id = R.string.all_students), stringResource(id = R.string.all_students_abbr)) },
+				selected = selectedType == ElementType.STUDENT,
+				onClick = { onTypeChange(ElementType.STUDENT) }
+			)
+		}
 	}
 }

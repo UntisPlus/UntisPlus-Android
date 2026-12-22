@@ -61,15 +61,25 @@ class UntisMasterDataRepository constructor(
 	override val allRooms: StateFlow<List<PeriodElement>> = _allRooms.mapToPeriodElements(scope, ElementType.ROOM)
 
 	override val allStudents: StateFlow<List<PeriodElement>>
-		get() = studentDirectoryRepository?.allStudents ?: MutableStateFlow(emptyList())
+		get() = if (isStudentLike) MutableStateFlow(emptyList())
+		else studentDirectoryRepository?.allStudents ?: MutableStateFlow(emptyList())
 
-	override fun classOfStudent(id: Long): Long? = studentDirectoryRepository?.classOf(id)
+	override fun classOfStudent(id: Long): Long? =
+		userData?.user?.userData?.klassenIds?.firstOrNull { it > 0 }
+			?.takeIf { userData?.user?.userData?.elemId == id }
 
 	private val _classTeachers = MutableStateFlow<Map<Long, List<String>>>(emptyMap())
 	override val classTeachers: StateFlow<Map<Long, List<String>>> = _classTeachers
 
+	private val isStudentLike: Boolean
+		get() = when (_userData.value?.user?.userData?.elemType) {
+			ElementType.STUDENT, ElementType.PARENT, ElementType.LEGAL_GUARDIAN, ElementType.APPRENTICE_REPRESENTATIVE -> true
+			else -> false
+		}
+
 	override suspend fun loadStudents(): Result<Unit> =
-		studentDirectoryRepository?.loadStudents() ?: Result.success(Unit)
+		if (isStudentLike) Result.success(Unit)
+		else studentDirectoryRepository?.loadStudents() ?: Result.success(Unit)
 
 	override suspend fun loadClassTeachers(): Result<Unit> {
 		val factory = timetableFilterApiFactory ?: return Result.success(Unit)
@@ -145,8 +155,8 @@ class UntisMasterDataRepository constructor(
 			ElementType.TEACHER -> _allTeachers.value[id]?.displayAllowed
 			ElementType.SUBJECT -> _allSubjects.value[id]?.displayAllowed
 			ElementType.ROOM -> _allRooms.value[id]?.displayAllowed
-			ElementType.STUDENT -> studentDirectoryRepository?.nameOf(id) != null
-				|| _userData.value?.user?.userData?.children?.any { it?.id == id } == true
+			ElementType.STUDENT -> !isStudentLike && (studentDirectoryRepository?.nameOf(id) != null
+				|| _userData.value?.user?.userData?.children?.any { it?.id == id } == true)
 			else -> null
 		} ?: false
 	}

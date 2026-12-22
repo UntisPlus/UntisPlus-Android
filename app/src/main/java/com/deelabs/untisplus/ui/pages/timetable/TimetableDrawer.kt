@@ -255,6 +255,7 @@ fun TimetableDrawer(
 					showClassTools = viewModel.showClassTools,
 					showParentsDay = viewModel.parentsDayAvailable,
 					showSubstitutionRequests = viewModel.substitutionRequestsAvailable,
+					showStudentTimetableOptions = viewModel.showStudentTimetableOptions,
 					customLinks = customLinks,
 					onTimetableClick = { item ->
 						scope.launch { drawerState.close() }
@@ -290,7 +291,8 @@ fun TimetableDrawer(
 					onElementPicked(null)
 				}
 			},
-			initialType = showElementPicker
+			initialType = showElementPicker,
+			showStudentTimetableOptions = viewModel.showStudentTimetableOptions
 		)
 	}
 
@@ -303,6 +305,7 @@ fun TimetableDrawer(
 			title = { /*TODO*/ },
 			masterDataRepository = masterDataRepository,
 			hideTypeSelectionPersonal = true,
+			showStudentTimetableOptions = viewModel.showStudentTimetableOptions,
 			onDismiss = { bookmarksElementPicker = null },
 			onSelect = { item ->
 				item?.let {

@@ -227,7 +227,9 @@ internal fun ReportSetup(
 				style = MaterialTheme.typography.titleMedium
 			)
 			Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-				AnalyticsReportMode.entries.filter { showAllMode || it != AnalyticsReportMode.ALL }.forEach { mode ->
+				AnalyticsReportMode.entries
+					.filter { showAllMode || (it != AnalyticsReportMode.ALL && it != AnalyticsReportMode.STUDENT) }
+					.forEach { mode ->
 					FilterChip(
 						selected = selectedMode == mode,
 						onClick = { onModeSelected(mode) },

@@ -56,6 +56,9 @@ class LocalTeacherAbsencesRepository constructor(
 			)
 		)
 		add(AnalyticsTarget(mode = "all", name = "All accessible timetables"))
+		childElements().forEach { child ->
+			add(AnalyticsTarget(mode = "student", id = child.id, name = masterDataRepository.getShortName(child, child.id.toString())))
+		}
 		masterDataRepository.allClasses.value
 			.filter { masterDataRepository.isAllowed(it) }
 			.forEach { add(AnalyticsTarget(mode = "class", id = it.id, name = masterDataRepository.getLongName(it))) }
@@ -241,15 +244,27 @@ class LocalTeacherAbsencesRepository constructor(
 		masterDataRepository.userData?.user?.userData?.getUsablePeriodElement()
 			?: masterDataRepository.userData?.user?.userData?.getFallbackPeriodElements()?.firstOrNull()
 
+	private fun childElements(): List<PeriodElement> =
+		masterDataRepository.userData?.user?.userData?.children.orEmpty()
+			.mapNotNull { it?.id?.takeIf { id -> id > 0 } }
+			.distinct()
+			.map { PeriodElement(ElementType.STUDENT, it) }
+
 	private suspend fun targetElements(target: AnalyticsTarget): List<PeriodElement> = when (target.mode) {
 		"all" -> buildList {
 			personalElement()?.let { add(it) }
+			addAll(childElements())
 			masterDataRepository.allClasses.value
 				.filter { masterDataRepository.isAllowed(it) }
 				.take(MAX_CLASSES)
 				.forEach { add(it) }
+			masterDataRepository.allTeachers.value
+				.filter { masterDataRepository.isAllowed(it) }
+				.take(MAX_ELEMENTS_PER_TYPE)
+				.forEach { add(it) }
 		}.distinct().ifEmpty { listOfNotNull(personalElement()) }
 		"personal" -> listOfNotNull(personalElement())
+		"student" -> target.id?.let { listOf(PeriodElement(ElementType.STUDENT, it)) }.orEmpty()
 		"teacher" -> target.id?.let { listOf(PeriodElement(ElementType.TEACHER, it)) }.orEmpty()
 		"class", "class-history" -> target.id?.let { listOf(PeriodElement(ElementType.CLASS, it)) }.orEmpty()
 		"room" -> target.id?.let { listOf(PeriodElement(ElementType.ROOM, it)) }.orEmpty()
@@ -269,6 +284,7 @@ class LocalTeacherAbsencesRepository constructor(
 		const val WINDOW_DAYS = 30
 		const val MAX_WINDOWS = 12
 		const val MAX_CLASSES = 12
+		const val MAX_ELEMENTS_PER_TYPE = 24
 		const val PERIOD_DATA_CHUNK_SIZE = 20
 		const val MAX_PERIOD_DATA_CALLS = 60
 		val CANCELLATION_KEYWORDS = listOf("entfall", "ausfall", "fällt aus", "verfällt", "cancel", "cancelled", "canceled")

@@ -105,6 +105,8 @@ fun Timetable(
 	val numDays by viewModel.numDays.collectAsStateWithLifecycle()
 	val showImportedCalendars by viewModel.showImportedCalendars.collectAsStateWithLifecycle()
 	val showDeviceCalendars by viewModel.showDeviceCalendars.collectAsStateWithLifecycle()
+	val studentNames by viewModel.studentNames.collectAsStateWithLifecycle()
+	val classTeachers by viewModel.classTeachers.collectAsStateWithLifecycle()
 
 	DisposableEffect(LocalLifecycleOwner.current) {
 		Log.d("Timetable", "Creating TimetableViewModel")
@@ -124,11 +126,11 @@ fun Timetable(
 	) {
 		AppScaffold(
 			topBar = {
-				val subtitle = viewModel.getSubtitle()
+				val subtitle = viewModel.getSubtitle(classTeachers)
 				CenterAlignedTopAppBar(
 					title = {
 						Column(horizontalAlignment = Alignment.CenterHorizontally) {
-							Text(viewModel.getTitle(LocalContext.current))
+							Text(viewModel.getTitle(LocalContext.current, studentNames))
 							if (!subtitle.isNullOrBlank()) {
 								Text(
 									subtitle,

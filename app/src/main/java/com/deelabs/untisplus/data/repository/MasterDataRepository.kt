@@ -64,6 +64,10 @@ class UntisMasterDataRepository constructor(
 		get() = if (isStudentLike) MutableStateFlow(emptyList())
 		else studentDirectoryRepository?.allStudents ?: MutableStateFlow(emptyList())
 
+	override val studentNames: StateFlow<Map<Long, String>>
+		get() = if (isStudentLike) MutableStateFlow(emptyMap())
+		else studentDirectoryRepository?.studentNames ?: MutableStateFlow(emptyMap())
+
 	override fun classOfStudent(id: Long): Long? =
 		userData?.user?.userData?.klassenIds?.firstOrNull { it > 0 }
 			?.takeIf { userData?.user?.userData?.elemId == id }
@@ -102,6 +106,10 @@ class UntisMasterDataRepository constructor(
 				}.toMap()
 				_classTeachers.value = mapped
 				classTeachersLoadedFor = currentUserId
+				android.util.Log.i("MasterDataRepository", "Loaded ${mapped.size} class-teacher entries from view/v1/timetable/filter")
+				Unit
+			}.onFailure {
+				android.util.Log.w("MasterDataRepository", "Failed to load class teachers from view/v1/timetable/filter", it)
 			}
 		}
 	}

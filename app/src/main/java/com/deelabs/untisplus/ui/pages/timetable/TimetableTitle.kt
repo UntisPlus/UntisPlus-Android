@@ -20,10 +20,16 @@ internal fun timetableTitle(
 	masterDataRepository: MasterDataRepository,
 	profileTitle: String,
 	childNames: Map<Long, String> = emptyMap(),
+	studentNames: Map<Long, String> = emptyMap(),
 ): String {
 	val target = requestedElement ?: return profileTitle
 	if (target == personalElement) return profileTitle
-	if (target.type == ElementType.STUDENT) childNames[target.id]?.let { return it }
+	if (target.type == ElementType.STUDENT) {
+		(childNames[target.id] ?: studentNames[target.id])?.let { return it }
+		masterDataRepository.getLongName(target).takeIf { it != MasterDataRepository.ELEMENT_NAME_UNKNOWN }?.let { return it }
+		masterDataRepository.getShortName(target).takeIf { it != MasterDataRepository.ELEMENT_NAME_UNKNOWN }?.let { return it }
+		return target.id.toString()
+	}
 	return masterDataRepository.getLongName(target)
 }
 
@@ -43,7 +49,6 @@ internal fun timetableHeaderInfo(
 	val classId = when (displayed.type) {
 		ElementType.CLASS -> displayed.id.takeIf { it > 0 }
 		ElementType.STUDENT -> masterDataRepository.classOfStudent(displayed.id)
-			?: masterDataRepository.userData?.user?.userData?.klassenIds?.firstOrNull { it > 0 }
 		else -> null
 	} ?: return null
 	val className = masterDataRepository.getShortName(classId, ElementType.CLASS, "")

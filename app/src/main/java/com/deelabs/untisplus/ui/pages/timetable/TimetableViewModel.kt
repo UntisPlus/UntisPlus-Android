@@ -244,7 +244,18 @@ class TimetableViewModel constructor(
 	private val _classTeachers = MutableStateFlow<Map<Long, List<String>>>(emptyMap())
 	val classTeachers: StateFlow<Map<Long, List<String>>> = _classTeachers
 
+	private val _studentNames = MutableStateFlow<Map<Long, String>>(emptyMap())
+	val studentNames: StateFlow<Map<Long, String>> = _studentNames
+
 	init {
+		viewModelScope.launch {
+			masterDataRepository.studentNames.collect { _studentNames.value = it }
+		}
+		if (requestedElement?.type == com.deelabs.untisplus.api.model.untis.enumeration.ElementType.STUDENT) {
+			viewModelScope.launch {
+				masterDataRepository.loadStudents()
+			}
+		}
 		viewModelScope.launch {
 			appUpdateStatus = appUpdateRepository.checkForUpdate()
 		}
@@ -622,20 +633,20 @@ class TimetableViewModel constructor(
 		navigator.navigate(AppRoutes.Settings.Timetable(highlightTitle = R.string.preference_timetable_personal_timetable))
 	}
 
-	fun getTitle(context: Context): String {
+	fun getTitle(context: Context, studentNames: Map<Long, String> = _studentNames.value): String {
 		val profileTitle = currentUser.getDisplayedName(context) + (if (isDebug) " (${currentUser.id})" else "")
 		val childNames = currentUser.userData.children.mapNotNull { child ->
 			child?.id?.let { id -> id to child.fullName() }
 		}.toMap()
-		return timetableTitle(requestedElement, _personalElement.value, masterDataRepository, profileTitle, childNames)
+		return timetableTitle(requestedElement, _personalElement.value, masterDataRepository, profileTitle, childNames, studentNames)
 	}
 
-	fun getSubtitle(): String? {
+	fun getSubtitle(classTeachers: Map<Long, List<String>> = _classTeachers.value): String? {
 		val info = timetableHeaderInfo(
 			requestedElement,
 			_personalElement.value,
 			masterDataRepository,
-			_classTeachers.value
+			classTeachers
 		) ?: return null
 		val className = info.className.takeIf { it.isNotBlank() }
 		val teachers = info.teachers.takeIf { it.isNotEmpty() }?.joinToString(", ")

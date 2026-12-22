@@ -31,6 +31,7 @@ class StudentDirectoryRepository(
 	val allStudents: StateFlow<List<PeriodElement>> = _students
 		.map { names -> names.keys.sorted().map { PeriodElement(ElementType.STUDENT, it) } }
 		.stateIn(scope, SharingStarted.Eagerly, emptyList())
+	val studentNames: StateFlow<Map<Long, String>> = _students
 
 	fun nameOf(id: Long): String? = _students.value[id]
 
@@ -62,10 +63,14 @@ class StudentDirectoryRepository(
 					api.searchStudents(restBase, token, query)
 				}.getOrNull() ?: continue
 				recipients.forEach { recipient ->
-					val id = recipient.personId?.takeIf { it > 0 } ?: recipient.id?.takeIf { it > 0 } ?: return@forEach
+					val personId = recipient.personId?.takeIf { it > 0 }
+					val recipientId = recipient.id?.takeIf { it > 0 }
+					val id = personId ?: recipientId ?: return@forEach
 					val name = recipient.displayName?.takeIf { it.isNotBlank() }
-						?: listOfNotNull(recipient.className).filter { it.isNotBlank() }.joinToString(" ")
-					names.putIfAbsent(id, name.ifBlank { id.toString() })
+						?: recipient.className?.takeIf { it.isNotBlank() }
+						?: id.toString()
+					names.putIfAbsent(id, name)
+					if (recipientId != null && recipientId != id) names.putIfAbsent(recipientId, name)
 				}
 				if (names.size >= MAX_STUDENTS) break
 			}

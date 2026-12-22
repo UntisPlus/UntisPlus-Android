@@ -57,6 +57,9 @@ object AppRoutes {
 	}
 
 	@Serializable
+	data object Holidays
+
+	@Serializable
 	data object RoomFinder
 
 	@Serializable

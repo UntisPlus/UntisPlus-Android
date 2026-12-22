@@ -86,6 +86,13 @@ fun DrawerItems(
 		)
 		add(
 			NavItemNavigation(
+				icon = painterResource(id = R.drawable.all_calendar),
+				label = stringResource(id = R.string.activity_title_holidays),
+				route = AppRoutes.Holidays
+			)
+		)
+		add(
+			NavItemNavigation(
 				icon = painterResource(id = R.drawable.all_search_rooms),
 				label = stringResource(id = R.string.activity_title_free_rooms),
 				route = AppRoutes.RoomFinder

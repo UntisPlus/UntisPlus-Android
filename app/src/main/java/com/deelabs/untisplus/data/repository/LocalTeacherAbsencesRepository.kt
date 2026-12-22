@@ -45,29 +45,38 @@ class LocalTeacherAbsencesRepository constructor(
 	)
 
 	suspend fun accessibleTargets(): List<AnalyticsTarget> = buildList {
+		val userData = masterDataRepository.userData?.user?.userData
+		val isStudentLike = userData?.elemType in setOf(
+			ElementType.STUDENT, ElementType.PARENT, ElementType.LEGAL_GUARDIAN, ElementType.APPRENTICE_REPRESENTATIVE
+		)
 		val personal = personalElement()
 		add(
 			AnalyticsTarget(
 				mode = "personal",
 				id = personal?.id,
-				name = masterDataRepository.userData?.user?.userData?.displayName
+				name = userData?.displayName
 					?.takeIf { it.isNotBlank() }
 					?: masterDataRepository.getLongName(personal?.id ?: 0, personal?.type ?: ElementType.TEACHER, "Personal timetable"),
 			)
 		)
-		add(AnalyticsTarget(mode = "all", name = "All accessible timetables"))
 		childElements().forEach { child ->
 			add(AnalyticsTarget(mode = "student", id = child.id, name = masterDataRepository.getShortName(child, child.id.toString())))
 		}
-		masterDataRepository.allClasses.value
-			.filter { masterDataRepository.isAllowed(it) }
-			.forEach { add(AnalyticsTarget(mode = "class", id = it.id, name = masterDataRepository.getLongName(it))) }
-		masterDataRepository.allTeachers.value
-			.filter { masterDataRepository.isAllowed(it) }
-			.forEach { add(AnalyticsTarget(mode = "teacher", id = it.id, name = masterDataRepository.getLongName(it))) }
-		masterDataRepository.allRooms.value
-			.filter { masterDataRepository.isAllowed(it) }
-			.forEach { add(AnalyticsTarget(mode = "room", id = it.id, name = masterDataRepository.getLongName(it))) }
+		if (isStudentLike) {
+			userData?.klassenIds.orEmpty().filter { it > 0 }.distinct().forEach { classId ->
+				add(AnalyticsTarget(mode = "class", id = classId, name = masterDataRepository.getShortName(classId, ElementType.CLASS, classId.toString())))
+			}
+		} else {
+			masterDataRepository.allClasses.value
+				.filter { masterDataRepository.isAllowed(it) }
+				.forEach { add(AnalyticsTarget(mode = "class", id = it.id, name = masterDataRepository.getLongName(it))) }
+			masterDataRepository.allTeachers.value
+				.filter { masterDataRepository.isAllowed(it) }
+				.forEach { add(AnalyticsTarget(mode = "teacher", id = it.id, name = masterDataRepository.getLongName(it))) }
+			masterDataRepository.allRooms.value
+				.filter { masterDataRepository.isAllowed(it) }
+				.forEach { add(AnalyticsTarget(mode = "room", id = it.id, name = masterDataRepository.getLongName(it))) }
+		}
 	}
 
 	suspend fun buildReport(
@@ -251,18 +260,6 @@ class LocalTeacherAbsencesRepository constructor(
 			.map { PeriodElement(ElementType.STUDENT, it) }
 
 	private suspend fun targetElements(target: AnalyticsTarget): List<PeriodElement> = when (target.mode) {
-		"all" -> buildList {
-			personalElement()?.let { add(it) }
-			addAll(childElements())
-			masterDataRepository.allClasses.value
-				.filter { masterDataRepository.isAllowed(it) }
-				.take(MAX_CLASSES)
-				.forEach { add(it) }
-			masterDataRepository.allTeachers.value
-				.filter { masterDataRepository.isAllowed(it) }
-				.take(MAX_ELEMENTS_PER_TYPE)
-				.forEach { add(it) }
-		}.distinct().ifEmpty { listOfNotNull(personalElement()) }
 		"personal" -> listOfNotNull(personalElement())
 		"student" -> target.id?.let { listOf(PeriodElement(ElementType.STUDENT, it)) }.orEmpty()
 		"teacher" -> target.id?.let { listOf(PeriodElement(ElementType.TEACHER, it)) }.orEmpty()

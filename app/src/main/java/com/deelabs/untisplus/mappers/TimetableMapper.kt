@@ -43,9 +43,13 @@ class TimetableMapper constructor(
 	 */
 	fun preparePeriods(
 		items: List<Period>,
-		hideCancelled: Boolean
+		hideCancelled: Boolean,
+		hiddenSubjects: Set<Long> = emptySet(),
 	): List<Period> = items
 		.filterPeriods(hideCancelled)
+		.filter { period ->
+			hiddenSubjects.isEmpty() || period.elements.none { it.type == ElementType.SUBJECT && it.id in hiddenSubjects }
+		}
 		.mergePeriods(userRepository.currentUser!!.timeGrid.days)
 
 	suspend fun mapTimetablePeriodsToWeekViewEvents(
@@ -53,7 +57,7 @@ class TimetableMapper constructor(
 		contextType: ElementType
 	): List<Event<TimetableItem>> {
 		val settings = waitForSettings()
-		return preparePeriods(items, settings.timetableHideCancelled)
+		return preparePeriods(items, settings.timetableHideCancelled, settings.hiddenSubjectsList.toSet())
 			.mapToPeriodItems()
 			.apply { markSubstitutionsIrregular(settings.timetableSubstitutionsIrregular) }
 			.mapToEvents(settings, contextType)

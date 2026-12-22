@@ -48,6 +48,12 @@ class UntisMasterDataRepository constructor(
 		userDao.getByIdWithData(userId)?.schoolYears.orEmpty()
 	}
 
+	override suspend fun holidays(): List<com.deelabs.untisplus.data.database.entities.HolidayEntity> = withContext(Dispatchers.IO) {
+		val userId = (userRepository.userState.value as? UserRepository.UserState.User)?.user?.id
+			?: return@withContext emptyList()
+		userDao.getByIdWithData(userId)?.holidays.orEmpty()
+	}
+
 	private val _allClasses = MutableStateFlow<Map<Long, KlasseEntity>>(emptyMap())
 	override val allClasses: StateFlow<List<PeriodElement>> = _allClasses.mapToPeriodElements(scope, ElementType.CLASS)
 

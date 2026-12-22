@@ -108,7 +108,7 @@ fun TeacherAbsencesLocal(
 						onPickTo = { pickingTo = true },
 						onRun = viewModel::runReport,
 						onRetryOptions = viewModel::retryOptions,
-						showAllMode = true,
+						showStudentMode = true,
 						showDataSource = false,
 					)
 				}

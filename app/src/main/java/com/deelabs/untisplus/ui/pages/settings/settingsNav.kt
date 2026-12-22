@@ -184,6 +184,10 @@ fun NavGraphBuilder.settingsNav(
 		ContactDataScreen(navController = navController)
 	}
 
+	composable<AppRoutes.Settings.HiddenSubjects> {
+		HiddenSubjectsScreen(navController = navController)
+	}
+
 	composable<AppRoutes.Settings.About> {
 		SettingsScreen(
 			navController = navController,

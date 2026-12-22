@@ -216,8 +216,8 @@ class StudentAbsencesViewModel constructor(
 			?: _students.value.firstOrNull { it.name.equals(e.studentName.trim(), ignoreCase = true) }?.id
 			?: return@launch _editor.update { it?.copy(error = "Select a student from the list") }
 		val excuseStatusId = e.excuseStatusId ?: _meta.value?.defaultExcuseStatusId ?: return@launch _editor.update { it?.copy(error = "Select an excuse status") }
-		val start = "${e.date}T${e.startTime}:00"
-		val end = "${e.date}T${e.endTime}:00"
+		val start = "${e.date}T${normalizeTime(e.startTime, "08:00:00")}"
+		val end = "${e.date}T${normalizeTime(e.endTime, "08:45:00")}"
 		_editor.update { it?.copy(saving = true, error = null) }
 		val request = com.deelabs.untisplus.api.model.untis.saa.SubmitSaaAbsenceRequestDto(
 			itemToSave = com.deelabs.untisplus.api.model.untis.saa.SubmitSaaAbsenceDto(
@@ -248,6 +248,15 @@ class StudentAbsencesViewModel constructor(
 	private companion object {
 		const val INVALID_RANGE = "End date must be on or after the start date."
 		const val UNKNOWN = "Unknown error"
+
+		fun normalizeTime(value: String, fallback: String): String {
+			val parts = value.trim().take(5).split(":")
+			if (parts.size != 2) return fallback
+			val hours = parts[0].toIntOrNull() ?: return fallback
+			val minutes = parts[1].toIntOrNull() ?: return fallback
+			if (hours !in 0..23 || minutes !in 0..59) return fallback
+			return "${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:00"
+		}
 	}
 }
 

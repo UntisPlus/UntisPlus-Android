@@ -88,7 +88,21 @@ data class ContactDataForm(
 	val city: String = "",
 	val areContactDetailsWriteable: Boolean = false,
 	val userEmailMissingOrDifferentToMasterData: Boolean = false,
+	/** Nullable-server-field presence, used to match official field visibility. */
+	val telephoneNumberPresent: Boolean = false,
+	val mobileNumberPresent: Boolean = false,
+	val streetPresent: Boolean = false,
+	val postCodePresent: Boolean = false,
+	val cityPresent: Boolean = false,
 )
+
+/**
+ * Official Untis Mobile `ChangeContactDataView` hides optional fields when the
+ * server omits them and the account cannot edit contact details (common on
+ * student accounts), leaving only the email field.
+ */
+internal fun showContactField(value: String, present: Boolean, writeable: Boolean): Boolean =
+	present || (writeable && value.isNotBlank())
 
 internal fun UserContactData.toForm(): ContactDataForm = ContactDataForm(
 	email = email.orEmpty(),
@@ -99,6 +113,11 @@ internal fun UserContactData.toForm(): ContactDataForm = ContactDataForm(
 	city = city.orEmpty(),
 	areContactDetailsWriteable = areContactDetailsWriteable == true,
 	userEmailMissingOrDifferentToMasterData = userEmailMissingOrDifferentToMasterData == true,
+	telephoneNumberPresent = telephoneNumber != null,
+	mobileNumberPresent = mobileNumber != null,
+	streetPresent = street != null,
+	postCodePresent = postCode != null,
+	cityPresent = city != null,
 )
 
 internal fun ContactDataForm.toApiModel(): UserContactData = UserContactData(

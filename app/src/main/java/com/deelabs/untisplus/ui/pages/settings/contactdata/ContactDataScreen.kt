@@ -167,43 +167,53 @@ private fun ContactDataContent(
 			enabled = !state.saving,
 			keyboardType = KeyboardType.Email,
 		)
-		ContactField(
-			value = form.telephoneNumber,
-			onValueChange = onTelephoneChange,
-			label = stringResource(R.string.account_contact_data_telephone),
-			readOnly = readOnly,
-			enabled = !state.saving,
-			keyboardType = KeyboardType.Phone,
-		)
-		ContactField(
-			value = form.mobileNumber,
-			onValueChange = onMobileChange,
-			label = stringResource(R.string.account_contact_data_mobile),
-			readOnly = readOnly,
-			enabled = !state.saving,
-			keyboardType = KeyboardType.Phone,
-		)
-		ContactField(
-			value = form.street,
-			onValueChange = onStreetChange,
-			label = stringResource(R.string.account_contact_data_street),
-			readOnly = readOnly,
-			enabled = !state.saving,
-		)
-		ContactField(
-			value = form.postCode,
-			onValueChange = onPostCodeChange,
-			label = stringResource(R.string.account_contact_data_post_code),
-			readOnly = readOnly,
-			enabled = !state.saving,
-		)
-		ContactField(
-			value = form.city,
-			onValueChange = onCityChange,
-			label = stringResource(R.string.account_contact_data_city),
-			readOnly = readOnly,
-			enabled = !state.saving,
-		)
+		if (showContactField(form.telephoneNumber, form.telephoneNumberPresent, !readOnly)) {
+			ContactField(
+				value = form.telephoneNumber,
+				onValueChange = onTelephoneChange,
+				label = stringResource(R.string.account_contact_data_telephone),
+				readOnly = readOnly,
+				enabled = !state.saving,
+				keyboardType = KeyboardType.Phone,
+			)
+		}
+		if (showContactField(form.mobileNumber, form.mobileNumberPresent, !readOnly)) {
+			ContactField(
+				value = form.mobileNumber,
+				onValueChange = onMobileChange,
+				label = stringResource(R.string.account_contact_data_mobile),
+				readOnly = readOnly,
+				enabled = !state.saving,
+				keyboardType = KeyboardType.Phone,
+			)
+		}
+		if (showContactField(form.street, form.streetPresent, !readOnly)) {
+			ContactField(
+				value = form.street,
+				onValueChange = onStreetChange,
+				label = stringResource(R.string.account_contact_data_street),
+				readOnly = readOnly,
+				enabled = !state.saving,
+			)
+		}
+		if (showContactField(form.postCode, form.postCodePresent, !readOnly)) {
+			ContactField(
+				value = form.postCode,
+				onValueChange = onPostCodeChange,
+				label = stringResource(R.string.account_contact_data_post_code),
+				readOnly = readOnly,
+				enabled = !state.saving,
+			)
+		}
+		if (showContactField(form.city, form.cityPresent, !readOnly)) {
+			ContactField(
+				value = form.city,
+				onValueChange = onCityChange,
+				label = stringResource(R.string.account_contact_data_city),
+				readOnly = readOnly,
+				enabled = !state.saving,
+			)
+		}
 
 		state.saveError?.let {
 			Text(

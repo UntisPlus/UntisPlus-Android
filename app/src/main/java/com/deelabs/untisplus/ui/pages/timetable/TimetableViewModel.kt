@@ -241,9 +241,18 @@ class TimetableViewModel constructor(
 			loadError = true
 	}
 
+	private val _classTeachers = MutableStateFlow<Map<Long, List<String>>>(emptyMap())
+	val classTeachers: StateFlow<Map<Long, List<String>>> = _classTeachers
+
 	init {
 		viewModelScope.launch {
 			appUpdateStatus = appUpdateRepository.checkForUpdate()
+		}
+		viewModelScope.launch {
+			masterDataRepository.classTeachers.collect { _classTeachers.value = it }
+		}
+		viewModelScope.launch {
+			masterDataRepository.loadClassTeachers()
 		}
 		viewModelScope.launch {
 			_userSettings.collect { userSettings ->
@@ -619,6 +628,18 @@ class TimetableViewModel constructor(
 			child?.id?.let { id -> id to child.fullName() }
 		}.toMap()
 		return timetableTitle(requestedElement, _personalElement.value, masterDataRepository, profileTitle, childNames)
+	}
+
+	fun getSubtitle(): String? {
+		val info = timetableHeaderInfo(
+			requestedElement,
+			_personalElement.value,
+			masterDataRepository,
+			_classTeachers.value
+		) ?: return null
+		val className = info.className.takeIf { it.isNotBlank() }
+		val teachers = info.teachers.takeIf { it.isNotEmpty() }?.joinToString(", ")
+		return listOfNotNull(className, teachers).joinToString(" · ").takeIf { it.isNotBlank() }
 	}
 
 	fun showElement(element: PeriodElement?) {

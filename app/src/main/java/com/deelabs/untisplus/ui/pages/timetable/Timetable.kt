@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,7 @@ import com.deelabs.untisplus.R
 import com.deelabs.untisplus.data.repository.AppUpdateStatus
 import com.deelabs.untisplus.data.repository.FDROID_PACKAGE_URL
 import com.deelabs.untisplus.api.model.untis.absence.StudentAbsence
+import com.deelabs.untisplus.api.model.untis.timetable.PeriodElement
 import com.deelabs.untisplus.models.DeviceCalendarEventItem
 import com.deelabs.untisplus.models.ImportedCalendarEventItem
 import com.deelabs.untisplus.models.PeriodItem
@@ -126,17 +128,15 @@ fun Timetable(
 	) {
 		AppScaffold(
 			topBar = {
-				val subtitle = viewModel.getSubtitle(classTeachers)
+				val headerInfo = viewModel.getHeaderInfo(classTeachers)
 				CenterAlignedTopAppBar(
 					title = {
 						Column(horizontalAlignment = Alignment.CenterHorizontally) {
 							Text(viewModel.getTitle(LocalContext.current, studentNames))
-							if (!subtitle.isNullOrBlank()) {
-								Text(
-									subtitle,
-									style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-									color = LocalContentColor.current.copy(alpha = 0.7f),
-									maxLines = 1,
+							if (headerInfo != null && headerInfo.links.isNotEmpty()) {
+								TimetableHeaderSubtitle(
+									info = headerInfo,
+									onLinkClick = viewModel::showElement,
 								)
 							}
 						}
@@ -503,6 +503,43 @@ private fun Event<TimetableItem>.markAbsence(absences: List<StudentAbsence>): Ev
 			absence.endDateTime.toJavaLocalDateTime() > start
 	}?.absenceReason?.trim()
 	return if (reason.isNullOrEmpty()) this else copy(absenceReason = reason)
+}
+
+@Composable
+private fun TimetableHeaderSubtitle(
+	info: TimetableHeaderInfo,
+	onLinkClick: (PeriodElement) -> Unit,
+) {
+	Row(
+		horizontalArrangement = Arrangement.Center,
+		verticalAlignment = Alignment.CenterVertically,
+		modifier = Modifier.fillMaxWidth()
+	) {
+		info.prefixRes?.let {
+			Text(
+				stringResource(it) + " ",
+				style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+				color = LocalContentColor.current.copy(alpha = 0.7f),
+				maxLines = 1,
+			)
+		}
+		info.links.forEachIndexed { index, link ->
+			if (index > 0) {
+				Text(
+					" · ",
+					style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+					color = LocalContentColor.current.copy(alpha = 0.7f),
+				)
+			}
+			Text(
+				text = link.label,
+				style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+				color = LocalContentColor.current.copy(alpha = 0.85f),
+				maxLines = 1,
+				modifier = Modifier.clickable { onLinkClick(link.element) }
+			)
+		}
+	}
 }
 
 @Composable

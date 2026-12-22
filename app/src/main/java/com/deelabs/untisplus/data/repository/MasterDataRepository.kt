@@ -72,8 +72,8 @@ class UntisMasterDataRepository constructor(
 		userData?.user?.userData?.klassenIds?.firstOrNull { it > 0 }
 			?.takeIf { userData?.user?.userData?.elemId == id }
 
-	private val _classTeachers = MutableStateFlow<Map<Long, List<String>>>(emptyMap())
-	override val classTeachers: StateFlow<Map<Long, List<String>>> = _classTeachers
+	private val _classTeachers = MutableStateFlow<Map<Long, List<ClassTeacherRef>>>(emptyMap())
+	override val classTeachers: StateFlow<Map<Long, List<ClassTeacherRef>>> = _classTeachers
 
 	private val isStudentLike: Boolean
 		get() = when (_userData.value?.user?.userData?.elemType) {
@@ -92,17 +92,20 @@ class UntisMasterDataRepository constructor(
 			if (classTeachersLoadedFor == currentUserId) return@withLock Result.success(Unit)
 			runCatching {
 				val response = factory.create().getTimetableFilter(factory.restApiUrl(), factory.bearerToken())
+				fun toRef(ref: com.deelabs.untisplus.api.model.response.TimetableMasterDataRefDto?): ClassTeacherRef? {
+					val id = ref?.id?.takeIf { it > 0 } ?: return null
+					val name = ref.displayName?.takeIf { it.isNotBlank() }
+						?: ref.longName?.takeIf { it.isNotBlank() }
+						?: ref.shortName?.takeIf { it.isNotBlank() }
+						?: getShortName(id, ElementType.TEACHER, "").takeIf { it.isNotBlank() }
+						?: id.toString()
+					return ClassTeacherRef(id, name)
+				}
 				val mapped = response.classes.mapNotNull { entry ->
 					val classId = entry.`class`?.id?.takeIf { it > 0 } ?: return@mapNotNull null
-					val names = listOfNotNull(
-						entry.classTeacher1?.displayName?.takeIf { it.isNotBlank() }
-							?: entry.classTeacher1?.longName?.takeIf { it.isNotBlank() }
-							?: entry.classTeacher1?.shortName?.takeIf { it.isNotBlank() },
-						entry.classTeacher2?.displayName?.takeIf { it.isNotBlank() }
-							?: entry.classTeacher2?.longName?.takeIf { it.isNotBlank() }
-							?: entry.classTeacher2?.shortName?.takeIf { it.isNotBlank() },
-					)
-					classId to names
+					val teachers = listOfNotNull(toRef(entry.classTeacher1), toRef(entry.classTeacher2))
+						.distinctBy { it.id }
+					classId to teachers
 				}.toMap()
 				_classTeachers.value = mapped
 				classTeachersLoadedFor = currentUserId

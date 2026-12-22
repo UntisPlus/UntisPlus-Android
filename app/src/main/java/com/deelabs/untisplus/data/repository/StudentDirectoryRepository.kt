@@ -55,13 +55,8 @@ class StudentDirectoryRepository(
 			val api = studentDirectoryApiFactory.create()
 			val restBase = studentDirectoryApiFactory.restApiUrl()
 			val token = studentDirectoryApiFactory.bearerToken()
-			// An empty query returns the full student list where permitted; single
-			// letters cover servers that require a minimum search length.
-			val queries = listOf("") + ('a'..'z').map { it.toString() }
-			for (query in queries) {
-				val recipients = runCatching {
-					api.searchStudents(restBase, token, query)
-				}.getOrNull() ?: continue
+
+			fun addRecipients(recipients: List<com.deelabs.untisplus.api.client.StudentDirectoryRecipient>) {
 				recipients.forEach { recipient ->
 					val personId = recipient.personId?.takeIf { it > 0 }
 					val recipientId = recipient.id?.takeIf { it > 0 }
@@ -72,9 +67,29 @@ class StudentDirectoryRepository(
 					names.putIfAbsent(id, name)
 					if (recipientId != null && recipientId != id) names.putIfAbsent(recipientId, name)
 				}
-				if (names.size >= MAX_STUDENTS) break
 			}
 
+			runCatching { api.getStudentRecipients(restBase, token) }
+				.onSuccess { addRecipients(it.persons) }
+				.onFailure {
+					android.util.Log.w("StudentDirectory", "view/v1/messages/recipients/STUDENTS failed: ${it.message}")
+				}
+
+			// Supplements the full list with search results where permitted; single
+			// letters cover servers that require a minimum search length.
+			if (names.isEmpty()) {
+				val queries = listOf("") + ('a'..'z').map { it.toString() }
+				for (query in queries) {
+					runCatching { api.searchStudents(restBase, token, query) }
+						.onSuccess { addRecipients(it) }
+						.onFailure {
+							android.util.Log.w("StudentDirectory", "recipients/STUDENTS/search '$query' failed: ${it.message}")
+						}
+					if (names.size >= MAX_STUDENTS) break
+				}
+			}
+
+			android.util.Log.i("StudentDirectory", "Loaded ${names.size} students from official messenger recipients")
 			if (cachedUserId != user.id) _students.value = emptyMap()
 			_students.value = names.toSortedMap().toMap()
 			cachedUserId = user.id

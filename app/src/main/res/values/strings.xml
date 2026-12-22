@@ -338,6 +338,7 @@
     <string name="preference_account_switch_desc">Open the login screen to manage profiles</string>
     <string name="preference_account_contact_data">Contact details</string>
     <string name="preference_account_contact_data_desc">View or update the contact details stored in your WebUntis profile</string>
+    <string name="timetable_class_teacher_of">Class teacher of:</string>
     <string name="account_contact_data_photo">Profile photo</string>
     <string name="account_contact_data_email">Email</string>
     <string name="account_contact_data_telephone">Telephone</string>

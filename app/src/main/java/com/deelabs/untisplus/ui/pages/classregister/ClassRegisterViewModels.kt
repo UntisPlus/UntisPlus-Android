@@ -35,6 +35,9 @@ data class TeacherListUiState<T>(
 	val studentQueryFilter: String? = null,
 )
 
+private fun SchoolYearOption.contains(date: LocalDate): Boolean =
+	!date.isBefore(from) && !date.isAfter(to)
+
 private fun LocalDate.toApiDate() = kotlinx.datetime.LocalDate.parse(toString())
 
 private fun invalidRange(from: LocalDate, to: LocalDate): Boolean = to.isBefore(from)
@@ -95,9 +98,20 @@ class StudentAbsencesViewModel constructor(
 
 	init {
 		viewModelScope.launch {
-			_state.update { it.copy(schoolYears = loadSchoolYears(masterDataRepository)) }
+			val years = loadSchoolYears(masterDataRepository)
+			val current = years.firstOrNull { it.contains(LocalDate.now()) }
+			_state.update { state ->
+				if (current != null) {
+					state.copy(
+						schoolYears = years,
+						selectedYear = current.name,
+						from = current.from,
+						to = current.to,
+					)
+				} else state.copy(schoolYears = years)
+			}
+			reload()
 		}
-		reload()
 	}
 
 	fun reload() = viewModelScope.launch {
@@ -261,9 +275,20 @@ class ClassRegisterViewModel constructor(
 
 	init {
 		viewModelScope.launch {
-			_state.update { it.copy(schoolYears = loadSchoolYears(masterDataRepository)) }
+			val years = loadSchoolYears(masterDataRepository)
+			val current = years.firstOrNull { it.contains(LocalDate.now()) }
+			_state.update { state ->
+				if (current != null) {
+					state.copy(
+						schoolYears = years,
+						selectedYear = current.name,
+						from = current.from,
+						to = current.to,
+					)
+				} else state.copy(schoolYears = years)
+			}
+			reload()
 		}
-		reload()
 	}
 
 	fun reload() = viewModelScope.launch {

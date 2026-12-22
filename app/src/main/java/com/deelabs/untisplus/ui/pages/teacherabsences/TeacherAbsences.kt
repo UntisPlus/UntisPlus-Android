@@ -142,7 +142,8 @@ fun TeacherAbsences(
 						onPickFrom = { pickingFrom = true },
 						onPickTo = { pickingTo = true },
 						onRun = { viewModel.runReport() },
-						onRetryOptions = { viewModel.retryOptions() }
+						onRetryOptions = { viewModel.retryOptions() },
+						showDataSource = true,
 					)
 				}
 			}
@@ -172,7 +173,7 @@ fun TeacherAbsences(
 }
 
 @Composable
-private fun ReportSetup(
+internal fun ReportSetup(
 	options: AnalyticsOptions?,
 	loadingOptions: Boolean,
 	optionsError: Boolean,
@@ -202,6 +203,8 @@ private fun ReportSetup(
 	onPickTo: () -> Unit,
 	onRun: () -> Unit,
 	onRetryOptions: () -> Unit,
+	showAllMode: Boolean = false,
+	showDataSource: Boolean = true,
 ) {
 	when {
 		loadingOptions -> {
@@ -224,7 +227,7 @@ private fun ReportSetup(
 				style = MaterialTheme.typography.titleMedium
 			)
 			Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-				AnalyticsReportMode.entries.forEach { mode ->
+				AnalyticsReportMode.entries.filter { showAllMode || it != AnalyticsReportMode.ALL }.forEach { mode ->
 					FilterChip(
 						selected = selectedMode == mode,
 						onClick = { onModeSelected(mode) },
@@ -273,7 +276,7 @@ private fun ReportSetup(
 				}
 			}
 
-			if (selectedTarget != null) {
+			if (selectedTarget != null && showDataSource) {
 				Text(
 					text = stringResource(R.string.teacher_absences_select_source),
 					style = MaterialTheme.typography.titleMedium
@@ -426,7 +429,7 @@ private fun AnalyticsOptions.filteredTargets(
 }
 
 @Composable
-private fun ReportDashboard(entry: TeacherAbsencesReportEntry) {
+internal fun ReportDashboard(entry: TeacherAbsencesReportEntry) {
 	val report = entry.report
 	val unknown = stringResource(R.string.teacher_absences_unknown)
 	val from = report.from
@@ -938,6 +941,7 @@ private fun dataSourceLabel(source: String): String = when (source) {
 	"teacher" -> stringResource(R.string.teacher_absences_source_teacher)
 	"class", "class-history" -> stringResource(R.string.teacher_absences_source_class)
 	"room" -> stringResource(R.string.teacher_absences_source_room)
+	"local-direct" -> stringResource(R.string.teacher_absences_source_local)
 	else -> source
 }
 

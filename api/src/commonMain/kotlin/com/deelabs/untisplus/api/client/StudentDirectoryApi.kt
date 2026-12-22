@@ -6,7 +6,7 @@ import io.ktor.client.engine.HttpClientEngineFactory
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Official `GET view/v1/messages/recipients/STUDENTS/search` recipient (Untis Mobile `Recipient`). */
+/** Official `Recipient` from `view/v1/messages/recipients/STUDENTS` and `/search`. */
 @Serializable
 data class StudentDirectoryRecipient(
 	val id: Long? = null,
@@ -17,8 +17,14 @@ data class StudentDirectoryRecipient(
 	val imageUrl: String? = null,
 )
 
+/** Official `RecipientSectionsResponse` from `view/v1/messages/recipients/{option}`. */
+@Serializable
+data class StudentRecipientsResponse(
+	val persons: List<StudentDirectoryRecipient> = emptyList(),
+)
+
 /**
- * Official student directory via the messenger recipient search endpoint.
+ * Official student directory via the WebUntis messenger recipient endpoints.
  * No proxy or third-party service is involved.
  */
 open class StudentDirectoryApi(
@@ -30,6 +36,16 @@ open class StudentDirectoryApi(
 	httpClientConfig = config,
 	jsonBlock = jsonBlock
 ) {
+	open suspend fun getStudentRecipients(
+		restApiUrl: String,
+		bearerToken: String,
+	): StudentRecipientsResponse {
+		return get(
+			path = "$restApiUrl/view/v1/messages/recipients/STUDENTS",
+			headers = mapOf("Authorization" to "Bearer $bearerToken")
+		).body()
+	}
+
 	open suspend fun searchStudents(
 		restApiUrl: String,
 		bearerToken: String,

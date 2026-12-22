@@ -27,7 +27,7 @@ interface MasterDataRepository {
 		get() = MutableStateFlow(emptyMap())
 
 	/** Responsible class teacher names by class id, from official `view/v1/timetable/filter`. */
-	val classTeachers: StateFlow<Map<Long, List<String>>>
+	val classTeachers: StateFlow<Map<Long, List<ClassTeacherRef>>>
 		get() = MutableStateFlow(emptyMap())
 
 	/** Class id of a student, when available from official data. */
@@ -68,7 +68,7 @@ class DefaultMasterDataRepository : MasterDataRepository {
 	override val allRooms: StateFlow<List<PeriodElement>> = MutableStateFlow(emptyList())
 	override val allStudents: StateFlow<List<PeriodElement>> = MutableStateFlow(emptyList())
 	override val studentNames: StateFlow<Map<Long, String>> = MutableStateFlow(emptyMap())
-	override val classTeachers: StateFlow<Map<Long, List<String>>> = MutableStateFlow(emptyMap())
+	override val classTeachers: StateFlow<Map<Long, List<ClassTeacherRef>>> = MutableStateFlow(emptyMap())
 
 	override fun getShortName(id: Long, type: ElementType?, default: String): String = "$type:$id"
 	override fun getShortName(periodElement: PeriodElement, default: String) = getShortName(periodElement.id, periodElement.type, default)

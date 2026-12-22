@@ -241,8 +241,8 @@ class TimetableViewModel constructor(
 			loadError = true
 	}
 
-	private val _classTeachers = MutableStateFlow<Map<Long, List<String>>>(emptyMap())
-	val classTeachers: StateFlow<Map<Long, List<String>>> = _classTeachers
+	private val _classTeachers = MutableStateFlow<Map<Long, List<com.deelabs.untisplus.data.repository.ClassTeacherRef>>>(emptyMap())
+	val classTeachers: StateFlow<Map<Long, List<com.deelabs.untisplus.data.repository.ClassTeacherRef>>> = _classTeachers
 
 	private val _studentNames = MutableStateFlow<Map<Long, String>>(emptyMap())
 	val studentNames: StateFlow<Map<Long, String>> = _studentNames
@@ -641,17 +641,8 @@ class TimetableViewModel constructor(
 		return timetableTitle(requestedElement, _personalElement.value, masterDataRepository, profileTitle, childNames, studentNames)
 	}
 
-	fun getSubtitle(classTeachers: Map<Long, List<String>> = _classTeachers.value): String? {
-		val info = timetableHeaderInfo(
-			requestedElement,
-			_personalElement.value,
-			masterDataRepository,
-			classTeachers
-		) ?: return null
-		val className = info.className.takeIf { it.isNotBlank() }
-		val teachers = info.teachers.takeIf { it.isNotEmpty() }?.joinToString(", ")
-		return listOfNotNull(className, teachers).joinToString(" · ").takeIf { it.isNotBlank() }
-	}
+	fun getHeaderInfo(classTeachers: Map<Long, List<com.deelabs.untisplus.data.repository.ClassTeacherRef>> = _classTeachers.value) =
+		timetableHeaderInfo(requestedElement, _personalElement.value, masterDataRepository, classTeachers)
 
 	fun showElement(element: PeriodElement?) {
 		if (requestedElement != element)

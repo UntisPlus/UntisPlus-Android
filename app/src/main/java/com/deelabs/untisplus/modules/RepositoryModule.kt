@@ -70,7 +70,7 @@ val repositoryModule = module {
 
 	factory<InfoCenterNotificationController> { DefaultInfoCenterNotificationController(get(), get()) }
 
-	single<StudentDirectoryRepository> { StudentDirectoryRepository(get(), get(), get(), get()) }
+	single<StudentDirectoryRepository> { StudentDirectoryRepository(get(), get()) }
 
 	factory<MasterDataRepository> { UntisMasterDataRepository(get(), get(), get(), getOrNull()) }
 

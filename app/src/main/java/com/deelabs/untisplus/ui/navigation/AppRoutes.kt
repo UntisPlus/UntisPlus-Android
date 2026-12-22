@@ -110,6 +110,9 @@ object AppRoutes {
 		data class Timetable(@StringRes val highlightTitle: Int = -1)
 
 		@Serializable
+		data object HiddenSubjects
+
+		@Serializable
 		data object Notifications
 
 		@Serializable

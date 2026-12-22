@@ -45,13 +45,15 @@ class LocalTeacherAbsencesViewModel constructor(
 			val defaultYear = years.defaultYear(today)
 			val defaultFrom = defaultYear?.from?.let(LocalDate::parse)
 			val defaultTo = defaultYear?.to?.let(LocalDate::parse)?.coerceAtMost(today)
+			val defaultMode = AnalyticsReportMode.entries.firstOrNull { mode -> options.targets.any { mode.matches(it) } }
+			val defaultTarget = defaultMode?.let { mode -> options.targets.firstOrNull { mode.matches(it) } }
 			_state.update {
 				it.copy(
 					loadingOptions = false,
 					options = options,
 					schoolYears = years,
-					selectedMode = AnalyticsReportMode.ALL,
-					selectedTarget = options.targets.firstOrNull { target -> target.mode == "all" },
+					selectedMode = defaultMode,
+					selectedTarget = defaultTarget,
 					selectedYears = defaultYear?.name?.let(::setOf).orEmpty(),
 					customRange = false,
 					from = defaultFrom ?: it.from,

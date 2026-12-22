@@ -18,6 +18,9 @@ interface MasterDataRepository {
 	/** Reads the active user's school years directly, without waiting for the cached snapshot. */
 	suspend fun schoolYears(): List<SchoolYearEntity>
 
+	/** Reads the active user's holidays directly from official master data. */
+	suspend fun holidays(): List<com.deelabs.untisplus.data.database.entities.HolidayEntity> = emptyList()
+
 	val allClasses: StateFlow<List<PeriodElement>>
 	val allTeachers: StateFlow<List<PeriodElement>>
 	val allSubjects: StateFlow<List<PeriodElement>>

@@ -8,6 +8,9 @@
     <string name="activity_title_teacher_absences">Teacher absences</string>
     <string name="activity_title_teacher_absences_local">Teacher absences (local)</string>
     <string name="activity_title_holidays">Holidays &amp; countdown</string>
+    <string name="preference_timetable_hidden_subjects">Hide subjects</string>
+    <string name="preference_timetable_hidden_subjects_desc">Hide lessons of selected subjects from the timetable</string>
+    <string name="preference_timetable_hidden_subjects_empty">No subjects available for this account.</string>
     <string name="holidays_currently">Holiday right now</string>
     <string name="holidays_next">Next holiday</string>
     <string name="holidays_days_left">%1$d days left</string>

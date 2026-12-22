@@ -203,7 +203,7 @@ internal fun ReportSetup(
 	onPickTo: () -> Unit,
 	onRun: () -> Unit,
 	onRetryOptions: () -> Unit,
-	showAllMode: Boolean = false,
+	showStudentMode: Boolean = false,
 	showDataSource: Boolean = true,
 ) {
 	when {
@@ -228,7 +228,7 @@ internal fun ReportSetup(
 			)
 			Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
 				AnalyticsReportMode.entries
-					.filter { showAllMode || (it != AnalyticsReportMode.ALL && it != AnalyticsReportMode.STUDENT) }
+					.filter { mode -> (showStudentMode || mode != AnalyticsReportMode.STUDENT) && options.filteredTargets(mode, "").isNotEmpty() }
 					.forEach { mode ->
 					FilterChip(
 						selected = selectedMode == mode,

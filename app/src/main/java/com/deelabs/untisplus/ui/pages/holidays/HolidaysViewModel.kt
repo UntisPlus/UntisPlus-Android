@@ -58,8 +58,7 @@ class HolidaysViewModel constructor(
 	private suspend fun load() {
 		val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
 		val years = masterDataRepository.schoolYears().sortedBy { it.startDate }
-		val userData = masterDataRepository.userData
-		val holidays = userData?.holidays.orEmpty()
+		val holidays = masterDataRepository.holidays()
 			.filter { holiday -> holiday.startDate != null && holiday.endDate != null && holiday.startDate!! <= holiday.endDate!! }
 			.mapNotNull { holiday ->
 				val start = holiday.startDate ?: return@mapNotNull null

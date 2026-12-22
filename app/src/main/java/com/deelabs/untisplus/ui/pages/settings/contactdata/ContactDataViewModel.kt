@@ -25,10 +25,26 @@ class ContactDataViewModel constructor(
 	fun load() {
 		viewModelScope.launch {
 			_uiState.update { it.copy(loading = true, loadError = null) }
-			runCatching {
-				userApiFactory.create().getUserContactData().body()
-			}.onSuccess { data ->
-				_uiState.update { it.copy(loading = false, form = data.toForm(), loadError = null) }
+			val api = runCatching { userApiFactory.create() }.getOrNull()
+			// Official profile photo comes from GET view/v3/mobile/data -> user.person.imageUrl.
+			val profile = api?.let { client ->
+				runCatching { client.getMobileData().body().user?.person }.getOrNull()
+			}
+			val contactResult = if (api != null) runCatching { api.getUserContactData().body() } else null
+			if (contactResult == null) {
+				_uiState.update { it.copy(loading = false, loadError = "No active account") }
+				return@launch
+			}
+			contactResult.onSuccess { data ->
+				_uiState.update {
+					it.copy(
+						loading = false,
+						form = data.toForm(),
+						loadError = null,
+						imageUrl = profile?.imageUrl,
+						displayName = profile?.displayName.orEmpty(),
+					)
+				}
 			}.onFailure { error ->
 				_uiState.update { it.copy(loading = false, loadError = error.toUserMessage()) }
 			}
@@ -77,6 +93,8 @@ data class ContactDataUiState(
 	val loadError: String? = null,
 	val saveError: String? = null,
 	val saveSuccess: Boolean = false,
+	val imageUrl: String? = null,
+	val displayName: String = "",
 )
 
 data class ContactDataForm(

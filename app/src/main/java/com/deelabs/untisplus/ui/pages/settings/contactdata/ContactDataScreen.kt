@@ -1,6 +1,7 @@
 package com.deelabs.untisplus.ui.pages.settings.contactdata
 
 import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,9 +10,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -30,12 +33,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
+import coil3.compose.rememberAsyncImagePainter
 import com.deelabs.untisplus.R
 import org.koin.androidx.compose.koinViewModel
 
@@ -145,6 +151,38 @@ private fun ContactDataContent(
 			.padding(horizontal = 16.dp, vertical = 12.dp),
 		verticalArrangement = Arrangement.spacedBy(12.dp)
 	) {
+		Column(
+			modifier = Modifier.fillMaxWidth(),
+			horizontalAlignment = Alignment.CenterHorizontally,
+			verticalArrangement = Arrangement.spacedBy(8.dp),
+		) {
+			val photoUrl = state.imageUrl
+			if (!photoUrl.isNullOrBlank()) {
+				val painter = rememberAsyncImagePainter(photoUrl, contentScale = ContentScale.Crop)
+				Image(
+					painter = painter,
+					contentDescription = stringResource(R.string.account_contact_data_photo),
+					contentScale = ContentScale.Crop,
+					modifier = Modifier
+						.size(96.dp)
+						.clip(CircleShape)
+				)
+			} else {
+				Icon(
+					imageVector = Icons.Outlined.AccountCircle,
+					contentDescription = stringResource(R.string.account_contact_data_photo),
+					modifier = Modifier.size(96.dp),
+					tint = MaterialTheme.colorScheme.onSurfaceVariant
+				)
+			}
+			if (state.displayName.isNotBlank()) {
+				Text(
+					text = state.displayName,
+					style = MaterialTheme.typography.titleMedium
+				)
+			}
+		}
+
 		if (readOnly) {
 			InfoCard(
 				text = stringResource(R.string.account_contact_data_read_only),

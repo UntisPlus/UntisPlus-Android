@@ -27,38 +27,53 @@ fun DrawerItems(
 	showClassTools: Boolean = false,
 	showParentsDay: Boolean = false,
 	showSubstitutionRequests: Boolean = false,
+	showStudentTimetableOptions: Boolean = true,
 	customLinks: List<CustomLink> = emptyList(),
 	onTimetableClick: (item: NavItemTimetable) -> Unit,
 	onNavigationClick: (item: NavItemNavigation) -> Unit,
 	onCustomLinkClick: (link: CustomLink) -> Unit = {},
 ) {
-	val navItemsElementTypes = listOf(
-		NavItemTimetable(
-			icon = painterResource(id = R.drawable.all_classes),
-			label = stringResource(id = R.string.all_classes),
-			elementType = ElementType.CLASS
-		),
-		NavItemTimetable(
-			icon = painterResource(id = R.drawable.all_teachers),
-			label = stringResource(id = R.string.all_teachers),
-			elementType = ElementType.TEACHER
-		),
-		NavItemTimetable(
-			icon = painterResource(id = R.drawable.all_subject),
-			label = stringResource(id = R.string.all_subjects),
-			elementType = ElementType.SUBJECT
-		),
-		NavItemTimetable(
-			icon = painterResource(id = R.drawable.all_rooms),
-			label = stringResource(id = R.string.all_rooms),
-			elementType = ElementType.ROOM
-		),
-		NavItemTimetable(
-			icon = painterResource(id = R.drawable.all_students),
-			label = stringResource(id = R.string.all_students),
-			elementType = ElementType.STUDENT
-		),
-	)
+	val navItemsElementTypes = buildList {
+		add(
+			NavItemTimetable(
+				icon = painterResource(id = R.drawable.all_classes),
+				label = stringResource(id = R.string.all_classes),
+				elementType = ElementType.CLASS
+			)
+		)
+		add(
+			NavItemTimetable(
+				icon = painterResource(id = R.drawable.all_teachers),
+				label = stringResource(id = R.string.all_teachers),
+				elementType = ElementType.TEACHER
+			)
+		)
+		if (showStudentTimetableOptions) {
+			add(
+				NavItemTimetable(
+					icon = painterResource(id = R.drawable.all_subject),
+					label = stringResource(id = R.string.all_subjects),
+					elementType = ElementType.SUBJECT
+				)
+			)
+		}
+		add(
+			NavItemTimetable(
+				icon = painterResource(id = R.drawable.all_rooms),
+				label = stringResource(id = R.string.all_rooms),
+				elementType = ElementType.ROOM
+			)
+		)
+		if (showStudentTimetableOptions) {
+			add(
+				NavItemTimetable(
+					icon = painterResource(id = R.drawable.all_students),
+					label = stringResource(id = R.string.all_students),
+					elementType = ElementType.STUDENT
+				)
+			)
+		}
+	}
 
 	val navItemsNavigation = buildList {
 		add(

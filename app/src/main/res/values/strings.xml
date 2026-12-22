@@ -338,6 +338,7 @@
     <string name="preference_account_switch_desc">Open the login screen to manage profiles</string>
     <string name="preference_account_contact_data">Contact details</string>
     <string name="preference_account_contact_data_desc">View or update the contact details stored in your WebUntis profile</string>
+    <string name="account_contact_data_photo">Profile photo</string>
     <string name="account_contact_data_email">Email</string>
     <string name="account_contact_data_telephone">Telephone</string>
     <string name="account_contact_data_mobile">Mobile phone</string>
@@ -816,7 +817,6 @@
 	<string name="class_register_retry">Retry</string>
 	<string name="class_register_student_absence">%1$s · %2$s · %3$s</string>
 	<string name="class_register_event">%1$s · %2$s · %3$s</string>
-	<string name="class_register_student_event">%1$s · %2$s · %3$s · %4$s</string>
 	<string name="class_register_excused">Excused</string>
 	<string name="class_register_unexcused">Not excused</string>
 	<string name="class_register_search">Search entries</string>

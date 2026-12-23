@@ -51,6 +51,8 @@ data class LessonContentUiState(
 	val entries: List<LessonContentEntry> = emptyList(),
 	val editing: LessonContentEntry? = null,
 	val saving: Boolean = false,
+	val hasMore: Boolean = false,
+	val loadingMore: Boolean = false,
 )
 
 /**
@@ -68,6 +70,7 @@ class LessonContentViewModel constructor(
 	clock: Clock = Clock.system(ZoneId.systemDefault()),
 ) : ViewModel() {
 	private val today = LocalDate.now(clock)
+	private var loadedUntil: LocalDate? = null
 
 	private val _state = MutableStateFlow(LessonContentUiState())
 	val state: StateFlow<LessonContentUiState> = _state
@@ -152,18 +155,49 @@ class LessonContentViewModel constructor(
 			_state.update { it.copy(loading = false, error = "End date must be on or after the start date.") }
 			return@launch
 		}
-		_state.update { it.copy(loading = true, error = null, warning = null) }
-		val result = withContext(Dispatchers.Default) { loadEntries(from, to) }
-		_state.update { it.copy(loading = false, entries = result.first, warning = result.second) }
+		_state.update { it.copy(loading = true, error = null, warning = null, hasMore = false) }
+		loadedUntil = null
+		val result = withContext(Dispatchers.Default) { loadWindow(from, to, emptySet()) }
+		loadedUntil = from
+		_state.update {
+			it.copy(
+				loading = false,
+				entries = result,
+				warning = null,
+				hasMore = to > from,
+			)
+		}
 	}
 
-	private suspend fun loadEntries(from: LocalDate, to: LocalDate): Pair<List<LessonContentEntry>, String?> {
+	/** Infinite-scroll: load the next older 30-day window. */
+	fun loadMore() = viewModelScope.launch {
+		val state = _state.value
+		val from = state.from ?: return@launch
+		val until = loadedUntil ?: return@launch
+		if (state.loading || state.loadingMore || !state.hasMore || until <= from) return@launch
+		val windowEnd = until.minusDays(1)
+		val windowStart = maxOf(from, windowEnd.minusDays(29))
+		_state.update { it.copy(loadingMore = true) }
+		val more = withContext(Dispatchers.Default) {
+			loadWindow(windowStart, windowEnd, state.entries.map { it.periodId }.toSet())
+		}
+		loadedUntil = windowStart
+		_state.update {
+			it.copy(
+				loadingMore = false,
+				entries = (it.entries + more).distinctBy { e -> e.periodId }
+					.sortedWith(compareByDescending<LessonContentEntry> { e -> e.date }.thenBy { e -> e.time }),
+				hasMore = windowStart > from,
+			)
+		}
+	}
+
+	private suspend fun loadWindow(from: LocalDate, to: LocalDate, existingIds: Set<Long>): List<LessonContentEntry> {
 		val api = lessonContentApiFactory.create()
 		val restBase = lessonContentApiFactory.restApiUrl()
 		val token = lessonContentApiFactory.bearerToken()
-		val byId = loadViaPeriodDetail(api, restBase, token, from, to)
-		val entries = byId.values.sortedWith(compareByDescending<LessonContentEntry> { it.date }.thenBy { it.time })
-		return entries to null
+		return loadViaPeriodDetail(api, restBase, token, from, to, existingIds).values
+			.sortedWith(compareByDescending<LessonContentEntry> { it.date }.thenBy { it.time })
 	}
 
 	private suspend fun loadViaPeriodDetail(
@@ -172,6 +206,7 @@ class LessonContentViewModel constructor(
 		token: String,
 		from: LocalDate,
 		to: LocalDate,
+		existingIds: Set<Long> = emptySet(),
 	): Map<Long, LessonContentEntry> {
 		val userData = masterDataRepository.userData?.user?.userData
 		val personal = userData?.getUsablePeriodElement() ?: userData?.getFallbackPeriodElements()?.firstOrNull()
@@ -209,7 +244,10 @@ class LessonContentViewModel constructor(
 			cursor = end.plusDays(1)
 			windows++
 		}
-		val candidates = periodById.values.sortedByDescending { it.startDateTime }.take(MAX_DETAIL_CALLS)
+		val candidates = periodById.values
+			.filter { it.id !in existingIds }
+			.sortedByDescending { it.startDateTime }
+			.take(MAX_DETAIL_CALLS)
 		android.util.Log.i("LessonContent", "checking per-entry teaching content for ${candidates.size} periods")
 		return withContext(Dispatchers.IO) {
 			candidates.map { period ->

@@ -29,6 +29,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -127,33 +128,54 @@ fun LessonContent(
 				state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
 				visible.isEmpty() -> Text(stringResource(R.string.lesson_content_empty), modifier = Modifier.padding(16.dp))
 				else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-					items(visible, key = { it.periodId }) { entry ->
-						ListItem(
-							headlineContent = { Text(listOfNotNull(entry.subject.takeIf { it.isNotBlank() }, entry.date.formatShort(), entry.time.takeIf { it.isNotBlank() }).joinToString(" · ")) },
-							supportingContent = {
-								Column {
-									Text(entry.topic)
-									val info = listOfNotNull(entry.classes.takeIf { it.isNotBlank() }, entry.teachers.takeIf { it.isNotBlank() }).joinToString(" · ")
-									if (info.isNotBlank()) Text(info, style = MaterialTheme.typography.bodySmall)
-								}
-							},
-							trailingContent = {
-								if (entry.canWrite) {
-									IconButton(onClick = {
+					val byMonth = visible.groupBy { java.time.YearMonth.from(it.date) }
+						.toSortedMap(compareByDescending { it })
+					byMonth.forEach { (month, monthEntries) ->
+						stickyHeader {
+							Text(
+								month.format(DateTimeFormatter.ofPattern("MMMM yyyy")),
+								style = MaterialTheme.typography.titleSmall,
+								color = MaterialTheme.colorScheme.primary,
+								modifier = Modifier.fillMaxWidth()
+									.padding(horizontal = 16.dp, vertical = 8.dp)
+							)
+						}
+						items(monthEntries, key = { it.periodId }) { entry ->
+							ListItem(
+								headlineContent = { Text(listOfNotNull(entry.subject.takeIf { it.isNotBlank() }, entry.date.formatShort(), entry.time.takeIf { it.isNotBlank() }).joinToString(" · ")) },
+								supportingContent = {
+									Column {
+										Text(entry.topic)
+										val info = listOfNotNull(entry.classes.takeIf { it.isNotBlank() }, entry.teachers.takeIf { it.isNotBlank() }).joinToString(" · ")
+										if (info.isNotBlank()) Text(info, style = MaterialTheme.typography.bodySmall)
+									}
+								},
+								trailingContent = {
+									if (entry.canWrite) {
+										IconButton(onClick = {
+											editText = entry.topic
+											viewModel.startEdit(entry)
+										}) {
+											Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.all_lessontopic_edit))
+										}
+									}
+								},
+								modifier = Modifier.clickable {
+									if (entry.canWrite) {
 										editText = entry.topic
 										viewModel.startEdit(entry)
-									}) {
-										Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.all_lessontopic_edit))
 									}
 								}
-							},
-							modifier = Modifier.clickable {
-								if (entry.canWrite) {
-									editText = entry.topic
-									viewModel.startEdit(entry)
-								}
+							)
+						}
+					}
+					if (state.hasMore && state.searchQuery.isBlank()) {
+						item {
+							LaunchedEffect(Unit) { viewModel.loadMore() }
+							Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+								if (state.loadingMore) CircularProgressIndicator()
 							}
-						)
+						}
 					}
 				}
 			}

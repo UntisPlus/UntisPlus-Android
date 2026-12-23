@@ -432,13 +432,44 @@ private fun AnalyticsOptions.filteredTargets(
 
 @Composable
 internal fun ReportDashboard(entry: TeacherAbsencesReportEntry) {
-	val report = entry.report
+	val rawReport = entry.report
+	var excludeSpecials by remember { mutableStateOf(false) }
+	val report = if (excludeSpecials) rawReport.filterSpecials() else rawReport
 	val unknown = stringResource(R.string.teacher_absences_unknown)
 	val from = report.from
 	val to = report.to
 	val tableFirst = from != null && from == to
 
+	// Toggle between the raw total of all missing lessons and the refined
+	// teacher-absence statistic that excludes school trips, collisions and specials.
+	Row(
+		modifier = Modifier.fillMaxWidth(),
+		verticalAlignment = Alignment.CenterVertically,
+		horizontalArrangement = Arrangement.spacedBy(8.dp)
+	) {
+		androidx.compose.material3.Switch(
+			checked = excludeSpecials,
+			onCheckedChange = { excludeSpecials = it }
+		)
+		Column(modifier = Modifier.weight(1f)) {
+			Text(stringResource(R.string.teacher_absences_exclude_specials), style = MaterialTheme.typography.bodyMedium)
+			Text(
+				stringResource(R.string.teacher_absences_exclude_specials_desc),
+				style = MaterialTheme.typography.bodySmall,
+				color = MaterialTheme.colorScheme.onSurfaceVariant
+			)
+		}
+	}
+	Text(
+		stringResource(
+			R.string.teacher_absences_all_missing_total,
+			rawReport.cancelledLessons ?: rawReport.lessonChanges.count { it.cancelled }
+		),
+		style = MaterialTheme.typography.titleSmall
+	)
+
 	MetricCards(report = report)
+	MissedLessonExamples(report = rawReport)
 
 	val range = if (from != null && to != null) {
 		stringResource(
@@ -949,3 +980,78 @@ private fun dataSourceLabel(source: String): String = when (source) {
 
 private val dateFormatter: DateTimeFormatter =
 	DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
+
+/** Keeps only cancellations classified as genuine teacher absences. */
+private fun AnalyticsReport.filterSpecials(): AnalyticsReport {
+	val hasCategories = lessonChanges.any { it.missedCategory != null }
+	if (!hasCategories) return this
+	val kept = lessonChanges.filter { it.missedCategory == null || it.missedCategory == "teacher_absence" }
+	val keyOf: (AnalyticsLessonChange) -> String = { "${it.date}|${it.start}|${it.end}" }
+	val keptKeys = kept.map(keyOf).toSet()
+	fun isKept(change: AnalyticsLessonChange) = keyOf(change) in keptKeys
+	return copy(
+		cancelledLessons = kept.count { it.cancelled },
+		lessonChanges = kept,
+		byWeek = byWeek.map { bucket ->
+			val weekChanges = kept.filter { change ->
+				isKept(change) && runCatching {
+					val d = LocalDate.parse(change.date)
+					val key = "${d.year}-W${String.format("%02d", d.get(java.time.temporal.WeekFields.of(java.util.Locale.GERMANY).weekOfWeekBasedYear()))}"
+					key == bucket.key
+				}.getOrDefault(false)
+			}
+			bucket.copy(cancelled = weekChanges.count { it.cancelled }, notCancelled = weekChanges.count { !it.cancelled })
+		},
+		missedTeachers = missedTeachers.map { count ->
+			count.copy(cancelled = kept.count { change ->
+				change.cancelled && change.missedTeachers.any { it.id == count.id || (count.id == null && it.name == count.name) }
+			})
+		},
+		missedSubjects = missedSubjects.map { count ->
+			count.copy(cancelled = kept.count { change ->
+				change.cancelled && change.subjects.any { it.id == count.id || (count.id == null && it.name == count.name) }
+			})
+		},
+		teachers = teachers.map { teacher ->
+			teacher.copy(cancelled = kept.count { change ->
+				change.cancelled && change.missedTeachers.any { it.id == teacher.id || it.name == teacher.name }
+			})
+		},
+	)
+}
+
+@Composable
+private fun MissedLessonExamples(report: AnalyticsReport) {
+	val categories = listOf(
+		"teacher_absence" to R.string.teacher_absences_example_teacher,
+		"school_trip" to R.string.teacher_absences_example_trip,
+		"collision" to R.string.teacher_absences_example_collision,
+		"special" to R.string.teacher_absences_example_special,
+	)
+	val hasAny = report.lessonChanges.any { it.missedCategory != null }
+	if (!hasAny) return
+	DashboardSection(title = stringResource(R.string.teacher_absences_examples_title)) {
+		Text(
+			stringResource(R.string.teacher_absences_examples_desc),
+			style = MaterialTheme.typography.bodySmall
+		)
+		categories.forEach { (category, labelRes) ->
+			val examples = report.lessonChanges.filter { it.missedCategory == category }.take(3)
+			if (examples.isEmpty()) return@forEach
+			Text(stringResource(labelRes), style = MaterialTheme.typography.labelLarge)
+			examples.forEach { change ->
+				val info = listOfNotNull(
+					formatReportDate(change.date),
+					timeRange(change, stringResource(R.string.teacher_absences_unknown)),
+					change.subjects.labels().takeIf { it.isNotBlank() },
+				).joinToString(" · ")
+				Text(info, style = MaterialTheme.typography.bodySmall)
+				Text(
+					change.exclusionReason ?: stringResource(R.string.teacher_absences_example_counted),
+					style = MaterialTheme.typography.labelSmall,
+					color = MaterialTheme.colorScheme.onSurfaceVariant
+				)
+			}
+		}
+	}
+}

@@ -316,7 +316,9 @@ private fun TimetableItemDetailsDialogPage(
 			api.getCalendarEntry(lessonContentApiFactory.restApiUrl(), lessonContentApiFactory.bearerToken(), currentPeriodId)
 		}
 		result.onSuccess { entry ->
-			android.util.Log.i("LessonContent", "detail $currentPeriodId -> teachingContent=${entry.teachingContent?.take(40)}")
+			if (BuildConfig.DEBUG) {
+				android.util.Log.i("LessonContent", "detail $currentPeriodId -> teachingContent present=${!entry.teachingContent.isNullOrBlank()}")
+			}
 			restTeachingContent = entry.teachingContent?.trim()?.takeIf { it.isNotBlank() }
 		}.onFailure {
 			android.util.Log.w("LessonContent", "detail $currentPeriodId failed: ${it.message}")

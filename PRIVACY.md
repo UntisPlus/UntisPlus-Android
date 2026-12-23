@@ -42,9 +42,10 @@ None of them are used to collect advertising identifiers or location data.
 
 UntisPlus contains no third-party tracking or crash-reporting SDKs. The app
 communicates with your school's Untis infrastructure, the UntisPlus proxy when
-selected or used by default, and URLs you configure or open yourself (school
-search, SSO provider pages, custom links, imported calendars, and the GitHub
-release check you can open from Settings).
+selected or used by default, schoolsearch.webuntis.com for school lookup, GitHub
+for an automatic daily release check (also available manually in About) and
+contributor information, and URLs you configure or open yourself (SSO provider
+pages, custom links, imported calendars).
 
 ## Untis itself
 

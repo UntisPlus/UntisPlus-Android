@@ -13,6 +13,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.ViewModel
 import androidx.navigation.toRoute
+import com.deelabs.untisplus.BuildConfig
 import com.deelabs.untisplus.R
 import com.deelabs.untisplus.api.model.untis.SchoolInfo
 import com.deelabs.untisplus.data.database.entities.buildApiUrl
@@ -244,7 +245,9 @@ class SsoLoginViewModel constructor(
 					val code = connection.responseCode
 					val stream = if (code in 200..299) connection.inputStream else connection.errorStream
 					val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-					if (code in 200..299) body else null.also { Log.d(TAG, "GET $url -> $code body=${body.take(300)}") }
+					if (code in 200..299) body else null.also {
+						if (BuildConfig.DEBUG) Log.d(TAG, "GET $url -> $code")
+					}
 				} finally {
 					connection.disconnect()
 				}
@@ -266,7 +269,6 @@ class SsoLoginViewModel constructor(
 		}
 
 		val body = fetchText("$serverRoot/api/profile/access", cookieHeader) ?: return null
-		Log.v(TAG, "profile/access -> body=${body.take(600).redactSecret()}")
 		return parseAccessData(body)
 	}
 
@@ -290,7 +292,3 @@ class SsoLoginViewModel constructor(
 	}
 }
 
-private fun String.redactSecret(): String = replace(
-	Regex("\"key\"\\s*:\\s*\"[A-Za-z0-9]+\""),
-	"\"key\":\"[REDACTED]\""
-)

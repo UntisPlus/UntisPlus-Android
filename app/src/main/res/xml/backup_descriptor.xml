@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-	<include
-		domain="file"
-		path="datastore/." />
-	<include
+	<!-- Never back up stored WebUntis credentials or app shared secrets. -->
+	<exclude
 		domain="database"
 		path="userdata.db" />
-	<include
-		domain="database"
-		path="roomfinder.db" />
+	<exclude
+		domain="file"
+		path="datastore/." />
+	<exclude
+		domain="sharedpref"
+		path="." />
 </full-backup-content>

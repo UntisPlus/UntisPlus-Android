@@ -42,6 +42,7 @@ class LocalTeacherAbsencesViewModel constructor(
 			val years = masterDataRepository.schoolYears().map { it.toTeacherAbsencesYear() }
 			years to repository.options()
 		}.onSuccess { (years, options) ->
+			runCatching {
 			val defaultYear = years.defaultYear(today)
 			val defaultFrom = defaultYear?.from?.let(LocalDate::parse)
 			val defaultTo = defaultYear?.to?.let(LocalDate::parse)
@@ -60,6 +61,10 @@ class LocalTeacherAbsencesViewModel constructor(
 					to = defaultTo ?: it.to,
 					reports = emptyList(),
 				)
+			}
+			}.onFailure {
+				android.util.Log.w("LocalTeacherAbsences", "Failed to initialize options", it)
+				_state.update { it.copy(loadingOptions = false, optionsError = true) }
 			}
 		}.onFailure {
 			_state.update { it.copy(loadingOptions = false, optionsError = true) }

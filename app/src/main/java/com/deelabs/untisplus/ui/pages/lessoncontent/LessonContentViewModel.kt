@@ -72,6 +72,7 @@ class LessonContentViewModel constructor(
 ) : ViewModel() {
 	private val today = LocalDate.now(clock)
 	private var loadedUntil: LocalDate? = null
+	private var scrollFloor: LocalDate = today.minusYears(2)
 
 	private val _state = MutableStateFlow(LessonContentUiState())
 	val state: StateFlow<LessonContentUiState> = _state
@@ -86,6 +87,7 @@ class LessonContentViewModel constructor(
 						java.time.LocalDate.parse(it.endDate.toString()),
 					)
 				}
+			scrollFloor = years.minOfOrNull { it.from } ?: today.minusYears(2)
 			val current = years.firstOrNull { !today.isBefore(it.from) && !today.isAfter(it.to) }
 			_state.update {
 				it.copy(
@@ -103,6 +105,7 @@ class LessonContentViewModel constructor(
 
 	fun selectYear(name: String?) {
 		val year = _state.value.schoolYears.firstOrNull { it.name == name }
+		if (year != null && year.from.isBefore(scrollFloor)) scrollFloor = year.from
 		_state.update {
 			it.copy(
 				selectedYear = year?.name,
@@ -165,7 +168,7 @@ class LessonContentViewModel constructor(
 				loading = false,
 				entries = result,
 				warning = null,
-				hasMore = to > from,
+				hasMore = to.isAfter(scrollFloor),
 			)
 		}
 	}
@@ -180,7 +183,7 @@ class LessonContentViewModel constructor(
 		val prevEnd = until.minusDays(1)
 		val windowEnd = if (prevEnd.isBefore(to)) prevEnd else to
 		val startCandidate = windowEnd.minusDays(29)
-		val windowStart = if (startCandidate.isAfter(from)) startCandidate else from
+		val windowStart = if (startCandidate.isAfter(scrollFloor)) startCandidate else scrollFloor
 		_state.update { it.copy(loadingMore = true) }
 		val more = withContext(Dispatchers.Default) {
 			loadWindow(windowStart, windowEnd, state.entries.map { it.periodId }.toSet())
@@ -191,7 +194,7 @@ class LessonContentViewModel constructor(
 				loadingMore = false,
 				entries = (it.entries + more).distinctBy { e -> e.periodId }
 					.sortedWith(compareByDescending<LessonContentEntry> { e -> e.date }.thenBy { e -> e.time }),
-				hasMore = windowStart.isAfter(from),
+				hasMore = windowStart.isAfter(scrollFloor),
 			)
 		}
 	}

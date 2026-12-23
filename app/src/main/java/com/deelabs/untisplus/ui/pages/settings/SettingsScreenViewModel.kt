@@ -210,10 +210,12 @@ class SettingsScreenViewModel constructor(
 		if (localSha.isBlank() || localSha == "unknown") {
 			return UpdateCheckResult.UpToDate
 		}
-		val commit = httpClient.get(URL_GITHUB_DEV_BRANCH_API).body<GitHubCommit>()
-		return if (!commit.sha.startsWith(localSha)) {
+		val compare = httpClient.get(
+			com.deelabs.untisplus.data.model.github.GitHubApi.devCompareUrl(localSha)
+		).body<com.deelabs.untisplus.data.model.github.GitHubCompare>()
+		return if (compare.behindBy > 0) {
 			UpdateCheckResult.DevUpdateAvailable(
-				remoteSha = commit.sha.take(7),
+				remoteSha = "+${compare.behindBy}",
 				branchUrl = URL_GITHUB_DEV_BRANCH,
 			)
 		} else {

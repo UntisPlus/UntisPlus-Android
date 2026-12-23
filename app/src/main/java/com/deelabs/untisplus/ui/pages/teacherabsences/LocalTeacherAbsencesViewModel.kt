@@ -27,7 +27,7 @@ class LocalTeacherAbsencesViewModel constructor(
 		TeacherAbsencesUiState(
 			supported = true,
 			from = today.minusDays(7),
-			to = today.minusDays(1),
+			to = today.plusDays(14),
 		)
 	)
 	val state: StateFlow<TeacherAbsencesUiState> = _state
@@ -44,7 +44,7 @@ class LocalTeacherAbsencesViewModel constructor(
 		}.onSuccess { (years, options) ->
 			val defaultYear = years.defaultYear(today)
 			val defaultFrom = defaultYear?.from?.let(LocalDate::parse)
-			val defaultTo = defaultYear?.to?.let(LocalDate::parse)?.coerceAtMost(today)
+			val defaultTo = defaultYear?.to?.let(LocalDate::parse)
 			val defaultMode = AnalyticsReportMode.entries.firstOrNull { mode -> options.targets.any { mode.matches(it) } }
 			val defaultTarget = defaultMode?.let { mode -> options.targets.firstOrNull { mode.matches(it) } }
 			_state.update {
@@ -111,7 +111,7 @@ class LocalTeacherAbsencesViewModel constructor(
 				_state.update { it.copy(loadingReport = false) }
 				return@launch
 			}
-			LocalDate.parse(years.minOf { it.from }) to LocalDate.parse(years.maxOf { it.to }).coerceAtMost(today)
+			LocalDate.parse(years.minOf { it.from }) to LocalDate.parse(years.maxOf { it.to })
 		}
 		_state.update { it.copy(loadingReport = true, reportError = null, reports = emptyList(), invalidRange = false) }
 		runCatching { repository.buildReport(target, from, to) }

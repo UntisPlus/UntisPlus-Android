@@ -87,8 +87,8 @@ class LessonContentViewModel constructor(
 				it.copy(
 					schoolYears = years,
 					selectedYear = current?.name,
-					from = current?.from ?: today.minusDays(30),
-					to = current?.to ?: today,
+					from = current?.from?.let { if (it > today.minusDays(30)) it else today.minusDays(30) } ?: today.minusDays(30),
+					to = today,
 				)
 			}
 			reload()
@@ -158,56 +158,12 @@ class LessonContentViewModel constructor(
 	}
 
 	private suspend fun loadEntries(from: LocalDate, to: LocalDate): Pair<List<LessonContentEntry>, String?> {
-		val elements = targetElements()
-		if (elements.isEmpty()) return emptyList<LessonContentEntry>() to "No accessible timetables"
-
 		val api = lessonContentApiFactory.create()
 		val restBase = lessonContentApiFactory.restApiUrl()
 		val token = lessonContentApiFactory.bearerToken()
-		val byId = linkedMapOf<Long, LessonContentEntry>()
-		var truncated = false
-		var requests = 0
-
-		var cursor = from
-		while (!cursor.isAfter(to) && requests < MAX_REQUESTS) {
-			val windowEnd = minOf(cursor.plusDays(CHUNK_DAYS - 1), to)
-			val startText = "${cursor}T00:00:00"
-			val endText = "${windowEnd}T23:59:00"
-			for ((type, id) in elements) {
-				if (requests >= MAX_REQUESTS) {
-					truncated = true
-					break
-				}
-				requests++
-				val url = "$restBase/view/v2/calendar-entry/detail?elementType=${type.id.toInt()}&elementId=$id&startDateTime=$startText&endDateTime=$endText"
-				runCatching {
-					api.getCalendarEntryDetail(restBase, token, type.id.toInt(), id, startText, endText)
-				}.onSuccess { response ->
-					val withContent = response.periods.count { !it.teachingContent.isNullOrBlank() }
-					android.util.Log.i("LessonContent", "$url -> ${response.periods.size} periods ($withContent with teachingContent)")
-					response.periods.forEach { period ->
-						val topic = period.teachingContent?.trim()?.takeIf { it.isNotBlank() } ?: return@forEach
-						val entry = period.toEntry(topic)
-						byId.putIfAbsent(entry.periodId, entry)
-					}
-				}.onFailure {
-					android.util.Log.w("LessonContent", "$url failed: ${it.message}", it)
-				}
-			}
-			cursor = windowEnd.plusDays(1)
-		}
-		if (!cursor.isAfter(to)) truncated = true
-
-		// Some schools return an empty list from the range endpoint; fall back to
-		// fetching the per-entry detail for recent lessons (the endpoint that
-		// powers the individual lesson's teaching content).
-		if (byId.isEmpty()) {
-			byId.putAll(loadViaPeriodDetail(api, restBase, token, from, to))
-		}
-
+		val byId = loadViaPeriodDetail(api, restBase, token, from, to)
 		val entries = byId.values.sortedWith(compareByDescending<LessonContentEntry> { it.date }.thenBy { it.time })
-		val warning = if (truncated) "Date range truncated for safety; narrow the period to see all lessons." else null
-		return entries to warning
+		return entries to null
 	}
 
 	private suspend fun loadViaPeriodDetail(
@@ -220,30 +176,50 @@ class LessonContentViewModel constructor(
 		val userData = masterDataRepository.userData?.user?.userData
 		val personal = userData?.getUsablePeriodElement() ?: userData?.getFallbackPeriodElements()?.firstOrNull()
 			?: return emptyMap()
-		val end = minOf(to, maxOf(from, today).plusDays(14))
-		val start = maxOf(from, end.minusDays(14))
-		val result: Result<List<Period>> = runCatching {
-			timetableRepository.timetableSource().get(
-				params = TimetableRepository.TimetableParams(
-					personal.id,
-					personal.type,
-					kotlinx.datetime.LocalDate.parse(start.toString()),
-					kotlinx.datetime.LocalDate.parse(end.toString()),
-				),
-				fromCache = FromCache.IF_FAILED,
-				maxAge = ONE_HOUR,
-				additionalKey = masterDataRepository.user?.id,
-			).last()
+		val elements = buildList {
+			add(personal)
+			userData?.klassenIds.orEmpty().filter { it > 0 }.distinct().take(2).forEach {
+				add(com.deelabs.untisplus.api.model.untis.timetable.PeriodElement(ElementType.CLASS, it))
+			}
+		}.distinct()
+		val periodById = linkedMapOf<Long, Period>()
+		var cursor = from
+		var windows = 0
+		while (!cursor.isAfter(to) && windows < MAX_TIMETABLE_WINDOWS && periodById.size < MAX_DETAIL_CALLS) {
+			val end = minOf(cursor.plusDays(29), to)
+			for (element in elements) {
+				val result: Result<List<Period>> = runCatching {
+					timetableRepository.timetableSource().get(
+						params = TimetableRepository.TimetableParams(
+							element.id,
+							element.type,
+							kotlinx.datetime.LocalDate.parse(cursor.toString()),
+							kotlinx.datetime.LocalDate.parse(end.toString()),
+						),
+						fromCache = FromCache.IF_FAILED,
+						maxAge = ONE_HOUR,
+						additionalKey = masterDataRepository.user?.id,
+					).last()
+				}
+				val fetched = result.getOrDefault(emptyList())
+				android.util.Log.i("LessonContent", "timetable ${element.type}/${element.id} $cursor..$end -> ${fetched.size} periods")
+				fetched.forEach { periodById.putIfAbsent(it.id, it) }
+				if (periodById.size >= MAX_DETAIL_CALLS) break
+			}
+			cursor = end.plusDays(1)
+			windows++
 		}
-		val candidates = result.getOrDefault(emptyList())
-			.sortedByDescending { it.startDateTime }
-			.take(MAX_DETAIL_CALLS)
-		android.util.Log.i("LessonContent", "fallback per-entry detail for ${candidates.size} periods ($start..$end)")
+		val candidates = periodById.values.sortedByDescending { it.startDateTime }.take(MAX_DETAIL_CALLS)
+		android.util.Log.i("LessonContent", "checking per-entry teaching content for ${candidates.size} periods")
 		return withContext(Dispatchers.IO) {
 			candidates.map { period ->
 				async {
-					val entry = runCatching { api.getCalendarEntry(restBase, token, period.id) }.getOrNull()
-					val topic = entry?.teachingContent?.trim()?.takeIf { it.isNotBlank() }
+					val detail = runCatching { api.getCalendarEntry(restBase, token, period.id) }.getOrNull()
+					var topic = detail?.teachingContent?.trim()?.takeIf { it.isNotBlank() }
+					if (topic == null) {
+						topic = runCatching { api.getRecentTeachingContents(restBase, token, period.id, 3) }
+							.getOrNull()?.teachingContents?.firstNotNullOfOrNull { it.text?.trim()?.takeIf { t -> t.isNotBlank() } }
+					}
 					if (topic != null) period.toLessonContentEntry(topic) else null
 				}
 			}.awaitAll().filterNotNull().associateBy { it.periodId }
@@ -321,5 +297,6 @@ class LessonContentViewModel constructor(
 		const val CHUNK_DAYS = 120L
 		const val MAX_REQUESTS = 16
 		const val MAX_DETAIL_CALLS = 25
+		const val MAX_TIMETABLE_WINDOWS = 6
 	}
 }

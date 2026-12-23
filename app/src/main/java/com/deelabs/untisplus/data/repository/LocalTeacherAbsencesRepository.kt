@@ -45,6 +45,7 @@ class LocalTeacherAbsencesRepository constructor(
 	)
 
 	suspend fun accessibleTargets(): List<AnalyticsTarget> = buildList {
+		add(AnalyticsTarget(mode = "all", name = "All accessible timetables"))
 		val userData = masterDataRepository.userData?.user?.userData
 		val isStudentLike = userData?.elemType in setOf(
 			ElementType.STUDENT, ElementType.PARENT, ElementType.LEGAL_GUARDIAN, ElementType.APPRENTICE_REPRESENTATIVE
@@ -283,6 +284,20 @@ class LocalTeacherAbsencesRepository constructor(
 			.map { PeriodElement(ElementType.STUDENT, it) }
 
 	private suspend fun targetElements(target: AnalyticsTarget): List<PeriodElement> = when (target.mode) {
+		"all" -> buildList<PeriodElement> {
+			personalElement()?.let { add(it) }
+			addAll(childElements())
+			masterDataRepository.allClasses.value
+				.filter { masterDataRepository.isAllowed(it) }
+				.take(MAX_CLASSES)
+				.forEach { add(it) }
+			masterDataRepository.userData?.user?.userData?.klassenIds.orEmpty()
+				.filter { it > 0 }.forEach { add(PeriodElement(ElementType.CLASS, it)) }
+			masterDataRepository.allTeachers.value
+				.filter { masterDataRepository.isAllowed(it) }
+				.take(6)
+				.forEach { add(it) }
+		}.distinct().take(MAX_ALL_ELEMENTS)
 		"personal" -> listOfNotNull(personalElement())
 		"student" -> target.id?.let { listOf(PeriodElement(ElementType.STUDENT, it)) }.orEmpty()
 		"teacher" -> target.id?.let { listOf(PeriodElement(ElementType.TEACHER, it)) }.orEmpty()
@@ -305,6 +320,7 @@ class LocalTeacherAbsencesRepository constructor(
 		const val MAX_CLASSES = 12
 		const val MAX_ELEMENTS_PER_TYPE = 24
 		const val MAX_STUDENT_TARGETS = 50
+		const val MAX_ALL_ELEMENTS = 8
 		const val PERIOD_DATA_CHUNK_SIZE = 20
 		const val MAX_PERIOD_DATA_CALLS = 60
 		val CANCELLATION_KEYWORDS = listOf("entfall", "ausfall", "fällt aus", "verfällt", "cancel", "cancelled", "canceled")

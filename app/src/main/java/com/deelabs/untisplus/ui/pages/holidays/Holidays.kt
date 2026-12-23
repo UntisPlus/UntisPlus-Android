@@ -74,7 +74,7 @@ fun Holidays(
 					CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
 					Text(stringResource(R.string.holidays_loading), style = MaterialTheme.typography.bodyMedium)
 				}
-			}
+			} else {
 			val next = state.nextFerien
 			val current = state.currentStretch
 			val holidayColors = CardDefaults.cardColors(
@@ -168,6 +168,7 @@ fun Holidays(
 						}
 					)
 				}
+			}
 			}
 		}
 	}

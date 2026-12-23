@@ -5,7 +5,9 @@ AntiFeatures:
   Tracking:
     en-US: By default, credentials and timetable requests are relayed through the
       developer-operated api-untis.deelabs.tech proxy, and a /me compatibility probe
-      is made at login. Official or custom endpoints avoid this.
+      is made at login. Official endpoints avoid the proxy; the app also queries
+      schoolsearch.webuntis.com for school lookup and checks GitHub for updates
+      once every 24 hours (manual check in About).
 Categories:
   - Calendar & Agenda
 License: GPL-3.0-only

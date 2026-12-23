@@ -70,6 +70,8 @@ fun SsoLogin(
 			clearCache(true)
 			settings.javaScriptEnabled = true
 			settings.domStorageEnabled = true
+			settings.allowFileAccess = false
+			settings.allowContentAccess = false
 			settings.useWideViewPort = true
 			settings.setSupportZoom(false)
 			settings.setBuiltInZoomControls(false)
@@ -77,11 +79,20 @@ fun SsoLogin(
 			CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 			webChromeClient = object : WebChromeClient() {
 				override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
-					Log.d("SsoWebView", "${consoleMessage?.messageLevel()}: ${consoleMessage?.message()} (${consoleMessage?.sourceId()}:${consoleMessage?.lineNumber()})")
+					if (com.deelabs.untisplus.BuildConfig.DEBUG) {
+						Log.d("SsoWebView", "${consoleMessage?.messageLevel()}: ${consoleMessage?.message()} (${consoleMessage?.sourceId()}:${consoleMessage?.lineNumber()})")
+					}
 					return true
 				}
 			}
 			webViewClient = object : WebViewClient() {
+				override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+					val scheme = request?.url?.scheme?.lowercase()
+					// Block file://, content://, intent://, javascript:// etc. in the
+					// WebView that holds WebUntis session cookies.
+					return scheme != "http" && scheme != "https"
+				}
+
 				override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
 					super.onPageStarted(view, url, favicon)
 					viewModel.onPageStarted()
@@ -97,7 +108,7 @@ fun SsoLogin(
 					// leaving the login page unstyled. Re-serve only those stylesheets with a
 					// correct type. Scoped to UCS hosts so we never touch the normal (already
 					// correct) assets of IServ, Keycloak, Microsoft, etc.
-					if (url.endsWith(".css", ignoreCase = true)) {
+					if (request.url?.scheme?.lowercase() == "https" && url.endsWith(".css", ignoreCase = true)) {
 						val host = request.url?.host.orEmpty()
 						if (host.contains("ucs-sso") || host.contains("schule-mv") || host.contains("univention")) {
 							try {

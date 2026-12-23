@@ -18,6 +18,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
+import com.deelabs.untisplus.BuildConfig
 import com.deelabs.untisplus.api.model.untis.enumeration.ElementType
 import com.deelabs.untisplus.ui.pages.classregister.ClassRegister
 import com.deelabs.untisplus.ui.pages.classregister.StudentAbsences
@@ -56,16 +57,11 @@ fun AppNavHost(
 
 	val navBackStackEntry by navController.currentBackStackEntryAsState()
 	LaunchedEffect(navBackStackEntry) {
-		var route = navController.currentBackStackEntry?.destination?.route
-		navController.currentBackStackEntry?.arguments?.keySet()
-
-		navController.currentBackStackEntry?.arguments?.let {
-			navController.currentBackStackEntry?.arguments?.keySet()?.forEach { key ->
-				val value = navController.currentBackStackEntry?.arguments?.get(key)?.toString() ?: "[null]"
-				route = route?.replaceFirst("{$key}", value)
-			}
+		// Never log navigation arguments: login deep links carry the user's
+		// plaintext username and app shared secret.
+		if (BuildConfig.DEBUG) {
+			Log.d("AppNavigation", navController.currentBackStackEntry?.destination?.route ?: "/")
 		}
-		Log.d("AppNavigation", route ?: "/")
 	}
 
 	NavHost(

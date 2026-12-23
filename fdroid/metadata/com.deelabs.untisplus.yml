@@ -21,7 +21,7 @@ Repo: https://github.com/UntisPlus/UntisPlus-Android
 Builds:
   - versionName: v1.7.0
     versionCode: 1070099
-    commit: 874edd6d4fbd4ed70a1c4b6ad04749a81eb1fff3
+    commit: a2b4cad9c83a2e3f44396dc3c73bd803f36a2b8c
     gradle:
       - yes
     output: app/build/outputs/apk/release/app-release-unsigned.apk
@@ -48,7 +48,7 @@ MaintainerNotes: |-
   credentials and timetable requests through the developer-operated proxy and
   probes /me. There is no analytics SDK; maintainers may decide whether
   NonFreeNet alone is sufficient.
-  Dev pre-release channel: v1.7.0-dev (versionCode 1070100, package com.deelabs.untisplus.dev, commit 874edd6d4fbd4ed70a1c4b6ad04749a81eb1fff3) is published as a GitHub pre-release; it cannot be an F-Droid Builds entry here because its applicationId differs from com.deelabs.untisplus.
+  Dev pre-release channel: v1.7.0-dev (versionCode 1070100, package com.deelabs.untisplus.dev, commit a2b4cad9c83a2e3f44396dc3c73bd803f36a2b8c) is published as a GitHub pre-release; it cannot be an F-Droid Builds entry here because its applicationId differs from com.deelabs.untisplus.
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$

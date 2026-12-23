@@ -49,9 +49,20 @@ class UntisMasterDataRepository constructor(
 	}
 
 	override suspend fun holidays(): List<com.deelabs.untisplus.data.database.entities.HolidayEntity> = withContext(Dispatchers.IO) {
+		currentUserData()?.holidays.orEmpty()
+	}
+
+	override suspend fun currentUserData(): UserWithData? = withContext(Dispatchers.IO) {
 		val userId = (userRepository.userState.value as? UserRepository.UserState.User)?.user?.id
-			?: return@withContext emptyList()
-		userDao.getByIdWithData(userId)?.holidays.orEmpty()
+			?: return@withContext null
+		userDao.getByIdWithData(userId)
+	}
+
+	override suspend fun awaitMasterData() {
+		for (attempt in 0..20) {
+			if (_userData.value != null) return
+			kotlinx.coroutines.delay(50)
+		}
 	}
 
 	private val _allClasses = MutableStateFlow<Map<Long, KlasseEntity>>(emptyMap())

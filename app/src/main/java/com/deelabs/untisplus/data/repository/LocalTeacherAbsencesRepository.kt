@@ -44,7 +44,9 @@ class LocalTeacherAbsencesRepository constructor(
 	/** Probes official timetables so only calendars the account can actually open are offered. */
 	private suspend fun detectAccessibleElements(): List<PeriodElement> {
 		if (detectedElements.isNotEmpty() && detectedForUser == userId) return detectedElements
-		val userData = masterDataRepository.userData?.user?.userData
+		masterDataRepository.awaitMasterData()
+		val userData = masterDataRepository.currentUserData()?.user?.userData
+		masterDataRepository.loadStudents()
 		val isParent = userData?.elemType in setOf(
 			ElementType.PARENT, ElementType.LEGAL_GUARDIAN, ElementType.APPRENTICE_REPRESENTATIVE
 		)
@@ -72,8 +74,8 @@ class LocalTeacherAbsencesRepository constructor(
 					additionalKey = userId,
 				).last()
 			}
-			val periods = result.getOrNull()
-			periods != null && (periods.isNotEmpty() || masterDataRepository.isAllowed(element))
+			// A successful official timetable response confirms access, even during holidays.
+			result.isSuccess
 		}
 		detectedForUser = userId
 		detectedElements = confirmed
@@ -82,13 +84,13 @@ class LocalTeacherAbsencesRepository constructor(
 	}
 
 	suspend fun options(): AnalyticsOptions = AnalyticsOptions(
-		school = masterDataRepository.userData?.user?.userData?.schoolName,
+		school = masterDataRepository.currentUserData()?.user?.userData?.schoolName,
 		targets = accessibleTargets(),
 	)
 
 	suspend fun accessibleTargets(): List<AnalyticsTarget> = buildList {
 		add(AnalyticsTarget(mode = "all", name = "All accessible timetables"))
-		val userData = masterDataRepository.userData?.user?.userData
+		val userData = masterDataRepository.currentUserData()?.user?.userData
 		val elements = detectAccessibleElements()
 		val personal = personalElement()
 		if (personal != null && personal in elements) {
@@ -301,12 +303,12 @@ class LocalTeacherAbsencesRepository constructor(
 		)
 	}
 
-	private fun personalElement(): PeriodElement? =
-		masterDataRepository.userData?.user?.userData?.getUsablePeriodElement()
-			?: masterDataRepository.userData?.user?.userData?.getFallbackPeriodElements()?.firstOrNull()
+	private suspend fun personalElement(): PeriodElement? =
+		masterDataRepository.currentUserData()?.user?.userData?.getUsablePeriodElement()
+			?: masterDataRepository.currentUserData()?.user?.userData?.getFallbackPeriodElements()?.firstOrNull()
 
-	private fun childElements(): List<PeriodElement> =
-		masterDataRepository.userData?.user?.userData?.children.orEmpty()
+	private suspend fun childElements(): List<PeriodElement> =
+		masterDataRepository.currentUserData()?.user?.userData?.children.orEmpty()
 			.mapNotNull { it?.id?.takeIf { id -> id > 0 } }
 			.distinct()
 			.map { PeriodElement(ElementType.STUDENT, it) }

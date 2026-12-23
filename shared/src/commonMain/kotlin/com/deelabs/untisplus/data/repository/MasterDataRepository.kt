@@ -21,6 +21,12 @@ interface MasterDataRepository {
 	/** Reads the active user's holidays directly from official master data. */
 	suspend fun holidays(): List<com.deelabs.untisplus.data.database.entities.HolidayEntity> = emptyList()
 
+	/** Reads the active user's full master-data snapshot directly, without waiting for the cached flow. */
+	suspend fun currentUserData(): UserWithData? = userData
+
+	/** Waits briefly for the cached master-data flows to be populated on a fresh instance. */
+	suspend fun awaitMasterData() = Unit
+
 	val allClasses: StateFlow<List<PeriodElement>>
 	val allTeachers: StateFlow<List<PeriodElement>>
 	val allSubjects: StateFlow<List<PeriodElement>>

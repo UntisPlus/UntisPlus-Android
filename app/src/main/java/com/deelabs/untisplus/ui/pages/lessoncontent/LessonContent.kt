@@ -142,9 +142,20 @@ fun LessonContent(
 						}
 						items(monthEntries, key = { it.periodId }) { entry ->
 							ListItem(
-								headlineContent = { Text(listOfNotNull(entry.subject.takeIf { it.isNotBlank() }, entry.date.formatShort(), entry.time.takeIf { it.isNotBlank() }).joinToString(" · ")) },
+								headlineContent = {
+									Text(
+										listOfNotNull(
+											entry.lesson.takeIf { it.isNotBlank() } ?: entry.subject.takeIf { it.isNotBlank() },
+											entry.date.formatShort(),
+											entry.time.takeIf { it.isNotBlank() }
+										).joinToString(" · ")
+									)
+								},
 								supportingContent = {
 									Column {
+										if (entry.subject.isNotBlank() && entry.lesson.isNotBlank()) {
+											Text(entry.subject, style = MaterialTheme.typography.labelMedium)
+										}
 										Text(entry.topic)
 										val info = listOfNotNull(entry.classes.takeIf { it.isNotBlank() }, entry.teachers.takeIf { it.isNotBlank() }).joinToString(" · ")
 										if (info.isNotBlank()) Text(info, style = MaterialTheme.typography.bodySmall)
@@ -170,7 +181,7 @@ fun LessonContent(
 						}
 					}
 					if (state.hasMore && state.searchQuery.isBlank()) {
-						item {
+						item(key = "load-more") {
 							LaunchedEffect(Unit) { viewModel.loadMore() }
 							Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
 								if (state.loadingMore) CircularProgressIndicator()

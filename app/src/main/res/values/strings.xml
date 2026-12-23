@@ -21,6 +21,7 @@
     <string name="holidays_duration">%1$d days</string>
     <string name="holidays_past">Past</string>
     <string name="holidays_none">No holidays available.</string>
+    <string name="holidays_loading">Loading holidays…</string>
     <string name="holidays_unknown">Holiday</string>
     <string name="holidays_all">All holidays</string>
     <string name="holidays_school_year">School year %1$s</string>

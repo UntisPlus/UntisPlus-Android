@@ -91,6 +91,7 @@ fun TimetableItemDetailsDialog(
 	periodItems: List<PeriodItem>,
 	timetableRepository: TimetableRepository,
 	masterDataRepository: MasterDataRepository,
+	lessonContentApiFactory: com.deelabs.untisplus.modules.LessonContentApiFactory = org.koin.compose.koinInject(),
 	initialPage: Int = 0,
 	onDismiss: (requestedElement: PeriodElement?) -> Unit
 ) {
@@ -220,6 +221,7 @@ fun TimetableItemDetailsDialog(
 						TimetableItemDetailsDialogPage(
 							masterDataRepository,
 							timetableRepository,
+							lessonContentApiFactory,
 							periodItem,
 							periodDataMap[periodItem.originalPeriod.id],
 							error = error,
@@ -257,6 +259,7 @@ fun TimetableItemDetailsDialog(
 private fun TimetableItemDetailsDialogPage(
 	masterDataRepository: MasterDataRepository,
 	timetableRepository: TimetableRepository,
+	lessonContentApiFactory: com.deelabs.untisplus.modules.LessonContentApiFactory,
 	periodItem: PeriodItem,
 	periodData: PeriodData?,
 	error: Throwable? = null,
@@ -304,6 +307,21 @@ private fun TimetableItemDetailsDialogPage(
 	var lessonTopicEditDialog by rememberSaveable { mutableStateOf<Long?>(null) }
 
 	var lessonTopicNew by rememberSaveable { mutableStateOf<String?>(periodData?.topic?.text) }
+	var restTeachingContent by remember { mutableStateOf<String?>(null) }
+	val currentPeriodId = periodItem.originalPeriod.id
+	LaunchedEffect(currentPeriodId) {
+		restTeachingContent = null
+		val result: Result<com.deelabs.untisplus.api.client.CalendarEntryDetailPeriod> = runCatching {
+			val api = lessonContentApiFactory.create()
+			api.getCalendarEntry(lessonContentApiFactory.restApiUrl(), lessonContentApiFactory.bearerToken(), currentPeriodId)
+		}
+		result.onSuccess { entry ->
+			android.util.Log.i("LessonContent", "detail $currentPeriodId -> teachingContent=${entry.teachingContent?.take(40)}")
+			restTeachingContent = entry.teachingContent?.trim()?.takeIf { it.isNotBlank() }
+		}.onFailure {
+			android.util.Log.w("LessonContent", "detail $currentPeriodId failed: ${it.message}")
+		}
+	}
 
 	Column(
 		horizontalAlignment = Alignment.CenterHorizontally,
@@ -538,7 +556,7 @@ private fun TimetableItemDetailsDialogPage(
 				)
 
 			// Lesson topic
-			if (periodItem.originalPeriod.can(PeriodRight.READ_LESSONTOPIC))
+			if (periodItem.originalPeriod.can(PeriodRight.READ_LESSONTOPIC) || !restTeachingContent.isNullOrBlank())
 				ListItemWithPeriodData(
 					periodData = periodData,
 					error = error,
@@ -546,7 +564,7 @@ private fun TimetableItemDetailsDialogPage(
 						Text(stringResource(id = R.string.all_lessontopic))
 					},
 					supportingContent = {
-						val topic = lessonTopicNew ?: it.topic?.text
+						val topic = lessonTopicNew ?: restTeachingContent ?: it.topic?.text
 
 						Text(
 							if (topic.isNullOrBlank())
@@ -602,7 +620,7 @@ private fun TimetableItemDetailsDialogPage(
 		}
 
 		lessonTopicEditDialog?.let { id ->
-			var text by rememberSaveable { mutableStateOf(periodData?.topic?.text ?: lessonTopicNew ?: "") }
+			var text by rememberSaveable { mutableStateOf(restTeachingContent ?: periodData?.topic?.text ?: lessonTopicNew ?: "") }
 			var loading by rememberSaveable { mutableStateOf(false) }
 			var dialogError by rememberSaveable { mutableStateOf<StringResourceDescriptor?>(null) }
 
@@ -642,20 +660,24 @@ private fun TimetableItemDetailsDialogPage(
 							loading = true
 
 							scope.launch {
-								timetableRepository.postLessonTopic(id, text)
-									.onSuccess {
-										if (it) {
-											lessonTopicNew = text
-											lessonTopicEditDialog = null
-										} else {
-											dialogError = StringResourceDescriptor(R.string.errormessagedictionary_generic)
-											loading = false
-										}
-									}
-									.onFailure {
-										dialogError = StringResourceDescriptor(R.string.all_api_error_generic, it.message ?: "null")
-										loading = false
-									}
+								val restOk = runCatching {
+									val api = lessonContentApiFactory.create()
+									api.saveTeachingContent(
+										lessonContentApiFactory.restApiUrl(),
+										lessonContentApiFactory.bearerToken(),
+										id,
+										text.trim(),
+									)
+								}.isSuccess
+								val ok = restOk || runCatching { timetableRepository.postLessonTopic(id, text).getOrThrow() }.isSuccess
+								if (ok) {
+									lessonTopicNew = text
+									restTeachingContent = text.trim().takeIf { it.isNotBlank() }
+									lessonTopicEditDialog = null
+								} else {
+									dialogError = StringResourceDescriptor(R.string.errormessagedictionary_generic)
+									loading = false
+								}
 							}
 						}) {
 						Text(stringResource(id = R.string.all_ok))

@@ -7,6 +7,7 @@ import com.deelabs.untisplus.ui.navigation.AppNavigator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.Clock
@@ -30,6 +31,7 @@ data class SchoolYearInfo(
 )
 
 data class HolidaysUiState(
+	val loading: Boolean = true,
 	val today: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault()),
 	val calendar: FreeCalendar = FreeCalendar.EMPTY,
 	val currentStretch: FreeStretch? = null,
@@ -51,6 +53,7 @@ class HolidaysViewModel constructor(
 	}
 
 	private suspend fun load() = withContext(Dispatchers.Default) {
+		_state.update { it.copy(loading = true) }
 		val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
 		val years = masterDataRepository.schoolYears().sortedBy { it.startDate }
 		val holidayEntities = masterDataRepository.holidays()
@@ -85,6 +88,7 @@ class HolidaysViewModel constructor(
 		}
 
 		_state.value = HolidaysUiState(
+			loading = false,
 			today = today,
 			calendar = calendar,
 			currentStretch = calendar.stretchAt(today),

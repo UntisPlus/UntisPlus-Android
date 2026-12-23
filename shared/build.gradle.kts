@@ -7,6 +7,7 @@ plugins {
 	alias(libs.plugins.kotlin.multiplatform)
 	alias(libs.plugins.agp.library)
 	alias(libs.plugins.ksp)
+	alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {

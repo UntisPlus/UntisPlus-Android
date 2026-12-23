@@ -198,13 +198,15 @@ class LessonContentViewModel constructor(
 		return entries to warning
 	}
 
-	private fun targetElements(): List<Pair<ElementType, Long>> = buildList {
+	private fun targetElements(): List<Pair<ElementType, Long>> = buildList<Pair<ElementType, Long>> {
 		val userData = masterDataRepository.userData?.user?.userData
+		userData?.klassenIds?.filter { it > 0 }?.take(2)?.forEach { add(ElementType.CLASS to it) }
 		(userData?.getUsablePeriodElement() ?: userData?.getFallbackPeriodElements()?.firstOrNull())?.let {
 			add(it.type to it.id)
 		}
-		userData?.klassenIds?.filter { it > 0 }?.take(2)?.forEach { add(ElementType.CLASS to it) }
-	}.distinct()
+		masterDataRepository.userData?.user?.userData?.children.orEmpty().mapNotNull { it?.id?.takeIf { id -> id > 0 } }
+			.take(3).forEach { add(ElementType.STUDENT to it) }
+	}.distinct().take(4)
 
 	private fun CalendarEntryDetailPeriod.toEntry(topic: String): LessonContentEntry {
 		val start = start.orEmpty()
@@ -247,7 +249,7 @@ class LessonContentViewModel constructor(
 	fun goBack() = navigator.popBackStack()
 
 	private companion object {
-		const val CHUNK_DAYS = 90L
-		const val MAX_REQUESTS = 12
+		const val CHUNK_DAYS = 120L
+		const val MAX_REQUESTS = 16
 	}
 }

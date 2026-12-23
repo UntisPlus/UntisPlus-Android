@@ -106,3 +106,24 @@ jobs:
                 --generate-notes
           fi
           gh release upload "$TAG" UntisPlus-dev.apk UntisPlus-dev-debug.apk --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Update F-Droid recipe dev entry (no rebuild)
+        run: |
+          VERSION=$(grep -oP 'versionNameValue = "\K[^"]+' app/build.gradle.kts)
+          BASE=$(( $(echo "$VERSION" | cut -d. -f1) * 1000000 + $(echo "$VERSION" | cut -d. -f2) * 10000 + $(echo "$VERSION" | cut -d. -f3 | tr -dc '0-9') * 100 ))
+          MASTER_CODE=$((BASE + 99))
+          DEV_CODE=$((MASTER_CODE + 1))
+          git fetch origin master --depth=1
+          MASTER_COMMIT=$(git rev-parse FETCH_HEAD)
+          python3 scripts/update-fdroid-metadata.py \
+            --master-version "$VERSION" --master-code "$MASTER_CODE" --master-commit "$MASTER_COMMIT" \
+            --dev-version "${VERSION}-dev" --dev-code "$DEV_CODE" --dev-commit "$GITHUB_SHA"
+          if git diff --quiet fdroid/metadata/com.deelabs.untisplus.yml; then
+            echo "F-Droid recipe already up to date"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add fdroid/metadata/com.deelabs.untisplus.yml
+          git commit -m "Update F-Droid recipe dev entry to ${VERSION}-dev"
+          git push origin HEAD:dev

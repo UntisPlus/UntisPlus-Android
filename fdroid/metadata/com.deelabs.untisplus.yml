@@ -22,14 +22,26 @@ RepoType: git
 Repo: https://github.com/UntisPlus/UntisPlus-Android
 
 Builds:
-  - versionName: v1.6.0
-    versionCode: 1060099
-    commit: 7729f3ce93ea79beb31a99d48693d797b505fa60
+  - versionName: v1.6.1
+    versionCode: 1060199
+    commit: c50abb10e136cde9f1e29d0ab29bf47237a2ce29
     gradle:
       - yes
     output: app/build/outputs/apk/release/app-release-unsigned.apk
     prebuild:
       - sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+      - printf '%s\n' 'org.gradle.configuration-cache=false' >> gradle.properties
+
+  - versionName: v1.6.1-dev
+    versionCode: 1060200
+    commit: c50abb10e136cde9f1e29d0ab29bf47237a2ce29
+    gradle:
+      - dev
+    output: app/build/outputs/apk/dev/app-dev-unsigned.apk
+    prebuild:
+      - sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
       - printf '%s\n' 'org.gradle.configuration-cache=false' >> gradle.properties
 
 MaintainerNotes: |-
@@ -54,5 +66,5 @@ MaintainerNotes: |-
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
 UpdateCheckData: fdroid/version.txt|versionCode=(\d+)|.|versionName=(v[0-9]+\.[0-9]+\.[0-9]+)
-CurrentVersion: v1.6.0
-CurrentVersionCode: 1060099
+CurrentVersion: v1.6.1
+CurrentVersionCode: 1060199

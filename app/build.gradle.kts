@@ -233,6 +233,13 @@ protobuf {
 
 	androidComponents {
 		onVariants(selector().all()) { variant ->
+			// Dev channel gets its own monotonic versionCode so F-Droid can ship
+			// both the stable and dev builds without colliding.
+			if (variant.buildType == "dev" || variant.buildType == "devDebug") {
+				variant.outputs.forEach { output ->
+					output.versionCode.set(deriveVersionCode(versionNameValue) + 1)
+				}
+			}
 			afterEvaluate {
 				val capName = variant.name.capitalized()
 				tasks.getByName<KotlinCompile>("ksp${capName}Kotlin") {
@@ -241,6 +248,13 @@ protobuf {
 			}
 		}
 	}
+}
+
+// Deterministic archives for reproducible F-Droid builds (SOURCE_DATE_EPOCH
+// is provided by the build server / fdroidserver).
+tasks.withType<AbstractArchiveTask>().configureEach {
+	isPreserveFileTimestamps = false
+	isReproducibleFileOrder = true
 }
 
 dependencies {

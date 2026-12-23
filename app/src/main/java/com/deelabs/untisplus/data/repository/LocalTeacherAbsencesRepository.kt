@@ -115,7 +115,9 @@ class LocalTeacherAbsencesRepository constructor(
 			add(AnalyticsTarget(mode = "student", id = student.id, name = masterDataRepository.getShortName(student, fallbackName)))
 		}
 		val classIds = (userData?.klassenIds.orEmpty().filter { it > 0 } +
-			masterDataRepository.allClasses.value.filter { masterDataRepository.isAllowed(it) }.map { it.id }).distinct()
+			if (isTeacher || !isParent) masterDataRepository.allClasses.value.map { it.id }
+			else masterDataRepository.allClasses.value.filter { masterDataRepository.isAllowed(it) }.map { it.id }
+			).distinct()
 		classIds.forEach { classId ->
 			add(AnalyticsTarget(mode = "class", id = classId, name = masterDataRepository.getShortName(classId, ElementType.CLASS, classId.toString())))
 		}

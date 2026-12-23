@@ -23,6 +23,17 @@ data class StudentRecipientsResponse(
 	val persons: List<StudentDirectoryRecipient> = emptyList(),
 )
 
+/** Official user entry from `view/v2/messages/users`. */
+@Serializable
+data class MessagesUser(
+	val id: Long? = null,
+	val displayName: String? = null,
+	val firstName: String? = null,
+	val lastName: String? = null,
+	val type: String? = null,
+	val role: String? = null,
+)
+
 /**
  * Official student directory via the WebUntis messenger recipient endpoints.
  * No proxy or third-party service is involved.
@@ -42,6 +53,16 @@ open class StudentDirectoryApi(
 	): StudentRecipientsResponse {
 		return get(
 			path = "$restApiUrl/view/v1/messages/recipients/STUDENTS",
+			headers = mapOf("Authorization" to "Bearer $bearerToken")
+		).body()
+	}
+
+	open suspend fun getUsers(
+		restApiUrl: String,
+		bearerToken: String,
+	): List<MessagesUser> {
+		return get(
+			path = "$restApiUrl/view/v2/messages/users",
 			headers = mapOf("Authorization" to "Bearer $bearerToken")
 		).body()
 	}

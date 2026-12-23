@@ -70,26 +70,44 @@ class StudentDirectoryRepository(
 			}
 
 			runCatching { api.getStudentRecipients(restBase, token) }
-				.onSuccess { addRecipients(it.persons) }
+				.onSuccess {
+					addRecipients(it.persons)
+					android.util.Log.i("StudentDirectory", "recipients/STUDENTS -> ${it.persons.size} persons")
+				}
 				.onFailure {
 					android.util.Log.w("StudentDirectory", "view/v1/messages/recipients/STUDENTS failed: ${it.message}")
 				}
 
-			// Supplements the full list with search results where permitted; single
-			// letters cover servers that require a minimum search length.
-			if (names.isEmpty()) {
-				val queries = listOf("") + ('a'..'z').map { it.toString() }
-				for (query in queries) {
-					runCatching { api.searchStudents(restBase, token, query) }
-						.onSuccess { addRecipients(it) }
-						.onFailure {
-							android.util.Log.w("StudentDirectory", "recipients/STUDENTS/search '$query' failed: ${it.message}")
-						}
-					if (names.size >= MAX_STUDENTS) break
+			runCatching { api.getUsers(restBase, token) }
+				.onSuccess { users ->
+					users.forEach { u ->
+						val id = u.id?.takeIf { it > 0 } ?: return@forEach
+						if (u.type.equals("TEACHER", ignoreCase = true) || u.role.equals("TEACHER", ignoreCase = true)) return@forEach
+						val name = u.displayName?.takeIf { it.isNotBlank() }
+							?: listOfNotNull(u.firstName, u.lastName).filter { it.isNotBlank() }.joinToString(" ")
+						names.putIfAbsent(id, name.ifBlank { id.toString() })
+					}
+					android.util.Log.i("StudentDirectory", "view/v2/messages/users -> ${users.size} users")
 				}
+				.onFailure {
+					android.util.Log.w("StudentDirectory", "view/v2/messages/users failed: ${it.message}")
+				}
+
+			// Always merge search results: the sections endpoint can be capped or
+			// grouped, and single letters cover servers requiring a minimum query.
+			val queries = listOf("") + ('a'..'z').map { it.toString() }
+			var searchRequests = 0
+			for (query in queries) {
+				if (searchRequests >= MAX_SEARCH_REQUESTS || names.size >= MAX_STUDENTS) break
+				searchRequests++
+				runCatching { api.searchStudents(restBase, token, query) }
+					.onSuccess { addRecipients(it) }
+					.onFailure {
+						android.util.Log.w("StudentDirectory", "recipients/STUDENTS/search '$query' failed: ${it.message}")
+					}
 			}
 
-			android.util.Log.i("StudentDirectory", "Loaded ${names.size} students from official messenger recipients")
+			android.util.Log.i("StudentDirectory", "Loaded ${names.size} students total from official endpoints")
 			if (cachedUserId != user.id) _students.value = emptyMap()
 			_students.value = names.toSortedMap().toMap()
 			cachedUserId = user.id
@@ -100,5 +118,6 @@ class StudentDirectoryRepository(
 	private companion object {
 		const val CACHE_TTL_MILLIS = 10 * 60 * 1000L
 		const val MAX_STUDENTS = 3000
+		const val MAX_SEARCH_REQUESTS = 27
 	}
 }

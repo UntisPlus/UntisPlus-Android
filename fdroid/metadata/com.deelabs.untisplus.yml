@@ -33,17 +33,6 @@ Builds:
       - export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
       - printf '%s\n' 'org.gradle.configuration-cache=false' >> gradle.properties
 
-  - versionName: v1.6.1-dev
-    versionCode: 1060200
-    commit: 4a47357ebfc4b482cd51d33515e5f3f389c454a8
-    gradle:
-      - dev
-    output: app/build/outputs/apk/dev/app-dev-unsigned.apk
-    prebuild:
-      - sdkmanager "platforms;android-36" "build-tools;36.0.0"
-      - export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
-      - printf '%s\n' 'org.gradle.configuration-cache=false' >> gradle.properties
-
 MaintainerNotes: |-
   The pinned commit is the v1.6.0 release tag: own-absence editing, Parents'
   Day, teacher substitution requests, account/password flows and rights-driven
@@ -62,6 +51,7 @@ MaintainerNotes: |-
   credentials and timetable requests through the developer-operated proxy and
   probes /me. There is no analytics SDK; maintainers may decide whether
   NonFreeNet alone is sufficient.
+  Dev pre-release channel: v1.6.1-dev (versionCode 1060200, package com.deelabs.untisplus.dev, commit 4a47357ebfc4b482cd51d33515e5f3f389c454a8) is published as a GitHub pre-release; it cannot be an F-Droid Builds entry here because its applicationId differs from com.deelabs.untisplus.
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$

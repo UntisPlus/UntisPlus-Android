@@ -74,6 +74,17 @@ open class LessonContentApi(
 		).body()
 	}
 
+	open suspend fun getCalendarEntry(
+		restApiUrl: String,
+		bearerToken: String,
+		entryId: Long,
+	): CalendarEntryDetailPeriod {
+		return get(
+			path = "$restApiUrl/view/v2/calendar-entry/$entryId/detail",
+			headers = mapOf("Authorization" to "Bearer $bearerToken")
+		).body()
+	}
+
 	open suspend fun getRecentTeachingContents(
 		restApiUrl: String,
 		bearerToken: String,

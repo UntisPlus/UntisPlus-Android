@@ -22,6 +22,7 @@ import com.deelabs.untisplus.ui.pages.substitutionrequests.SubstitutionRequestsV
 import com.deelabs.untisplus.ui.pages.teacherabsences.TeacherAbsencesViewModel
 import com.deelabs.untisplus.ui.pages.teacherabsences.LocalTeacherAbsencesViewModel
 import com.deelabs.untisplus.ui.pages.holidays.HolidaysViewModel
+import com.deelabs.untisplus.ui.pages.lessoncontent.LessonContentViewModel
 import com.deelabs.untisplus.ui.pages.timetable.TimetableDrawerViewModel
 import com.deelabs.untisplus.ui.pages.timetable.TimetableViewModel
 import com.deelabs.untisplus.ui.pages.settings.DeviceCalendarsViewModel
@@ -65,6 +66,8 @@ val viewModelModule = module {
 	viewModelOf(::LocalTeacherAbsencesViewModel)
 
 	viewModelOf(::HolidaysViewModel)
+
+	viewModelOf(::LessonContentViewModel)
 
 	viewModelOf(::StudentAbsencesViewModel)
 

@@ -22,6 +22,8 @@
 
 -dontnote kotlinx.serialization.SerializationKt
 -keepattributes *Annotation*, InnerClasses
+-keep @kotlinx.serialization.Serializable class com.deelabs.untisplus.** { *; }
+-keep class com.deelabs.untisplus.data.model.github.** { *; }
 -keep,includedescriptorclasses class com.deelabs.untisplus.**$$serializer { *; }
 -keepclassmembers class com.deelabs.untisplus.** {
     *** Companion;

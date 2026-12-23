@@ -45,7 +45,12 @@ val jsonRpcApiClientModule = module {
 	single<HttpClient>(named("json")) {
 		HttpClient(get<HttpClientEngineFactory<*>>().create()) {
 			install(ContentNegotiation) {
-				json()
+				json(kotlinx.serialization.json.Json {
+					ignoreUnknownKeys = true
+					isLenient = true
+					coerceInputValues = true
+					explicitNulls = false
+				})
 			}
 			install(HttpRequestRetry) {
 				retryOnServerErrors(maxRetries = 3)

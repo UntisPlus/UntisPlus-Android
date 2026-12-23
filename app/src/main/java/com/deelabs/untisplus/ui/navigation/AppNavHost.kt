@@ -33,6 +33,7 @@ import com.deelabs.untisplus.ui.pages.splash.Splash
 import com.deelabs.untisplus.ui.pages.teacherabsences.TeacherAbsences
 import com.deelabs.untisplus.ui.pages.teacherabsences.TeacherAbsencesLocal
 import com.deelabs.untisplus.ui.pages.holidays.Holidays
+import com.deelabs.untisplus.ui.pages.lessoncontent.LessonContent
 import com.deelabs.untisplus.ui.pages.timetable.Timetable
 import soup.compose.material.motion.animation.materialSharedAxisXIn
 import soup.compose.material.motion.animation.materialSharedAxisXOut
@@ -188,6 +189,23 @@ fun AppNavHost(
 			},
 		) {
 			Holidays()
+		}
+
+		composable<AppRoutes.LessonContent>(
+			enterTransition = {
+				slideInVertically() { it / 2 } + fadeIn()
+			},
+			exitTransition = {
+				slideOutVertically() { it / 2 } + fadeOut()
+			},
+			popEnterTransition = {
+				slideInVertically() { it / 2 } + fadeIn()
+			},
+			popExitTransition = {
+				slideOutVertically() { it / 2 } + fadeOut()
+			},
+		) {
+			LessonContent()
 		}
 
 		composable<AppRoutes.RoomFinder>(

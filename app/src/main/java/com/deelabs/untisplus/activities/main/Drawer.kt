@@ -93,6 +93,13 @@ fun DrawerItems(
 		)
 		add(
 			NavItemNavigation(
+				icon = painterResource(id = R.drawable.all_lessontopic),
+				label = stringResource(id = R.string.activity_title_lesson_content),
+				route = AppRoutes.LessonContent
+			)
+		)
+		add(
+			NavItemNavigation(
 				icon = painterResource(id = R.drawable.all_search_rooms),
 				label = stringResource(id = R.string.activity_title_free_rooms),
 				route = AppRoutes.RoomFinder

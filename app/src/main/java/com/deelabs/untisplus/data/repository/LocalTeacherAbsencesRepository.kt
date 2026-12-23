@@ -62,20 +62,24 @@ class LocalTeacherAbsencesRepository constructor(
 		childElements().forEach { child ->
 			add(AnalyticsTarget(mode = "student", id = child.id, name = masterDataRepository.getShortName(child, child.id.toString())))
 		}
-		if (isStudentLike) {
-			userData?.klassenIds.orEmpty().filter { it > 0 }.distinct().forEach { classId ->
-				add(AnalyticsTarget(mode = "class", id = classId, name = masterDataRepository.getShortName(classId, ElementType.CLASS, classId.toString())))
-			}
-		} else {
-			masterDataRepository.allClasses.value
-				.filter { masterDataRepository.isAllowed(it) }
-				.forEach { add(AnalyticsTarget(mode = "class", id = it.id, name = masterDataRepository.getLongName(it))) }
+		val accessibleClasses = masterDataRepository.allClasses.value
+			.filter { masterDataRepository.isAllowed(it) }
+			.take(MAX_CLASSES)
+		val classIds = (userData?.klassenIds.orEmpty().filter { it > 0 } + accessibleClasses.map { it.id }).distinct()
+		classIds.take(MAX_CLASSES).forEach { classId ->
+			add(AnalyticsTarget(mode = "class", id = classId, name = masterDataRepository.getShortName(classId, ElementType.CLASS, classId.toString())))
+		}
+		if (!isStudentLike) {
 			masterDataRepository.allTeachers.value
 				.filter { masterDataRepository.isAllowed(it) }
+				.take(MAX_ELEMENTS_PER_TYPE)
 				.forEach { add(AnalyticsTarget(mode = "teacher", id = it.id, name = masterDataRepository.getLongName(it))) }
-			masterDataRepository.allRooms.value
-				.filter { masterDataRepository.isAllowed(it) }
-				.forEach { add(AnalyticsTarget(mode = "room", id = it.id, name = masterDataRepository.getLongName(it))) }
+			masterDataRepository.studentNames.value.entries
+				.sortedBy { it.value }
+				.take(MAX_STUDENT_TARGETS)
+				.forEach { (id, name) ->
+					add(AnalyticsTarget(mode = "student", id = id, name = name))
+				}
 		}
 	}
 
@@ -283,7 +287,6 @@ class LocalTeacherAbsencesRepository constructor(
 		"student" -> target.id?.let { listOf(PeriodElement(ElementType.STUDENT, it)) }.orEmpty()
 		"teacher" -> target.id?.let { listOf(PeriodElement(ElementType.TEACHER, it)) }.orEmpty()
 		"class", "class-history" -> target.id?.let { listOf(PeriodElement(ElementType.CLASS, it)) }.orEmpty()
-		"room" -> target.id?.let { listOf(PeriodElement(ElementType.ROOM, it)) }.orEmpty()
 		else -> emptyList()
 	}
 
@@ -301,6 +304,7 @@ class LocalTeacherAbsencesRepository constructor(
 		const val MAX_WINDOWS = 12
 		const val MAX_CLASSES = 12
 		const val MAX_ELEMENTS_PER_TYPE = 24
+		const val MAX_STUDENT_TARGETS = 50
 		const val PERIOD_DATA_CHUNK_SIZE = 20
 		const val MAX_PERIOD_DATA_CALLS = 60
 		val CANCELLATION_KEYWORDS = listOf("entfall", "ausfall", "fällt aus", "verfällt", "cancel", "cancelled", "canceled")

@@ -257,6 +257,12 @@ tasks.withType<AbstractArchiveTask>().configureEach {
 	isReproducibleFileOrder = true
 }
 
+// fdroidserver always invokes `assemble<Flavor>Release` for a Builds entry;
+// alias it to our `dev` build type so the dev entry can be verified as-is.
+tasks.register("assembleDevRelease") {
+	dependsOn("assembleDev")
+}
+
 dependencies {
 	implementation(libs.androidx.activity.compose)
 	implementation(libs.androidx.appcompat)

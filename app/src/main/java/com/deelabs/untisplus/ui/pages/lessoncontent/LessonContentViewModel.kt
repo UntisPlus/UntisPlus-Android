@@ -33,6 +33,7 @@ data class LessonContentEntry(
 	val date: LocalDate,
 	val time: String,
 	val subject: String,
+	val lesson: String = "",
 	val classes: String,
 	val teachers: String,
 	val topic: String,
@@ -158,7 +159,7 @@ class LessonContentViewModel constructor(
 		_state.update { it.copy(loading = true, error = null, warning = null, hasMore = false) }
 		loadedUntil = null
 		val result = withContext(Dispatchers.Default) { loadWindow(from, to, emptySet()) }
-		loadedUntil = from
+		loadedUntil = to.plusDays(1)
 		_state.update {
 			it.copy(
 				loading = false,
@@ -173,10 +174,13 @@ class LessonContentViewModel constructor(
 	fun loadMore() = viewModelScope.launch {
 		val state = _state.value
 		val from = state.from ?: return@launch
+		val to = state.to ?: return@launch
 		val until = loadedUntil ?: return@launch
-		if (state.loading || state.loadingMore || !state.hasMore || until <= from) return@launch
-		val windowEnd = until.minusDays(1)
-		val windowStart = maxOf(from, windowEnd.minusDays(29))
+		if (state.loading || state.loadingMore || !state.hasMore || !until.isAfter(from)) return@launch
+		val prevEnd = until.minusDays(1)
+		val windowEnd = if (prevEnd.isBefore(to)) prevEnd else to
+		val startCandidate = windowEnd.minusDays(29)
+		val windowStart = if (startCandidate.isAfter(from)) startCandidate else from
 		_state.update { it.copy(loadingMore = true) }
 		val more = withContext(Dispatchers.Default) {
 			loadWindow(windowStart, windowEnd, state.entries.map { it.periodId }.toSet())
@@ -187,7 +191,7 @@ class LessonContentViewModel constructor(
 				loadingMore = false,
 				entries = (it.entries + more).distinctBy { e -> e.periodId }
 					.sortedWith(compareByDescending<LessonContentEntry> { e -> e.date }.thenBy { e -> e.time }),
-				hasMore = windowStart > from,
+				hasMore = windowStart.isAfter(from),
 			)
 		}
 	}
@@ -273,6 +277,7 @@ class LessonContentViewModel constructor(
 			date = LocalDate.parse(startDateTime.date.toString()),
 			time = "${startDateTime.time.toString().take(5)}–${endDateTime.time.toString().take(5)}",
 			subject = names(ElementType.SUBJECT),
+			lesson = text.lesson.takeIf { it.isNotBlank() }.orEmpty(),
 			classes = names(ElementType.CLASS),
 			teachers = names(ElementType.TEACHER),
 			topic = topic,

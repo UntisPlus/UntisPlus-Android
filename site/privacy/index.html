@@ -20,8 +20,8 @@
 	<h2>Short version</h2>
 	<ul>
 		<li>UntisPlus has no ads, analytics, crash-reporting SDKs, Google Play Services, or Firebase.</li>
-		<li>New accounts use a developer-operated proxy by default. It relays login and timetable requests so the app can work with schools that require the official app's API contract.</li>
-		<li>You can choose a direct WebUntis server or your own proxy instead. Then the developer proxy is not used.</li>
+		<li>New accounts connect directly to your school's official WebUntis server by default. The developer proxy is not used.</li>
+		<li>In Advanced login options you can opt in to the developer-operated proxy or your own proxy/customer endpoint; then traffic goes to the endpoint you selected.</li>
 		<li>Profile data is stored locally on your device. Deleting a profile removes it from the app; uninstalling removes the remaining app data.</li>
 	</ul>
 
@@ -38,8 +38,8 @@
 	</ul>
 	<p>UntisPlus does not collect advertising IDs, precise location, contacts, call logs, SMS, or device fingerprints.</p>
 
-	<h2>Default developer proxy</h2>
-	<p>When you create a new account with the default options, login and timetable requests are sent through <code>api-untis.deelabs.tech</code>. The proxy:</p>
+	<h2>Optional developer proxy</h2>
+	<p>Only when you explicitly enable the UntisPlus proxy under Advanced login options are login and timetable requests sent through <code>api-untis.deelabs.tech</code>. The proxy:</p>
 	<ul>
 		<li>relays your credentials and requests to your school's WebUntis server and returns the response to the app;</li>
 		<li>makes a one-time <code>/me</code> compatibility probe at login to detect supported proxy features;</li>
@@ -64,7 +64,7 @@
 	</ul>
 
 	<h2>Other network requests</h2>
-	<p>The app checks GitHub for releases and, on the About screen, contributor information. Those requests go to GitHub and are covered by <a href="https://docs.github.com/en/github/site-policy/github-privacy-statement">GitHub's privacy statement</a>. No request is made to Google Play Services, Firebase, ad networks, or analytics providers.</p>
+	<p>The app only checks GitHub for releases when you press "Check for updates" on the About screen, and loads contributor information there on request. Those requests go to GitHub and are covered by <a href="https://docs.github.com/en/github/site-policy/github-privacy-statement">GitHub's privacy statement</a>. No request is made to Google Play Services, Firebase, ad networks, or analytics providers.</p>
 
 	<h2>Children</h2>
 	<p>UntisPlus is not directed at children as a standalone social service. School accounts are provided and controlled by the school or guardian; schools and guardians are responsible for their use of Untis.</p>

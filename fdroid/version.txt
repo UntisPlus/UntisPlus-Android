@@ -1,2 +1,2 @@
-versionName=v1.6.1
-versionCode=1060199
+versionName=v1.7.0
+versionCode=1070099

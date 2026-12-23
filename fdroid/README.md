@@ -17,4 +17,19 @@ The pinned build commit is `7729f3ce93ea79beb31a99d48693d797b505fa60` (tag `v1.6
 
 Auto-update is enabled via `UpdateCheckMode: Tags` and `UpdateCheckData` reading `fdroid/version.txt`. When cutting a release tag, update `fdroid/version.txt` in the same commit and keep it in sync with `versionNameValue` and `deriveVersionCode()` in `app/build.gradle.kts`. The GitHub release workflow now fails if those values disagree. See `docs/RELEASING.md` for the full release checklist.
 
-The `Tracking` anti-feature is declared deliberately because the default login route relays credentials and timetable traffic through the developer-operated proxy. The MR notes ask maintainers to decide whether `NonFreeNet` alone is sufficient; do not remove `Tracking` unilaterally.
+The `Tracking` anti-feature was removed starting with v1.7.0 because the default login route is
+now official-direct WebUntis and GitHub update checks are manual only; `NonFreeNet` remains because
+the Untis service itself is not libre. The optional developer proxy is disclosed in `PRIVACY.md`.
+
+### Reproducible builds
+
+F-Droid recipes set `SOURCE_DATE_EPOCH` from the pinned commit's timestamp, use deterministic
+archives (`isPreserveFileTimestamps = false`, `isReproducibleFileOrder = true`) and disable Gradle's
+configuration cache. To verify locally with `fdroidserver` and `gradlew-fdroid` installed:
+
+```sh
+fdroid lint com.deelabs.untisplus
+fdroid rewritemeta com.deelabs.untisplus   # should produce no diff
+fdroid build --test --no-refresh --skip-scan com.deelabs.untisplus:<versionCode>
+```
+

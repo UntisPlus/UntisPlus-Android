@@ -43,6 +43,8 @@ class AppUpdateRepository(
 	}
 
 	suspend fun checkForUpdate(force: Boolean = false): AppUpdateStatus {
+		// The timetable warning is release-only; dev builds use the manual check in About.
+		if (BuildConfig.DEBUG) return AppUpdateStatus.NoCheck
 		val now = System.currentTimeMillis()
 		val settings = globalSettingsRepository.getSettings().first()
 		val last = settings.updateLastCheckMillis
@@ -91,10 +93,12 @@ class AppUpdateRepository(
 	private suspend fun checkDev(): AppUpdateStatus {
 		val localSha = BuildConfig.GIT_COMMIT_SHA
 		if (localSha.isBlank() || localSha == "unknown") return AppUpdateStatus.NoCheck
-		val commit = httpClient.get(URL_GITHUB_DEV_BRANCH_API).body<GitHubCommit>()
-		return if (!commit.sha.startsWith(localSha)) {
+		val compare = httpClient.get(
+			com.deelabs.untisplus.data.model.github.GitHubApi.devCompareUrl(localSha)
+		).body<com.deelabs.untisplus.data.model.github.GitHubCompare>()
+		return if (compare.behindBy > 0) {
 			AppUpdateStatus.UpdateAvailable(
-				latestVersion = "dev-${commit.sha.take(7)}",
+				latestVersion = "dev (+${compare.behindBy})",
 				releaseUrl = URL_GITHUB_DEV_BRANCH,
 				downloadUrl = null,
 				notes = null,

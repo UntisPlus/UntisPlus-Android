@@ -5,6 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.deelabs.untisplus.api.client.CalendarEntryDetailPeriod
 import com.deelabs.untisplus.api.model.untis.enumeration.ElementType
 import com.deelabs.untisplus.data.repository.MasterDataRepository
+import com.deelabs.untisplus.api.model.untis.timetable.Period
+import crocodile8.universal_cache.FromCache
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.last
 import com.deelabs.untisplus.data.repository.TimetableRepository
 import com.deelabs.untisplus.modules.LessonContentApiFactory
 import com.deelabs.untisplus.ui.navigation.AppNavigator
@@ -193,9 +198,72 @@ class LessonContentViewModel constructor(
 		}
 		if (!cursor.isAfter(to)) truncated = true
 
+		// Some schools return an empty list from the range endpoint; fall back to
+		// fetching the per-entry detail for recent lessons (the endpoint that
+		// powers the individual lesson's teaching content).
+		if (byId.isEmpty()) {
+			byId.putAll(loadViaPeriodDetail(api, restBase, token, from, to))
+		}
+
 		val entries = byId.values.sortedWith(compareByDescending<LessonContentEntry> { it.date }.thenBy { it.time })
 		val warning = if (truncated) "Date range truncated for safety; narrow the period to see all lessons." else null
 		return entries to warning
+	}
+
+	private suspend fun loadViaPeriodDetail(
+		api: com.deelabs.untisplus.api.client.LessonContentApi,
+		restBase: String,
+		token: String,
+		from: LocalDate,
+		to: LocalDate,
+	): Map<Long, LessonContentEntry> {
+		val userData = masterDataRepository.userData?.user?.userData
+		val personal = userData?.getUsablePeriodElement() ?: userData?.getFallbackPeriodElements()?.firstOrNull()
+			?: return emptyMap()
+		val end = minOf(to, maxOf(from, today).plusDays(14))
+		val start = maxOf(from, end.minusDays(14))
+		val result: Result<List<Period>> = runCatching {
+			timetableRepository.timetableSource().get(
+				params = TimetableRepository.TimetableParams(
+					personal.id,
+					personal.type,
+					kotlinx.datetime.LocalDate.parse(start.toString()),
+					kotlinx.datetime.LocalDate.parse(end.toString()),
+				),
+				fromCache = FromCache.IF_FAILED,
+				maxAge = ONE_HOUR,
+				additionalKey = masterDataRepository.user?.id,
+			).last()
+		}
+		val candidates = result.getOrDefault(emptyList())
+			.sortedByDescending { it.startDateTime }
+			.take(MAX_DETAIL_CALLS)
+		android.util.Log.i("LessonContent", "fallback per-entry detail for ${candidates.size} periods ($start..$end)")
+		return withContext(Dispatchers.IO) {
+			candidates.map { period ->
+				async {
+					val entry = runCatching { api.getCalendarEntry(restBase, token, period.id) }.getOrNull()
+					val topic = entry?.teachingContent?.trim()?.takeIf { it.isNotBlank() }
+					if (topic != null) period.toLessonContentEntry(topic) else null
+				}
+			}.awaitAll().filterNotNull().associateBy { it.periodId }
+		}
+	}
+
+	private fun Period.toLessonContentEntry(topic: String): LessonContentEntry {
+		fun names(type: ElementType): String = elements.filter { it.type == type }
+			.map { masterDataRepository.getShortName(it, it.id.toString()).takeIf { it != "?" } ?: it.id.toString() }
+			.distinct().joinToString(", ")
+		return LessonContentEntry(
+			periodId = id,
+			date = LocalDate.parse(startDateTime.date.toString()),
+			time = "${startDateTime.time.toString().take(5)}–${endDateTime.time.toString().take(5)}",
+			subject = names(ElementType.SUBJECT),
+			classes = names(ElementType.CLASS),
+			teachers = names(ElementType.TEACHER),
+			topic = topic,
+			canWrite = false,
+		)
 	}
 
 	private fun targetElements(): List<Pair<ElementType, Long>> = buildList<Pair<ElementType, Long>> {
@@ -249,7 +317,9 @@ class LessonContentViewModel constructor(
 	fun goBack() = navigator.popBackStack()
 
 	private companion object {
+		const val ONE_HOUR = 60 * 60 * 1000L
 		const val CHUNK_DAYS = 120L
 		const val MAX_REQUESTS = 16
+		const val MAX_DETAIL_CALLS = 25
 	}
 }

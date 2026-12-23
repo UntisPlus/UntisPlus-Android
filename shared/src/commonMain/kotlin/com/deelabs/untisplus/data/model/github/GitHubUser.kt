@@ -11,7 +11,17 @@ object GitHubApi {
 	const val URL_GITHUB_RELEASES_API = "$URL_GITHUB_REPOSITORY_API/releases/latest"
 	const val URL_GITHUB_DEV_BRANCH_API = "$URL_GITHUB_REPOSITORY_API/commits/dev"
 	const val URL_GITHUB_DEV_BRANCH = "$URL_GITHUB_REPOSITORY/tree/dev"
+
+	fun devCompareUrl(localSha: String) = "$URL_GITHUB_REPOSITORY_API/compare/$localSha...dev"
 }
+
+/** Subset of GitHub's compare API response needed to detect being behind dev. */
+@Serializable
+data class GitHubCompare(
+	@SerialName("status") val status: String = "",
+	@SerialName("ahead_by") val aheadBy: Int = 0,
+	@SerialName("behind_by") val behindBy: Int = 0,
+)
 
 @Serializable
 data class GitHubUser(

@@ -113,19 +113,30 @@ class LessonContentViewModel constructor(
 	fun saveTopic(text: String) = viewModelScope.launch {
 		val entry = _state.value.editing ?: return@launch
 		_state.update { it.copy(saving = true) }
-		timetableRepository.postLessonTopic(entry.periodId, text.trim())
-			.onSuccess {
-				_state.update { state ->
-					state.copy(
-						saving = false,
-						editing = null,
-						entries = state.entries.map { e -> if (e.periodId == entry.periodId) e.copy(topic = text.trim()) else e },
-					)
-				}
+		val value = text.trim()
+		val saved = runCatching {
+			lessonContentApiFactory.create().saveTeachingContent(
+				lessonContentApiFactory.restApiUrl(),
+				lessonContentApiFactory.bearerToken(),
+				entry.periodId,
+				value,
+			)
+		}.onFailure {
+			android.util.Log.w("LessonContent", "REST teaching content save failed, trying JSON-RPC", it)
+		}.isSuccess || runCatching {
+			timetableRepository.postLessonTopic(entry.periodId, value).getOrThrow()
+		}.isSuccess
+		if (saved) {
+			_state.update { state ->
+				state.copy(
+					saving = false,
+					editing = null,
+					entries = state.entries.map { e -> if (e.periodId == entry.periodId) e.copy(topic = value) else e },
+				)
 			}
-			.onFailure { error ->
-				_state.update { it.copy(saving = false, error = error.message ?: "Could not save lesson content") }
-			}
+		} else {
+			_state.update { it.copy(saving = false, error = "Could not save lesson content") }
+		}
 	}
 
 	fun reload() = viewModelScope.launch {
@@ -163,13 +174,19 @@ class LessonContentViewModel constructor(
 					break
 				}
 				requests++
-				val response = runCatching {
+				val url = "$restBase/view/v2/calendar-entry/detail?elementType=${type.id.toInt()}&elementId=$id&startDateTime=$startText&endDateTime=$endText"
+				runCatching {
 					api.getCalendarEntryDetail(restBase, token, type.id.toInt(), id, startText, endText)
-				}.getOrNull() ?: continue
-				response.periods.forEach { period ->
-					val topic = period.teachingContent?.trim().takeIf { !it.isNullOrBlank() } ?: return@forEach
-					val entry = period.toEntry(topic)
-					byId.putIfAbsent(entry.periodId, entry)
+				}.onSuccess { response ->
+					val withContent = response.periods.count { !it.teachingContent.isNullOrBlank() }
+					android.util.Log.i("LessonContent", "$url -> ${response.periods.size} periods ($withContent with teachingContent)")
+					response.periods.forEach { period ->
+						val topic = period.teachingContent?.trim()?.takeIf { it.isNotBlank() } ?: return@forEach
+						val entry = period.toEntry(topic)
+						byId.putIfAbsent(entry.periodId, entry)
+					}
+				}.onFailure {
+					android.util.Log.w("LessonContent", "$url failed: ${it.message}", it)
 				}
 			}
 			cursor = windowEnd.plusDays(1)

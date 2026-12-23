@@ -25,15 +25,13 @@ enum class AnalyticsReportMode(val apiValue: String, val labelRes: Int) {
 	STUDENT("student", R.string.all_students),
 	TEACHER("teacher", R.string.all_teachers),
 	PERSONAL("personal", R.string.all_personal_timetable),
-	CLASS("class", R.string.all_classes),
-	ROOM("room", R.string.all_rooms);
+	CLASS("class", R.string.all_classes);
 
 	fun matches(target: AnalyticsTarget): Boolean = when (this) {
 		STUDENT -> target.mode == "student"
 		TEACHER -> target.mode == "teacher"
 		PERSONAL -> target.mode == "personal"
 		CLASS -> target.mode == "class" || target.mode == "class-history"
-		ROOM -> target.mode == "room"
 	}
 }
 

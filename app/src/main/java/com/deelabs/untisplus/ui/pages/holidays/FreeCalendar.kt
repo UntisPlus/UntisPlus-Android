@@ -92,10 +92,51 @@ object HolidayNames {
 		val lower = name.lowercase().trim()
 		return when {
 			lower.contains("ferien") && !BRUECKENTAG_NAMES.contains(lower) -> FreeKind.FERIEN
-			BRUECKENTAG_NAMES.contains(lower) || lower.startsWith("tag nach ") -> FreeKind.BRUECKENTAG
 			GERMAN_PUBLIC_HOLIDAYS.any { it.equals(name, ignoreCase = true) } || lower == "chr. himmelfahrt" -> FreeKind.FEIERTAG
+			BRUECKENTAG_NAMES.contains(lower) || lower.startsWith("tag nach ") -> FreeKind.BRUECKENTAG
 			else -> FreeKind.SCHULFREI
 		}
+	}
+
+	fun easterSunday(year: Int): java.time.LocalDate {
+		val a = year % 19
+		val b = year / 100
+		val c = year % 100
+		val d = b / 4
+		val e = b % 4
+		val f = (b + 8) / 25
+		val g = (b - f + 1) / 3
+		val h = (19 * a + b - d - g + 15) % 30
+		val i = c / 4
+		val k = c % 4
+		val l = (32 + 2 * e + 2 * i - h - k) % 7
+		val m = (a + 11 * h + 22 * l) / 451
+		val month = (h + l - 7 * m + 114) / 31
+		val day = ((h + l - 7 * m + 114) % 31) + 1
+		return java.time.LocalDate.of(year, month, day)
+	}
+
+	/** Derives a name/kind for WebUntis entries stored only as a date ("25.5.2026"). */
+	fun deriveUnnamed(
+		date: LocalDate,
+		isFeiertag: (java.time.LocalDate) -> Boolean,
+		isWeekendOrFree: (java.time.LocalDate) -> Boolean,
+	): Pair<String, FreeKind> {
+		val java = date.toJavaLocalDate()
+		val easter = easterSunday(java.year)
+		when (java) {
+			easter.minusDays(52) -> return "Weiberfastnacht" to FreeKind.BRUECKENTAG
+			easter.minusDays(48) -> return "Rosenmontag" to FreeKind.BRUECKENTAG
+			easter.minusDays(47) -> return "Veilchendienstag" to FreeKind.BRUECKENTAG
+			easter.plusDays(39) -> return "Christi Himmelfahrt" to FreeKind.FEIERTAG
+			easter.plusDays(50) -> return "Pfingstmontag" to FreeKind.FEIERTAG
+			easter.plusDays(60) -> return "Fronleichnam" to FreeKind.FEIERTAG
+		}
+		val beforeFeiertag = isFeiertag(java.plusDays(1)) && isWeekendOrFree(java.minusDays(1))
+		val afterFeiertag = isFeiertag(java.minusDays(1)) && isWeekendOrFree(java.plusDays(1))
+		return if (beforeFeiertag || afterFeiertag)
+			"Brückentag" to FreeKind.BRUECKENTAG
+		else "Beweglicher Ferientag" to FreeKind.SCHULFREI
 	}
 }
 
@@ -144,28 +185,44 @@ class FreeCalendar private constructor(
 
 		fun build(webUntis: List<HolidayEntity>, range: ClosedRange<LocalDate>): FreeCalendar {
 			val dayMap = mutableMapOf<LocalDate, FreeDay>()
+			val rangeStart = range.start.toJavaLocalDate()
+			val rangeEnd = range.endInclusive.toJavaLocalDate()
+			val rawByDate = mutableMapOf<java.time.LocalDate, MutableList<HolidayEntity>>()
+			webUntis.forEach { h ->
+				val start = h.startDate?.toJavaLocalDate() ?: return@forEach
+				val end = h.endDate?.toJavaLocalDate() ?: return@forEach
+				var d = if (start < rangeStart) rangeStart else start
+				val last = if (end > rangeEnd) rangeEnd else end
+				while (d <= last) {
+					rawByDate.getOrPut(d) { mutableListOf() }.add(h)
+					d = d.plusDays(1)
+				}
+			}
+
+			fun isFeiertag(d: java.time.LocalDate): Boolean =
+				rawByDate[d].orEmpty().any { entry ->
+					val name = HolidayNames.cleanNamed(entry.longName.ifBlank { entry.name })
+					!HolidayNames.isUnnamed(name) && HolidayNames.kindFor(name) == FreeKind.FEIERTAG
+				}
+
+			fun isWeekendOrFree(d: java.time.LocalDate): Boolean =
+				d.dayOfWeek == DayOfWeek.SATURDAY || d.dayOfWeek == DayOfWeek.SUNDAY || rawByDate.containsKey(d)
+
 			var curr = range.start
 			while (curr <= range.endInclusive) {
-				val matches = webUntis.filter { h ->
-					val start = h.startDate?.toJavaLocalDate()
-					val end = h.endDate?.toJavaLocalDate()
-					val d = curr.toJavaLocalDate()
-					start != null && end != null && !d.isBefore(start) && !d.isAfter(end)
-				}
+				val java = curr.toJavaLocalDate()
+				val matches = rawByDate[java].orEmpty()
 				if (matches.isNotEmpty()) {
 					val named = matches.map { HolidayNames.cleanNamed(it.longName.ifBlank { it.name }) }
-					val chosen = named.firstOrNull { HolidayNames.kindFor(it) == FreeKind.FERIEN }
-						?: named.firstOrNull { HolidayNames.kindFor(it) == FreeKind.BRUECKENTAG }
-						?: named.firstOrNull { HolidayNames.kindFor(it) == FreeKind.FEIERTAG }
-						?: named.first()
-					val kind = HolidayNames.kindFor(chosen)
-					val name = if (HolidayNames.isUnnamed(chosen)) "Beweglicher Ferientag" else chosen
+					val chosen = named.firstOrNull { !HolidayNames.isUnnamed(it) && HolidayNames.kindFor(it) == FreeKind.FERIEN }
+						?: named.firstOrNull { !HolidayNames.isUnnamed(it) && HolidayNames.kindFor(it) == FreeKind.FEIERTAG }
+						?: named.firstOrNull { !HolidayNames.isUnnamed(it) && HolidayNames.kindFor(it) == FreeKind.BRUECKENTAG }
+						?: named.firstOrNull { !HolidayNames.isUnnamed(it) }
+					val (name, kind) = if (chosen != null) chosen to HolidayNames.kindFor(chosen)
+						else HolidayNames.deriveUnnamed(curr, ::isFeiertag, ::isWeekendOrFree)
 					dayMap[curr] = FreeDay(curr, kind, name)
-				} else {
-					val dow = curr.toJavaLocalDate().dayOfWeek
-					if (dow == DayOfWeek.SATURDAY || dow == DayOfWeek.SUNDAY) {
-						dayMap[curr] = FreeDay(curr, FreeKind.WOCHENENDE, "Wochenende")
-					}
+				} else if (java.dayOfWeek == DayOfWeek.SATURDAY || java.dayOfWeek == DayOfWeek.SUNDAY) {
+					dayMap[curr] = FreeDay(curr, FreeKind.WOCHENENDE, "Wochenende")
 				}
 				curr = curr.plus(1, DateTimeUnit.DAY)
 			}

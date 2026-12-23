@@ -3,6 +3,8 @@ package com.deelabs.untisplus.api.client
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngineFactory
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -25,9 +27,28 @@ data class CalendarEntryDetailResponse(
 	val periods: List<CalendarEntryDetailPeriod> = emptyList(),
 )
 
+@Serializable
+data class CalendarTeachingContentDto(
+	val text: String? = null,
+)
+
+@Serializable
+data class CalendarTeachingContentsResponse(
+	val teachingContents: List<CalendarTeachingContentDto> = emptyList(),
+)
+
+@Serializable
+data class CalendarPeriodUpdateTeachingContent(
+	val value: String,
+)
+
+@Serializable
+data class CalendarPeriodUpdate(
+	val teachingContent: CalendarPeriodUpdateTeachingContent,
+)
+
 /**
- * Official lesson-content endpoint used by Untis Mobile's teaching content page.
- * Returns teaching contents for a whole element and date range in one request.
+ * Official lesson-content endpoints used by Untis Mobile's teaching content page.
  */
 open class LessonContentApi(
 	engineFactory: HttpClientEngineFactory<*>,
@@ -51,5 +72,30 @@ open class LessonContentApi(
 				"&startDateTime=$startDateTime&endDateTime=$endDateTime",
 			headers = mapOf("Authorization" to "Bearer $bearerToken")
 		).body()
+	}
+
+	open suspend fun getRecentTeachingContents(
+		restApiUrl: String,
+		bearerToken: String,
+		entryId: Long,
+		cnt: Int = 10,
+	): CalendarTeachingContentsResponse {
+		return get(
+			path = "$restApiUrl/view/v1/calendar-entry/$entryId/recent-teaching-contents?cnt=$cnt",
+			headers = mapOf("Authorization" to "Bearer $bearerToken")
+		).body()
+	}
+
+	open suspend fun saveTeachingContent(
+		restApiUrl: String,
+		bearerToken: String,
+		entryId: Long,
+		value: String,
+	) {
+		post(
+			path = "$restApiUrl/view/v1/calendar-entry/$entryId",
+			headers = mapOf("Authorization" to "Bearer $bearerToken"),
+			body = CalendarPeriodUpdate(CalendarPeriodUpdateTeachingContent(value)),
+		)
 	}
 }

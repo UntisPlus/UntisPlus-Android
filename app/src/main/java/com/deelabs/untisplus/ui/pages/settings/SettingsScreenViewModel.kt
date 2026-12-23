@@ -178,14 +178,16 @@ class SettingsScreenViewModel constructor(
 		data class Failed(val reason: String?) : UpdateCheckResult
 	}
 
-	/**
-	 * Stable builds compare against the latest GitHub release. Debug builds
-	 * compare their embedded commit against the dev branch, since dev builds
-	 * are not published as releases.
-	 */
-	suspend fun checkForUpdates(): UpdateCheckResult = runCatching {
-		if (BuildConfig.DEBUG) checkDevUpdates() else checkReleaseUpdates()
-	}.getOrElse { UpdateCheckResult.Failed(it.message) }
+	enum class UpdateChannel { RELEASE, DEV }
+
+	/** Checks both channels explicitly, and defaults to the current build's channel. */
+	suspend fun checkForUpdates(channel: UpdateChannel = if (BuildConfig.DEBUG) UpdateChannel.DEV else UpdateChannel.RELEASE): UpdateCheckResult =
+		runCatching {
+			when (channel) {
+				UpdateChannel.RELEASE -> checkReleaseUpdates()
+				UpdateChannel.DEV -> checkDevUpdates()
+			}
+		}.getOrElse { UpdateCheckResult.Failed(it.message) }
 
 	private suspend fun checkReleaseUpdates(): UpdateCheckResult {
 		val release = httpClient.get(URL_GITHUB_RELEASES_API).body<GitHubRelease>()

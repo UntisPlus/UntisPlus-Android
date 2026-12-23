@@ -52,7 +52,7 @@ private const val URL_UNTISPLUS_PRIVACY_POLICY =
 fun SettingsCategoryAbout(navController: NavController, viewModel: SettingsScreenViewModel) {
 	val uriHandler = LocalUriHandler.current
 	val context = LocalContext.current
-	var showUpdateCheck by remember { mutableStateOf(false) }
+	var updateCheckChannel by remember { mutableStateOf<SettingsScreenViewModel.UpdateChannel?>(null) }
 
 	Preference(
 		title = { Text(stringResource(R.string.app_name)) },
@@ -77,17 +77,9 @@ fun SettingsCategoryAbout(navController: NavController, viewModel: SettingsScree
 	)
 
 	Preference(
-		title = { Text(stringResource(R.string.preference_check_updates)) },
-		summary = {
-			Text(
-				stringResource(
-					R.string.preference_check_updates_desc,
-					BuildConfig.RELEASE_VERSION_NAME,
-					BuildConfig.DEV_VERSION_NAME
-				)
-			)
-		},
-		onClick = { showUpdateCheck = true },
+		title = { Text(stringResource(R.string.preference_check_updates_release)) },
+		summary = { Text(stringResource(R.string.preference_check_updates_release_desc, BuildConfig.RELEASE_VERSION_NAME)) },
+		onClick = { updateCheckChannel = SettingsScreenViewModel.UpdateChannel.RELEASE },
 		leadingContent = {
 			Icon(
 				painter = painterResource(R.drawable.settings_info),
@@ -96,8 +88,20 @@ fun SettingsCategoryAbout(navController: NavController, viewModel: SettingsScree
 		}
 	)
 
-	if (showUpdateCheck) {
-		UpdateCheckDialog(viewModel = viewModel, onDismiss = { showUpdateCheck = false })
+	Preference(
+		title = { Text(stringResource(R.string.preference_check_updates_dev)) },
+		summary = { Text(stringResource(R.string.preference_check_updates_dev_desc, BuildConfig.DEV_VERSION_NAME)) },
+		onClick = { updateCheckChannel = SettingsScreenViewModel.UpdateChannel.DEV },
+		leadingContent = {
+			Icon(
+				painter = painterResource(R.drawable.settings_info),
+				contentDescription = null
+			)
+		}
+	)
+
+	updateCheckChannel?.let { channel ->
+		UpdateCheckDialog(viewModel = viewModel, channel = channel, onDismiss = { updateCheckChannel = null })
 	}
 
 	if (viewModel.proxyAvailable) {
@@ -290,14 +294,18 @@ private const val URL_FDROID_PACKAGE =
 	"https://f-droid.org/en/packages/com.deelabs.untisplus/"
 
 @Composable
-private fun UpdateCheckDialog(viewModel: SettingsScreenViewModel, onDismiss: () -> Unit) {
+private fun UpdateCheckDialog(
+	viewModel: SettingsScreenViewModel,
+	channel: SettingsScreenViewModel.UpdateChannel,
+	onDismiss: () -> Unit,
+) {
 	val uriHandler = LocalUriHandler.current
 	var result by remember {
 		mutableStateOf<SettingsScreenViewModel.UpdateCheckResult?>(null)
 	}
 
-	LaunchedEffect(Unit) {
-		result = viewModel.checkForUpdates()
+	LaunchedEffect(channel) {
+		result = viewModel.checkForUpdates(channel)
 	}
 
 	val openUrl = when (val value = result) {
@@ -309,7 +317,15 @@ private fun UpdateCheckDialog(viewModel: SettingsScreenViewModel, onDismiss: () 
 
 	AlertDialog(
 		onDismissRequest = onDismiss,
-		title = { Text(stringResource(R.string.preference_check_updates)) },
+		title = {
+			Text(
+				stringResource(
+					if (channel == SettingsScreenViewModel.UpdateChannel.RELEASE)
+						R.string.preference_check_updates_release
+					else R.string.preference_check_updates_dev
+				)
+			)
+		},
 		text = {
 			Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
 				when (val value = result) {
@@ -339,11 +355,11 @@ private fun UpdateCheckDialog(viewModel: SettingsScreenViewModel, onDismiss: () 
 						val localSha = BuildConfig.GIT_COMMIT_SHA
 						Text(
 							stringResource(
-								if (BuildConfig.DEBUG && localSha.isNotBlank() && localSha != "unknown")
+								if (channel == SettingsScreenViewModel.UpdateChannel.DEV && localSha.isNotBlank() && localSha != "unknown")
 									R.string.update_check_up_to_date_dev
 								else
 									R.string.update_check_up_to_date_release,
-								if (BuildConfig.DEBUG && localSha.isNotBlank() && localSha != "unknown") localSha else BuildConfig.VERSION_NAME
+								if (channel == SettingsScreenViewModel.UpdateChannel.DEV && localSha.isNotBlank() && localSha != "unknown") localSha else BuildConfig.RELEASE_VERSION_NAME
 							)
 						)
 					}

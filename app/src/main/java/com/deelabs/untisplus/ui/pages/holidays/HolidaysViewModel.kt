@@ -4,27 +4,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.deelabs.untisplus.data.repository.MasterDataRepository
 import com.deelabs.untisplus.ui.navigation.AppNavigator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.Clock
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
 
 enum class HolidayStatus { PAST, ONGOING, UPCOMING }
-
-data class HolidayItem(
-	val id: Long,
-	val name: String,
-	val startDate: LocalDate,
-	val endDate: LocalDate,
-	val days: Int,
-	val status: HolidayStatus,
-	val daysUntilStart: Int?,
-	val daysRemaining: Int?,
-	val schoolYear: String?,
-)
 
 data class SchoolYearInfo(
 	val name: String,
@@ -32,15 +25,17 @@ data class SchoolYearInfo(
 	val endDate: LocalDate,
 	val days: Int,
 	val status: HolidayStatus,
-	val daysUntilStart: Int?,
 	val daysRemaining: Int?,
+	val progress: Float,
 )
 
 data class HolidaysUiState(
 	val today: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault()),
-	val holidays: List<HolidayItem> = emptyList(),
-	val currentHoliday: HolidayItem? = null,
-	val nextHoliday: HolidayItem? = null,
+	val calendar: FreeCalendar = FreeCalendar.EMPTY,
+	val currentStretch: FreeStretch? = null,
+	val nextFerien: FreeStretch? = null,
+	val schoolDaysUntilNextFerien: Int = 0,
+	val stretches: List<FreeStretch> = emptyList(),
 	val schoolYears: List<SchoolYearInfo> = emptyList(),
 )
 
@@ -55,35 +50,23 @@ class HolidaysViewModel constructor(
 		viewModelScope.launch { load() }
 	}
 
-	private suspend fun load() {
+	private suspend fun load() = withContext(Dispatchers.Default) {
 		val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
 		val years = masterDataRepository.schoolYears().sortedBy { it.startDate }
-		val holidays = masterDataRepository.holidays()
-			.filter { holiday -> holiday.startDate != null && holiday.endDate != null && holiday.startDate!! <= holiday.endDate!! }
-			.mapNotNull { holiday ->
-				val start = holiday.startDate ?: return@mapNotNull null
-				val end = holiday.endDate ?: return@mapNotNull null
-				val status = when {
-					today > end -> HolidayStatus.PAST
-					today < start -> HolidayStatus.UPCOMING
-					else -> HolidayStatus.ONGOING
-				}
-				val yearName = years.firstOrNull { it.startDate <= start && end <= it.endDate }?.name
-				HolidayItem(
-					id = holiday.id,
-					name = holiday.longName.takeIf { it.isNotBlank() } ?: holiday.name,
-					startDate = start,
-					endDate = end,
-					days = daysBetweenInclusive(start, end),
-					status = status,
-					daysUntilStart = if (today < start) daysBetweenInclusive(today, start) - 1 else null,
-					daysRemaining = if (status != HolidayStatus.PAST) daysBetweenInclusive(today, end) else null,
-					schoolYear = yearName,
-				)
-			}
-			.sortedWith(compareBy<HolidayItem> { it.startDate }.thenBy { it.id })
-			.distinctBy { listOf(it.name, it.startDate, it.endDate) }
+		val holidayEntities = masterDataRepository.holidays()
+		val dated = holidayEntities.mapNotNull { h ->
+			val start = h.startDate ?: return@mapNotNull null
+			val end = h.endDate ?: return@mapNotNull null
+			start to end
+		}
+		val rangeStart = listOfNotNull(years.minOfOrNull { it.startDate }, dated.minOfOrNull { it.first }).minOrNull()
+			?: today.minus(1, DateTimeUnit.YEAR)
+		val rangeEnd = listOfNotNull(years.maxOfOrNull { it.endDate }, dated.maxOfOrNull { it.second }).maxOrNull()
+			?: today.plus(2, DateTimeUnit.YEAR)
+		val calendar = FreeCalendar.build(holidayEntities, rangeStart..rangeEnd)
 
+		val nextFerien = calendar.nextFerien(today)
+		val schoolDaysUntil = if (nextFerien != null) calendar.schoolDaysBetween(today, nextFerien.start) else 0
 		val schoolYearInfos = years.map { year ->
 			val status = when {
 				today > year.endDate -> HolidayStatus.PAST
@@ -96,16 +79,20 @@ class HolidaysViewModel constructor(
 				endDate = year.endDate,
 				days = daysBetweenInclusive(year.startDate, year.endDate),
 				status = status,
-				daysUntilStart = if (today < year.startDate) daysBetweenInclusive(today, year.startDate) - 1 else null,
 				daysRemaining = if (status != HolidayStatus.PAST) daysBetweenInclusive(today, year.endDate) else null,
+				progress = calendar.schoolYearProgress(today, year.startDate, year.endDate),
 			)
 		}
 
 		_state.value = HolidaysUiState(
 			today = today,
-			holidays = holidays,
-			currentHoliday = holidays.firstOrNull { it.status == HolidayStatus.ONGOING },
-			nextHoliday = holidays.firstOrNull { it.status == HolidayStatus.UPCOMING },
+			calendar = calendar,
+			currentStretch = calendar.stretchAt(today),
+			nextFerien = nextFerien,
+			schoolDaysUntilNextFerien = schoolDaysUntil,
+			stretches = calendar.stretches().sortedWith(
+				compareBy<FreeStretch> { it.end < today }.thenBy { if (it.end < today) -it.start.toEpochDays() else it.start.toEpochDays() }
+			),
 			schoolYears = schoolYearInfos,
 		)
 	}

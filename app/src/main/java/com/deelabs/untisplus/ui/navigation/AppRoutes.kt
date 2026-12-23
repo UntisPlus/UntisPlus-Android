@@ -59,6 +59,10 @@ object AppRoutes {
 	@Serializable
 	data object Holidays
 
+	/** Official lesson topics / teaching contents overview. */
+	@Serializable
+	data object LessonContent
+
 	@Serializable
 	data object RoomFinder
 

@@ -15,3 +15,6 @@ sentry.properties
 /.bundle/
 /docs/internal/
 /.local/
+/docs/official-api-local-features-plan.md
+/fdroid/MR_PIPELINE_NOTE_DRAFT.md
+/fdroid/TRACKING_MR_DRAFT.md

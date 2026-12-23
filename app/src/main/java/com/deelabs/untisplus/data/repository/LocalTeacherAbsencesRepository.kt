@@ -188,6 +188,8 @@ class LocalTeacherAbsencesRepository constructor(
 		val knownTeachers = masterDataRepository.allTeachers.value
 			.map { it.id to masterDataRepository.getShortName(it, "") }
 			.filter { (_, name) -> name.isNotBlank() && name != "?" }
+		val normalCancelledColor = periods.filter { it.`is`(PeriodState.CANCELLED) }
+			.groupingBy { it.backColor }.eachCount().maxByOrNull { it.value }?.key
 
 		periods.forEach { period ->
 			val date = period.startDateTime.date
@@ -237,14 +239,27 @@ class LocalTeacherAbsencesRepository constructor(
 					}
 				}
 			}
+			val allEventsText = dataByTTId[period.id]?.classRegEvents.orEmpty()
+				.filter { !it.delete }
+				.joinToString(" · ") { listOfNotNull(masterDataRepository.getEventReasonName(it.eventReasonId), it.text).joinToString(" ") }
+			val (category, exclusionReason) = classifyMissed(
+				period = period,
+				cancelled = cancelled,
+				substitutionText = substitutionText,
+				allEventsText = allEventsText,
+				normalCancelledColor = normalCancelledColor,
+			)
 			val change = AnalyticsLessonChange(
 				date = date.toString(),
 				start = period.startDateTime.time.toString().take(5),
 				end = period.endDateTime.time.toString().take(5),
 				cancelled = cancelled,
+				clash = exclusionReason,
 				subjects = subjects,
 				missedTeachers = teachers,
 				covers = covers.distinctBy { it.teacher.id },
+				missedCategory = category,
+				exclusionReason = exclusionReason,
 			)
 			changes += change
 			val currentWeek = weekBuckets[weekKey]!!
@@ -335,6 +350,36 @@ class LocalTeacherAbsencesRepository constructor(
 		else -> emptyList()
 	}
 
+	/** Categories used by the dashboard toggle and examples. */
+	private fun classifyMissed(
+		period: Period,
+		cancelled: Boolean,
+		substitutionText: String,
+		allEventsText: String,
+		normalCancelledColor: String?,
+	): Pair<String, String?> {
+		val combined = "$substitutionText $allEventsText".lowercase()
+		if (SCHOOL_TRIP_KEYWORDS.any { combined.contains(it) }) {
+			return "school_trip" to "School trip / whole-day event (not a teacher absence)"
+		}
+		val hasSubstitution = period.elements.any { it.id != it.orgId } ||
+			PeriodState.IRREGULAR in period.`is` ||
+			COLLISION_KEYWORDS.any { combined.contains(it) }
+		if (hasSubstitution && !cancelled) {
+			return "collision" to "Lesson moved / replaced by another lesson"
+		}
+		if (cancelled && hasSubstitution) {
+			return "collision" to "Cancelled but replaced or collided with another lesson"
+		}
+		if (cancelled && normalCancelledColor != null && period.backColor != normalCancelledColor) {
+			return "special" to "Different cancellation shading (special school event)"
+		}
+		if (cancelled && SPECIAL_CANCELLATION_KEYWORDS.any { combined.contains(it) }) {
+			return "special" to "Special cancellation reason"
+		}
+		return "teacher_absence" to null
+	}
+
 	private fun isAbsenceOrSubstitutionEvent(event: com.deelabs.untisplus.api.model.untis.classreg.ClassRegEvent): Boolean {
 		val reason = masterDataRepository.getEventReasonName(event.eventReasonId).orEmpty()
 		val combined = "$reason ${event.text.orEmpty()}".lowercase()
@@ -355,5 +400,8 @@ class LocalTeacherAbsencesRepository constructor(
 		const val MAX_PERIOD_DATA_CALLS = 60
 		val CANCELLATION_KEYWORDS = listOf("entfall", "ausfall", "fällt aus", "verfällt", "cancel", "cancelled", "canceled")
 		val SUBSTITUTION_KEYWORDS = listOf("vertretung", "vertritt", "substitut", "substitute", "cover", "ersatz")
+		val SCHOOL_TRIP_KEYWORDS = listOf("ausflug", "klassenfahrt", "exkursion", "wandertag", "schulveranstaltung", "school trip", "excursion", "trip", "lager")
+		val COLLISION_KEYWORDS = listOf("klub", "club", "verlegt", "zusatzunterricht", "collision", "collides", "überschneid", "ag ")
+		val SPECIAL_CANCELLATION_KEYWORDS = listOf("pädagogischer tag", "fortbildung", "konferenz", "ferien", "feiertag", "prüfung", "freistellung")
 	}
 }

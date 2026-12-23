@@ -502,7 +502,10 @@ data class AnalyticsLessonChange(
 	val clash: String? = null,
 	val subjects: List<AnalyticsElementReference> = emptyList(),
 	val missedTeachers: List<AnalyticsElementReference> = emptyList(),
-	val covers: List<AnalyticsCoverPair> = emptyList()
+	val covers: List<AnalyticsCoverPair> = emptyList(),
+	/** Local-only classification: teacher_absence, school_trip, collision, special. */
+	val missedCategory: String? = null,
+	val exclusionReason: String? = null,
 )
 
 /**

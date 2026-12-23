@@ -6,7 +6,7 @@
     <string name="activity_title_messenger">Messenger</string>
     <string name="activity_title_settings">Settings</string>
     <string name="activity_title_teacher_absences">Teacher absences</string>
-    <string name="activity_title_teacher_absences_local">Teacher absences (local)</string>
+    <string name="activity_title_teacher_absences_local">Missing lessons (local)</string>
     <string name="activity_title_holidays">Holidays &amp; countdown</string>
     <string name="activity_title_lesson_content">Lesson content</string>
     <string name="lesson_content_search">Search lesson content</string>
@@ -793,7 +793,17 @@
 	<string name="teacher_absences_running">Running report…</string>
 	<string name="teacher_absences_report_for">Report: %1$s</string>
 	<string name="teacher_absences_metric_total">Total lessons</string>
-	<string name="teacher_absences_metric_cancelled">Cancelled</string>
+	<string name="teacher_absences_metric_cancelled">Missing lessons</string>
+	<string name="teacher_absences_exclude_specials">Exclude trips, collisions &amp; special cancellations</string>
+	<string name="teacher_absences_exclude_specials_desc">Show only cancellations that look like a teacher being absent</string>
+	<string name="teacher_absences_all_missing_total">All missing lessons (any reason): %1$d</string>
+	<string name="teacher_absences_examples_title">Examples from your timetable</string>
+	<string name="teacher_absences_examples_desc">How each cancellation was classified using your official timetable data:</string>
+	<string name="teacher_absences_example_teacher">Counted as teacher absence</string>
+	<string name="teacher_absences_example_trip">Excluded — school trip / whole-day event</string>
+	<string name="teacher_absences_example_collision">Excluded — collision / replaced lesson</string>
+	<string name="teacher_absences_example_special">Excluded — special cancellation</string>
+	<string name="teacher_absences_example_counted">Normal cancellation — teacher not present</string>
 	<string name="teacher_absences_metric_covered">Covered</string>
 	<string name="teacher_absences_total_note">A lesson with two teachers still counts as one lesson.</string>
 	<string name="teacher_absences_dashboard_scope">Target: %1$s · Dates: %2$s</string>

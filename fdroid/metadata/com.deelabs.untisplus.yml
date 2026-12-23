@@ -24,7 +24,7 @@ Repo: https://github.com/UntisPlus/UntisPlus-Android
 Builds:
   - versionName: v1.6.1
     versionCode: 1060199
-    commit: c50abb10e136cde9f1e29d0ab29bf47237a2ce29
+    commit: 0559c878b36eb13065cc410ad9f140ff52517ed7
     gradle:
       - yes
     output: app/build/outputs/apk/release/app-release-unsigned.apk
@@ -35,7 +35,7 @@ Builds:
 
   - versionName: v1.6.1-dev
     versionCode: 1060200
-    commit: c50abb10e136cde9f1e29d0ab29bf47237a2ce29
+    commit: 0559c878b36eb13065cc410ad9f140ff52517ed7
     gradle:
       - dev
     output: app/build/outputs/apk/dev/app-dev-unsigned.apk

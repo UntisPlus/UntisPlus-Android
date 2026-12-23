@@ -161,13 +161,13 @@ class LessonContentViewModel constructor(
 		}
 		_state.update { it.copy(loading = true, error = null, warning = null, hasMore = false) }
 		loadedUntil = null
-		val result = withContext(Dispatchers.Default) { loadWindow(from, to, emptySet()) }
+		val result = runCatching { withContext(Dispatchers.Default) { loadWindow(from, to, emptySet()) } }
 		loadedUntil = to.plusDays(1)
 		_state.update {
 			it.copy(
 				loading = false,
-				entries = result,
-				warning = null,
+				entries = result.getOrDefault(emptyList()),
+				warning = result.exceptionOrNull()?.message,
 				hasMore = to.isAfter(scrollFloor),
 			)
 		}
@@ -185,9 +185,11 @@ class LessonContentViewModel constructor(
 		val startCandidate = windowEnd.minusDays(29)
 		val windowStart = if (startCandidate.isAfter(scrollFloor)) startCandidate else scrollFloor
 		_state.update { it.copy(loadingMore = true) }
-		val more = withContext(Dispatchers.Default) {
-			loadWindow(windowStart, windowEnd, state.entries.map { it.periodId }.toSet())
-		}
+		val more = runCatching {
+			withContext(Dispatchers.Default) {
+				loadWindow(windowStart, windowEnd, state.entries.map { it.periodId }.toSet())
+			}
+		}.getOrDefault(emptyList())
 		loadedUntil = windowStart
 		_state.update {
 			it.copy(

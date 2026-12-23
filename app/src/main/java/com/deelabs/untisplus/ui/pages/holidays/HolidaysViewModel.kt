@@ -52,8 +52,17 @@ class HolidaysViewModel constructor(
 		viewModelScope.launch { load() }
 	}
 
-	private suspend fun load() = withContext(Dispatchers.Default) {
+	private suspend fun load() {
 		_state.update { it.copy(loading = true) }
+		runCatching { withContext(Dispatchers.Default) { computeState() } }
+			.onSuccess { _state.value = it.copy(loading = false) }
+			.onFailure { error ->
+				android.util.Log.w("HolidaysViewModel", "Failed to load holidays", error)
+				_state.update { it.copy(loading = false) }
+			}
+	}
+
+	private suspend fun computeState(): HolidaysUiState {
 		val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
 		val years = masterDataRepository.schoolYears().sortedBy { it.startDate }
 		val holidayEntities = masterDataRepository.holidays()
@@ -87,7 +96,7 @@ class HolidaysViewModel constructor(
 			)
 		}
 
-		_state.value = HolidaysUiState(
+		return HolidaysUiState(
 			loading = false,
 			today = today,
 			calendar = calendar,

@@ -256,9 +256,8 @@ class TimetableViewModel constructor(
 				masterDataRepository.loadStudents()
 			}
 		}
-		viewModelScope.launch {
-			appUpdateStatus = appUpdateRepository.checkForUpdate()
-		}
+		// Update checks are manual only (About > Check for updates); no automatic
+		// GitHub request on app start.
 		viewModelScope.launch {
 			masterDataRepository.classTeachers.collect { _classTeachers.value = it }
 		}

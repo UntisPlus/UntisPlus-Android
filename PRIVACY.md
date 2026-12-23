@@ -17,8 +17,9 @@ not want traffic going through the developer proxy.
 - **Your Untis credentials** (username and an app-specific access key) are
   entered by you and stored **only locally on your device**, in the app's
   private storage. They are transmitted to the endpoint selected at login:
-  the developer-operated UntisPlus proxy by default, your school's server with
-  the official endpoint, or a server you configure yourself.
+  your school's official WebUntis server by default, or—if enabled under
+  Advanced login options—the developer-operated UntisPlus proxy or a server you
+  configure yourself.
 - **Timetable and school data** (your timetable, absences, messages, etc.) is
   fetched through the selected endpoint and cached **locally on your device**.
   With the default provider, the developer-operated proxy relays these

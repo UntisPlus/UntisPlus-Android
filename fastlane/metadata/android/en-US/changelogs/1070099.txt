@@ -1,0 +1,5 @@
+UntisPlus v1.7.0 connects directly to your school's official WebUntis server by default (the UntisPlus proxy is now opt-in under Advanced login), and checks GitHub for updates only when you press the button in About.
+
+New features: Holidays & countdown (school days, free stretches, school-year progress), Lesson content with month grouping and infinite scroll, Missing lessons tracker with toggle and timetable examples, Hide subjects setting, four app variants with distinct icons, official role-based contact details, portal links, messenger drafts and teacher class tools.
+
+Reliability & privacy: credential logs and backup exclusions hardened, reproducible F-Droid build settings, and numerous bug fixes.

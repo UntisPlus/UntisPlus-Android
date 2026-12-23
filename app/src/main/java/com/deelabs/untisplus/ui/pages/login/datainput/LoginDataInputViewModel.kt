@@ -92,7 +92,8 @@ class LoginDataInputViewModel constructor(
 
 	val loginData = LoginData()
 
-	var apiProvider by mutableStateOf(ApiProvider.UNTISPLUS)
+	// Official direct WebUntis is the default; the proxy remains opt-in under Advanced.
+	var apiProvider by mutableStateOf(ApiProvider.OFFICIAL)
 
 	var advanced by mutableStateOf(false)
 

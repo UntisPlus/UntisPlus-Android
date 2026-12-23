@@ -133,6 +133,29 @@ android {
 			}
 		}
 
+		create("dev") {
+			applicationIdSuffix = ".dev"
+			versionNameSuffix = "-beta+${gitCommitSha}"
+			isMinifyEnabled = true
+			isShrinkResources = true
+			proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+
+			if (file("UntisPlus.jks").exists()) {
+				signingConfig = signingConfigs.getByName("release")
+			}
+		}
+
+		create("devDebug") {
+			applicationIdSuffix = ".dev.debug"
+			versionNameSuffix = "-beta-debug+${gitCommitSha}"
+			isMinifyEnabled = false
+			isShrinkResources = false
+
+			if (file("UntisPlus.jks").exists()) {
+				signingConfig = signingConfigs.getByName("debug")
+			}
+		}
+
 		debug {
 			isMinifyEnabled = false
 			isShrinkResources = false

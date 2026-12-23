@@ -110,6 +110,7 @@ jobs:
       - name: Update F-Droid recipe dev entry (no rebuild)
         run: |
           VERSION=$(grep -oP 'versionNameValue = "\K[^"]+' app/build.gradle.kts)
+          VERSION="${VERSION#v}"
           BASE=$(( $(echo "$VERSION" | cut -d. -f1) * 1000000 + $(echo "$VERSION" | cut -d. -f2) * 10000 + $(echo "$VERSION" | cut -d. -f3 | tr -dc '0-9') * 100 ))
           MASTER_CODE=$((BASE + 99))
           DEV_CODE=$((MASTER_CODE + 1))

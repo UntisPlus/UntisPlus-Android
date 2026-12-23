@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Optional pre-release tag (default: dev-<version>-build<run>)
+        description: 'Optional pre-release tag (default: dev-<version>-build<run>)'
         required: false
 
 permissions:

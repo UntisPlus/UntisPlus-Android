@@ -77,21 +77,21 @@ fun SettingsCategoryAbout(navController: NavController, viewModel: SettingsScree
 	)
 
 	Preference(
-		title = { Text(stringResource(R.string.preference_check_updates_release)) },
-		summary = { Text(stringResource(R.string.preference_check_updates_release_desc, BuildConfig.RELEASE_VERSION_NAME)) },
-		onClick = { updateCheckChannel = SettingsScreenViewModel.UpdateChannel.RELEASE },
-		leadingContent = {
-			Icon(
-				painter = painterResource(R.drawable.settings_info),
-				contentDescription = null
+		title = { Text(stringResource(R.string.preference_check_updates)) },
+		summary = {
+			Text(
+				stringResource(
+					R.string.preference_check_updates_desc,
+					BuildConfig.RELEASE_VERSION_NAME,
+					BuildConfig.DEV_VERSION_NAME
+				)
 			)
-		}
-	)
-
-	Preference(
-		title = { Text(stringResource(R.string.preference_check_updates_dev)) },
-		summary = { Text(stringResource(R.string.preference_check_updates_dev_desc, BuildConfig.DEV_VERSION_NAME)) },
-		onClick = { updateCheckChannel = SettingsScreenViewModel.UpdateChannel.DEV },
+		},
+		onClick = {
+			updateCheckChannel = if (BuildConfig.DEBUG)
+				SettingsScreenViewModel.UpdateChannel.DEV
+			else SettingsScreenViewModel.UpdateChannel.RELEASE
+		},
 		leadingContent = {
 			Icon(
 				painter = painterResource(R.drawable.settings_info),

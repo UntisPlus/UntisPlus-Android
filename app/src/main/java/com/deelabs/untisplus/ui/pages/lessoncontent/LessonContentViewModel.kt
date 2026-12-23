@@ -2,26 +2,26 @@ package com.deelabs.untisplus.ui.pages.lessoncontent
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.deelabs.untisplus.api.client.CalendarEntryDetailPeriod
 import com.deelabs.untisplus.api.model.untis.enumeration.ElementType
-import com.deelabs.untisplus.api.model.untis.enumeration.PeriodRight
-import com.deelabs.untisplus.api.model.untis.timetable.Period
-import com.deelabs.untisplus.api.model.untis.timetable.PeriodElement
 import com.deelabs.untisplus.data.repository.MasterDataRepository
 import com.deelabs.untisplus.data.repository.TimetableRepository
+import com.deelabs.untisplus.modules.LessonContentApiFactory
 import com.deelabs.untisplus.ui.navigation.AppNavigator
 import com.deelabs.untisplus.ui.pages.classregister.SchoolYearOption
-import crocodile8.universal_cache.FromCache
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 
 data class LessonContentEntry(
 	val periodId: Long,
@@ -31,7 +31,7 @@ data class LessonContentEntry(
 	val classes: String,
 	val teachers: String,
 	val topic: String,
-	val canWrite: Boolean,
+	val canWrite: Boolean = false,
 )
 
 data class LessonContentUiState(
@@ -48,15 +48,21 @@ data class LessonContentUiState(
 	val saving: Boolean = false,
 )
 
-/** Official-direct lesson content (Lehrstoff / lesson topic) overview and editor. */
+/**
+ * Official-direct lesson content (Lehrstoff) overview and editor.
+ *
+ * Uses `GET view/v2/calendar-entry/detail`, the same REST endpoint Untis Mobile
+ * uses for its teaching content page, so a whole date range loads in a few
+ * bounded requests instead of scanning every period.
+ */
 class LessonContentViewModel constructor(
+	private val lessonContentApiFactory: LessonContentApiFactory,
 	private val timetableRepository: TimetableRepository,
 	private val masterDataRepository: MasterDataRepository,
 	private val navigator: AppNavigator,
 	clock: Clock = Clock.system(ZoneId.systemDefault()),
 ) : ViewModel() {
 	private val today = LocalDate.now(clock)
-	private val userId: Long? get() = masterDataRepository.user?.id
 
 	private val _state = MutableStateFlow(LessonContentUiState())
 	val state: StateFlow<LessonContentUiState> = _state
@@ -76,7 +82,7 @@ class LessonContentViewModel constructor(
 				it.copy(
 					schoolYears = years,
 					selectedYear = current?.name,
-					from = current?.from ?: today,
+					from = current?.from ?: today.minusDays(30),
 					to = current?.to ?: today,
 				)
 			}
@@ -136,97 +142,95 @@ class LessonContentViewModel constructor(
 	}
 
 	private suspend fun loadEntries(from: LocalDate, to: LocalDate): Pair<List<LessonContentEntry>, String?> {
-		val elements = buildList<PeriodElement> {
-			val userData = masterDataRepository.userData?.user?.userData
-			(userData?.getUsablePeriodElement() ?: userData?.getFallbackPeriodElements()?.firstOrNull())?.let { add(it) }
-			masterDataRepository.allClasses.value
-				.filter { masterDataRepository.isAllowed(it) }
-				.take(MAX_CLASSES)
-				.forEach { add(it) }
-		}.distinct()
+		val elements = targetElements()
 		if (elements.isEmpty()) return emptyList<LessonContentEntry>() to "No accessible timetables"
 
-		val periodById = linkedMapOf<Long, Period>()
+		val api = lessonContentApiFactory.create()
+		val restBase = lessonContentApiFactory.restApiUrl()
+		val token = lessonContentApiFactory.bearerToken()
+		val byId = linkedMapOf<Long, LessonContentEntry>()
+		var truncated = false
+		var requests = 0
+
 		var cursor = from
-		var windows = 0
-		while (!cursor.isAfter(to) && windows < MAX_WINDOWS) {
-			val end = minOf(cursor.plusDays(WINDOW_DAYS.toLong()).minusDays(1), to)
-			for (element in elements) {
-				val periodsForWindow: List<Period> = runCatching {
-					timetableRepository.timetableSource().get(
-						params = TimetableRepository.TimetableParams(
-							element.id,
-							element.type,
-							kotlinx.datetime.LocalDate.parse(cursor.toString()),
-							kotlinx.datetime.LocalDate.parse(end.toString()),
-						),
-						fromCache = FromCache.IF_FAILED,
-						maxAge = ONE_HOUR,
-						additionalKey = userId,
-					).last()
-				}.getOrDefault(emptyList())
-				periodsForWindow.forEach { periodById.putIfAbsent(it.id, it) }
+		while (!cursor.isAfter(to) && requests < MAX_REQUESTS) {
+			val windowEnd = minOf(cursor.plusDays(CHUNK_DAYS - 1), to)
+			val startText = "${cursor}T00:00:00"
+			val endText = "${windowEnd}T23:59:00"
+			for ((type, id) in elements) {
+				if (requests >= MAX_REQUESTS) {
+					truncated = true
+					break
+				}
+				requests++
+				val response = runCatching {
+					api.getCalendarEntryDetail(restBase, token, type.id.toInt(), id, startText, endText)
+				}.getOrNull() ?: continue
+				response.periods.forEach { period ->
+					val topic = period.teachingContent?.trim().takeIf { !it.isNullOrBlank() } ?: return@forEach
+					val entry = period.toEntry(topic)
+					byId.putIfAbsent(entry.periodId, entry)
+				}
 			}
-			cursor = end.plusDays(1)
-			windows++
+			cursor = windowEnd.plusDays(1)
 		}
-		val truncated = !cursor.isAfter(to)
-		val periods = periodById.values.sortedByDescending { it.startDateTime }
+		if (!cursor.isAfter(to)) truncated = true
 
-		val topicByPeriod = mutableMapOf<Long, String>()
-		var calls = 0
-		for (chunk in periods.chunked(CHUNK_SIZE)) {
-			if (calls >= MAX_CALLS) break
-			calls++
-			val periodData: com.deelabs.untisplus.api.model.response.PeriodDataResult = runCatching {
-				timetableRepository.periodDataSource().get(
-					params = chunk.toSet(),
-					fromCache = FromCache.IF_FAILED,
-					maxAge = ONE_HOUR,
-					additionalKey = userId,
-				).last()
-			}.getOrDefault(
-				com.deelabs.untisplus.api.model.response.PeriodDataResult(
-					dataByTTId = emptyMap(),
-					referencedStudents = emptyList(),
-				)
-			)
-			periodData.dataByTTId.forEach { (periodId, data) ->
-				data.topic?.text?.takeIf { it.isNotBlank() }?.let { topicByPeriod[periodId] = it.trim() }
-			}
-		}
-
-		val entries = periods.mapNotNull { period ->
-			val topic = topicByPeriod[period.id] ?: return@mapNotNull null
-			fun names(type: ElementType): String = period.elements.filter { it.type == type }
-				.map { masterDataRepository.getShortName(it, it.id.toString()).takeIf { n -> n != "?" } ?: it.id.toString() }
-				.distinct().joinToString(", ")
-			LessonContentEntry(
-				periodId = period.id,
-				date = LocalDate.parse(period.startDateTime.date.toString()),
-				time = "${period.startDateTime.time.toString().take(5)}–${period.endDateTime.time.toString().take(5)}",
-				subject = names(ElementType.SUBJECT),
-				classes = names(ElementType.CLASS),
-				teachers = names(ElementType.TEACHER),
-				topic = topic,
-				canWrite = PeriodRight.WRITE_LESSONTOPIC in period.can,
-			)
-		}
-		val warning = buildList {
-			if (truncated) add("Date range truncated for safety")
-			if (calls >= MAX_CALLS) add("Too many lessons; narrow the period")
-		}.joinToString("; ").takeIf { it.isNotBlank() }
+		val entries = byId.values.sortedWith(compareByDescending<LessonContentEntry> { it.date }.thenBy { it.time })
+		val warning = if (truncated) "Date range truncated for safety; narrow the period to see all lessons." else null
 		return entries to warning
+	}
+
+	private fun targetElements(): List<Pair<ElementType, Long>> = buildList {
+		val userData = masterDataRepository.userData?.user?.userData
+		(userData?.getUsablePeriodElement() ?: userData?.getFallbackPeriodElements()?.firstOrNull())?.let {
+			add(it.type to it.id)
+		}
+		userData?.klassenIds?.filter { it > 0 }?.take(2)?.forEach { add(ElementType.CLASS to it) }
+	}.distinct()
+
+	private fun CalendarEntryDetailPeriod.toEntry(topic: String): LessonContentEntry {
+		val start = start.orEmpty()
+		val end = end.orEmpty()
+		val date = runCatching { LocalDate.parse(start.take(10)) }.getOrDefault(LocalDate.now())
+		val time = listOfNotNull(start.take(11).takeLast(5).takeIf { it.length == 5 }, end.take(11).takeLast(5).takeIf { it.length == 5 })
+			.distinct().joinToString("–")
+		return LessonContentEntry(
+			periodId = id,
+			date = date,
+			time = time,
+			subject = labelOf(subject),
+			classes = labelOf(klassen),
+			teachers = labelOf(teachers),
+			topic = topic,
+			canWrite = true,
+		)
+	}
+
+	private fun labelOf(element: JsonElement?): String {
+		if (element == null) return ""
+		val labels = mutableListOf<String>()
+		fun collect(node: JsonElement, depth: Int) {
+			if (depth > 3) return
+			when (node) {
+				is JsonObject -> {
+					listOf("displayName", "longName", "name", "shortName").firstOrNull { key ->
+						node[key]?.jsonPrimitive?.content?.isNotBlank() == true
+					}?.let { key -> node[key]?.jsonPrimitive?.content?.trim()?.let { labels += it } }
+					if (labels.isEmpty()) node.values.forEach { collect(it, depth + 1) }
+				}
+				is JsonArray -> node.forEach { collect(it, depth + 1) }
+				else -> node.jsonPrimitive.content.takeIf { it.isNotBlank() && !it.all(Char::isDigit) }?.let { labels += it }
+			}
+		}
+		collect(element, 0)
+		return labels.distinct().joinToString(", ")
 	}
 
 	fun goBack() = navigator.popBackStack()
 
 	private companion object {
-		const val ONE_HOUR = 60 * 60 * 1000L
-		const val WINDOW_DAYS = 30
-		const val MAX_WINDOWS = 12
-		const val MAX_CLASSES = 12
-		const val CHUNK_SIZE = 20
-		const val MAX_CALLS = 60
+		const val CHUNK_DAYS = 90L
+		const val MAX_REQUESTS = 12
 	}
 }

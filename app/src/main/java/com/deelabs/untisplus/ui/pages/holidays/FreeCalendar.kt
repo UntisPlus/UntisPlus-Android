@@ -180,7 +180,7 @@ class FreeCalendar private constructor(
 					runs.add(current)
 					current = mutableListOf()
 				}
-				d = LocalDate(d.year, d.monthNumber, d.dayOfMonth + 1)
+				d = d.plus(1, DateTimeUnit.DAY)
 			}
 			if (current.isNotEmpty()) runs.add(current)
 

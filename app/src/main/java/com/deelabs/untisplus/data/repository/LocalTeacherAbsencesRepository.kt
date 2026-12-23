@@ -131,6 +131,7 @@ class LocalTeacherAbsencesRepository constructor(
 
 		val changes = mutableListOf<AnalyticsLessonChange>()
 		val scheduledTeacherCounts = linkedMapOf<Long, AnalyticsChangeCount>()
+		val scheduledSubjectCounts = linkedMapOf<Long, AnalyticsChangeCount>()
 		val missedTeacherCounts = linkedMapOf<Long, AnalyticsChangeCount>()
 		val missedSubjectCounts = linkedMapOf<Long, AnalyticsChangeCount>()
 		val coverTeacherCounts = linkedMapOf<Long, AnalyticsChangeCount>()
@@ -143,7 +144,8 @@ class LocalTeacherAbsencesRepository constructor(
 		periods.forEach { period ->
 			val date = period.startDateTime.date
 			val weekKey = "${date.year}-W${String.format("%02d", date.toJavaLocalDate().get(WeekFields.of(Locale.GERMANY).weekOfWeekBasedYear()))}"
-			val week = weekBuckets.getOrPut(weekKey) { AnalyticsBucket(key = weekKey, scheduled = 1) }
+			val week = weekBuckets.getOrPut(weekKey) { AnalyticsBucket(key = weekKey) }
+			weekBuckets[weekKey] = week.copy(scheduled = week.scheduled + 1)
 
 			val subjects = period.elements.filter { it.type == ElementType.SUBJECT }.map { ref ->
 				AnalyticsElementReference(ref.id.toString(), masterDataRepository.getShortName(ref, ref.id.toString()).takeIf { it != "?" } ?: ref.id.toString())
@@ -156,6 +158,13 @@ class LocalTeacherAbsencesRepository constructor(
 				if (teacherId != null) {
 					val count = scheduledTeacherCounts.getOrPut(teacherId) { AnalyticsChangeCount(id = teacher.id, name = teacher.name) }
 					scheduledTeacherCounts[teacherId] = count.copy(lessons = count.lessons + 1)
+				}
+			}
+			subjects.forEach { subject ->
+				val subjectId = subject.id?.toLongOrNull()
+				if (subjectId != null) {
+					val count = scheduledSubjectCounts.getOrPut(subjectId) { AnalyticsChangeCount(id = subject.id, name = subject.name) }
+					scheduledSubjectCounts[subjectId] = count.copy(lessons = count.lessons + 1)
 				}
 			}
 
@@ -190,9 +199,10 @@ class LocalTeacherAbsencesRepository constructor(
 				covers = covers.distinctBy { it.teacher.id },
 			)
 			changes += change
-			weekBuckets[weekKey] = week.copy(
-				cancelled = week.cancelled + if (cancelled) 1 else 0,
-				notCancelled = week.notCancelled + if (cancelled) 0 else 1,
+			val currentWeek = weekBuckets[weekKey]!!
+			weekBuckets[weekKey] = currentWeek.copy(
+				cancelled = currentWeek.cancelled + if (cancelled) 1 else 0,
+				notCancelled = currentWeek.notCancelled + if (cancelled) 0 else 1,
 			)
 
 			teachers.forEach { teacher ->
@@ -209,7 +219,7 @@ class LocalTeacherAbsencesRepository constructor(
 				val subjectId = subject.id?.toLongOrNull()
 				if (subjectId != null) {
 					val count = missedSubjectCounts.getOrPut(subjectId) { AnalyticsChangeCount(id = subject.id, name = subject.name) }
-					missedSubjectCounts[subjectId] = count.copy(lessons = count.lessons + 1, cancelled = count.cancelled + if (cancelled) 1 else 0)
+					missedSubjectCounts[subjectId] = count.copy(cancelled = count.cancelled + if (cancelled) 1 else 0)
 				}
 			}
 			change.covers.forEach { cover ->
@@ -243,7 +253,16 @@ class LocalTeacherAbsencesRepository constructor(
 			coveredLessons = changes.sumOf { it.covers.size },
 			lessonChanges = changes,
 			missedTeachers = missedTeacherCounts.values.toList(),
-			missedSubjects = missedSubjectCounts.values.toList(),
+			missedSubjects = (scheduledSubjectCounts.keys + missedSubjectCounts.keys).distinct().map { id ->
+				val scheduled = scheduledSubjectCounts[id]
+				val missed = missedSubjectCounts[id]
+				AnalyticsChangeCount(
+					id = id.toString(),
+					name = scheduled?.name ?: missed?.name.orEmpty(),
+					lessons = scheduled?.lessons ?: 0,
+					cancelled = missed?.cancelled ?: 0,
+				)
+			},
 			coverTeachers = coverTeacherCounts.values.toList(),
 			byWeek = weekBuckets.values.sortedBy { it.key },
 		)

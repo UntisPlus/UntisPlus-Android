@@ -54,10 +54,9 @@ class LocalTeacherAbsencesRepository constructor(
 			if (!isParent) personalElement()?.let { add(it) }
 			addAll(childElements())
 			userData?.klassenIds.orEmpty().filter { it > 0 }.forEach { add(PeriodElement(ElementType.CLASS, it)) }
-			masterDataRepository.allClasses.value.filter { masterDataRepository.isAllowed(it) }.take(MAX_CLASSES).forEach { add(it) }
+			masterDataRepository.allClasses.value.filter { masterDataRepository.isAllowed(it) }.take(6).forEach { add(it) }
 			if (!isParent) {
-				masterDataRepository.allTeachers.value.filter { masterDataRepository.isAllowed(it) }.take(8).forEach { add(it) }
-				masterDataRepository.studentNames.value.keys.sorted().take(8)
+				masterDataRepository.studentNames.value.keys.sorted().take(4)
 					.forEach { add(PeriodElement(ElementType.STUDENT, it)) }
 			}
 		}.distinct().take(MAX_ALL_ELEMENTS + 4)
@@ -90,10 +89,16 @@ class LocalTeacherAbsencesRepository constructor(
 
 	suspend fun accessibleTargets(): List<AnalyticsTarget> = buildList {
 		add(AnalyticsTarget(mode = "all", name = "All accessible timetables"))
+		masterDataRepository.awaitMasterData()
 		val userData = masterDataRepository.currentUserData()?.user?.userData
-		val elements = detectAccessibleElements()
+		val isParent = userData?.elemType in setOf(
+			ElementType.PARENT, ElementType.LEGAL_GUARDIAN, ElementType.APPRENTICE_REPRESENTATIVE
+		)
+		val isTeacher = userData?.elemType == ElementType.TEACHER
+		if (isTeacher) masterDataRepository.loadStudents()
 		val personal = personalElement()
-		if (personal != null && personal in elements) {
+
+		if (!isParent && personal != null) {
 			add(
 				AnalyticsTarget(
 					mode = "personal",
@@ -103,14 +108,20 @@ class LocalTeacherAbsencesRepository constructor(
 				)
 			)
 		}
-		elements.filter { it.type == ElementType.STUDENT }.forEach { child ->
-			add(AnalyticsTarget(mode = "student", id = child.id, name = masterDataRepository.getShortName(child, child.id.toString())))
+		(childElements().map { it to masterDataRepository.getShortName(it, it.id.toString()) } + if (isTeacher) {
+			masterDataRepository.studentNames.value.entries.sortedBy { it.value }
+				.map { (id, name) -> PeriodElement(ElementType.STUDENT, id) to name }
+		} else emptyList()).distinctBy { it.first.id }.forEach { (student, fallbackName) ->
+			add(AnalyticsTarget(mode = "student", id = student.id, name = masterDataRepository.getShortName(student, fallbackName)))
 		}
-		elements.filter { it.type == ElementType.CLASS }.forEach { klass ->
-			add(AnalyticsTarget(mode = "class", id = klass.id, name = masterDataRepository.getShortName(klass, klass.id.toString())))
+		val classIds = (userData?.klassenIds.orEmpty().filter { it > 0 } +
+			masterDataRepository.allClasses.value.filter { masterDataRepository.isAllowed(it) }.map { it.id }).distinct()
+		classIds.forEach { classId ->
+			add(AnalyticsTarget(mode = "class", id = classId, name = masterDataRepository.getShortName(classId, ElementType.CLASS, classId.toString())))
 		}
-		elements.filter { it.type == ElementType.TEACHER }.forEach { teacher ->
-			add(AnalyticsTarget(mode = "teacher", id = teacher.id, name = masterDataRepository.getLongName(teacher)))
+		// Teachers can only view their own teacher calendar, not other teachers'.
+		if (isTeacher && personal != null) {
+			add(AnalyticsTarget(mode = "teacher", id = personal.id, name = masterDataRepository.getLongName(personal)))
 		}
 	}
 

@@ -36,7 +36,7 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun HiddenSubjectsScreen(
 	navController: NavHostController,
-	viewModel: SettingsScreenViewModel = koinViewModel(),
+	viewModel: HiddenSubjectsViewModel = koinViewModel(),
 ) {
 	val subjects by viewModel.masterDataRepository.allSubjects.collectAsStateWithLifecycle()
 	val settings by viewModel.userSettingsRepository.getSettings().collectAsStateWithLifecycle(null)

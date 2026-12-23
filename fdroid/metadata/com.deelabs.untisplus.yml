@@ -44,10 +44,10 @@ MaintainerNotes: |-
   ./scripts/check-foss.sh before packaging future updates. Auto-update reads
   `fdroid/version.txt`; every release tag must update that file and keep it in
   sync with versionNameValue/deriveVersionCode() in app/build.gradle.kts.
-  Tracking is declared deliberately because the default provider relays
-  credentials and timetable requests through the developer-operated proxy and
-  probes /me. There is no analytics SDK; maintainers may decide whether
-  NonFreeNet alone is sufficient.
+  Since v1.7.0 the default login route is official-direct WebUntis and GitHub
+  update checks are manual only, so Tracking is no longer declared; NonFreeNet
+  remains because the Untis service itself is not libre. There is no analytics
+  or crash-reporting SDK; the developer proxy is opt-in under Advanced login.
   Dev pre-release channel: v1.7.0-dev (versionCode 1070100, package com.deelabs.untisplus.dev, commit a2b4cad9c83a2e3f44396dc3c73bd803f36a2b8c) is published as a GitHub pre-release; it cannot be an F-Droid Builds entry here because its applicationId differs from com.deelabs.untisplus.
 
 AutoUpdateMode: Version

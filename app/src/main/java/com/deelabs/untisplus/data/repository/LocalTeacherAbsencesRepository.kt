@@ -38,6 +38,48 @@ class LocalTeacherAbsencesRepository constructor(
 	private val masterDataRepository: MasterDataRepository,
 ) {
 	private val userId: Long? get() = masterDataRepository.user?.id
+	private var detectedForUser: Long? = null
+	private var detectedElements: List<PeriodElement> = emptyList()
+
+	/** Probes official timetables so only calendars the account can actually open are offered. */
+	private suspend fun detectAccessibleElements(): List<PeriodElement> {
+		if (detectedElements.isNotEmpty() && detectedForUser == userId) return detectedElements
+		val userData = masterDataRepository.userData?.user?.userData
+		val isParent = userData?.elemType in setOf(
+			ElementType.PARENT, ElementType.LEGAL_GUARDIAN, ElementType.APPRENTICE_REPRESENTATIVE
+		)
+		val candidates = buildList<PeriodElement> {
+			if (!isParent) personalElement()?.let { add(it) }
+			addAll(childElements())
+			userData?.klassenIds.orEmpty().filter { it > 0 }.forEach { add(PeriodElement(ElementType.CLASS, it)) }
+			masterDataRepository.allClasses.value.filter { masterDataRepository.isAllowed(it) }.take(MAX_CLASSES).forEach { add(it) }
+			if (!isParent) {
+				masterDataRepository.allTeachers.value.filter { masterDataRepository.isAllowed(it) }.take(8).forEach { add(it) }
+				masterDataRepository.studentNames.value.keys.sorted().take(8)
+					.forEach { add(PeriodElement(ElementType.STUDENT, it)) }
+			}
+		}.distinct().take(MAX_ALL_ELEMENTS + 4)
+
+		val todayKt = kotlinx.datetime.LocalDate.parse(java.time.LocalDate.now().toString())
+		val fromKt = todayKt.minus(30, DateTimeUnit.DAY)
+		val toKt = todayKt.plus(14, DateTimeUnit.DAY)
+		val confirmed = candidates.filter { element ->
+			val result = runCatching {
+				timetableRepository.timetableSource().get(
+					params = TimetableRepository.TimetableParams(element.id, element.type, fromKt, toKt),
+					fromCache = FromCache.IF_FAILED,
+					maxAge = ONE_HOUR,
+					additionalKey = userId,
+				).last()
+			}
+			val periods = result.getOrNull()
+			periods != null && (periods.isNotEmpty() || masterDataRepository.isAllowed(element))
+		}
+		detectedForUser = userId
+		detectedElements = confirmed
+		android.util.Log.i("LocalTeacherAbsences", "Detected ${confirmed.size} accessible timetables for ${userData?.elemType}")
+		return confirmed
+	}
 
 	suspend fun options(): AnalyticsOptions = AnalyticsOptions(
 		school = masterDataRepository.userData?.user?.userData?.schoolName,
@@ -47,40 +89,26 @@ class LocalTeacherAbsencesRepository constructor(
 	suspend fun accessibleTargets(): List<AnalyticsTarget> = buildList {
 		add(AnalyticsTarget(mode = "all", name = "All accessible timetables"))
 		val userData = masterDataRepository.userData?.user?.userData
-		val isStudentLike = userData?.elemType in setOf(
-			ElementType.STUDENT, ElementType.PARENT, ElementType.LEGAL_GUARDIAN, ElementType.APPRENTICE_REPRESENTATIVE
-		)
+		val elements = detectAccessibleElements()
 		val personal = personalElement()
-		add(
-			AnalyticsTarget(
-				mode = "personal",
-				id = personal?.id,
-				name = userData?.displayName
-					?.takeIf { it.isNotBlank() }
-					?: masterDataRepository.getLongName(personal?.id ?: 0, personal?.type ?: ElementType.TEACHER, "Personal timetable"),
+		if (personal != null && personal in elements) {
+			add(
+				AnalyticsTarget(
+					mode = "personal",
+					id = personal.id,
+					name = userData?.displayName?.takeIf { it.isNotBlank() }
+						?: masterDataRepository.getLongName(personal),
+				)
 			)
-		)
-		childElements().forEach { child ->
+		}
+		elements.filter { it.type == ElementType.STUDENT }.forEach { child ->
 			add(AnalyticsTarget(mode = "student", id = child.id, name = masterDataRepository.getShortName(child, child.id.toString())))
 		}
-		val accessibleClasses = masterDataRepository.allClasses.value
-			.filter { masterDataRepository.isAllowed(it) }
-			.take(MAX_CLASSES)
-		val classIds = (userData?.klassenIds.orEmpty().filter { it > 0 } + accessibleClasses.map { it.id }).distinct()
-		classIds.take(MAX_CLASSES).forEach { classId ->
-			add(AnalyticsTarget(mode = "class", id = classId, name = masterDataRepository.getShortName(classId, ElementType.CLASS, classId.toString())))
+		elements.filter { it.type == ElementType.CLASS }.forEach { klass ->
+			add(AnalyticsTarget(mode = "class", id = klass.id, name = masterDataRepository.getShortName(klass, klass.id.toString())))
 		}
-		if (!isStudentLike) {
-			masterDataRepository.allTeachers.value
-				.filter { masterDataRepository.isAllowed(it) }
-				.take(MAX_ELEMENTS_PER_TYPE)
-				.forEach { add(AnalyticsTarget(mode = "teacher", id = it.id, name = masterDataRepository.getLongName(it))) }
-			masterDataRepository.studentNames.value.entries
-				.sortedBy { it.value }
-				.take(MAX_STUDENT_TARGETS)
-				.forEach { (id, name) ->
-					add(AnalyticsTarget(mode = "student", id = id, name = name))
-				}
+		elements.filter { it.type == ElementType.TEACHER }.forEach { teacher ->
+			add(AnalyticsTarget(mode = "teacher", id = teacher.id, name = masterDataRepository.getLongName(teacher)))
 		}
 	}
 
@@ -284,20 +312,7 @@ class LocalTeacherAbsencesRepository constructor(
 			.map { PeriodElement(ElementType.STUDENT, it) }
 
 	private suspend fun targetElements(target: AnalyticsTarget): List<PeriodElement> = when (target.mode) {
-		"all" -> buildList<PeriodElement> {
-			personalElement()?.let { add(it) }
-			addAll(childElements())
-			masterDataRepository.allClasses.value
-				.filter { masterDataRepository.isAllowed(it) }
-				.take(MAX_CLASSES)
-				.forEach { add(it) }
-			masterDataRepository.userData?.user?.userData?.klassenIds.orEmpty()
-				.filter { it > 0 }.forEach { add(PeriodElement(ElementType.CLASS, it)) }
-			masterDataRepository.allTeachers.value
-				.filter { masterDataRepository.isAllowed(it) }
-				.take(6)
-				.forEach { add(it) }
-		}.distinct().take(MAX_ALL_ELEMENTS)
+		"all" -> detectAccessibleElements().take(MAX_ALL_ELEMENTS)
 		"personal" -> listOfNotNull(personalElement())
 		"student" -> target.id?.let { listOf(PeriodElement(ElementType.STUDENT, it)) }.orEmpty()
 		"teacher" -> target.id?.let { listOf(PeriodElement(ElementType.TEACHER, it)) }.orEmpty()

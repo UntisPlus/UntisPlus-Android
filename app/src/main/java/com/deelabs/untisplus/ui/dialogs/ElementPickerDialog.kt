@@ -91,7 +91,6 @@ fun ElementPickerDialogFullscreen(
 	val userSettings by remember(userSettingsRepository) { userSettingsRepository.getSettings() }
 		.collectAsStateWithLifecycle(com.deelabs.untisplus.data.settings.model.UserSettings.getDefaultInstance())
 	val showFullTeacherNames = userSettings.timetableShowFullNamesTeachers
-	val showFullStudentNames = userSettings.timetableShowFullNamesStudents
 
 	val items = remember { mutableStateMapOf<PeriodElement, Boolean>() }
 	LaunchedEffect(selectedType) {
@@ -107,10 +106,6 @@ fun ElementPickerDialogFullscreen(
 					masterDataRepository.loadStudents()
 					studentsLoading = false
 					items.putAll(masterDataRepository.allStudents.value.associateWith { false })
-					val sample = items.keys.take(3).joinToString("; ") { el ->
-						"${masterDataRepository.getShortName(el)} | ${masterDataRepository.getLongName(el)}"
-					}
-					android.util.Log.i("StudentDirectory", "picker students=${items.size} fullNames=$showFullStudentNames sample: $sample")
 				}
 			}
 			else -> {}
@@ -244,7 +239,6 @@ fun ElementPickerDialogFullscreen(
 				items = items,
 				filter = search,
 				showFullTeacherNames = showFullTeacherNames,
-				showFullStudentNames = showFullStudentNames,
 				loading = studentsLoading && selectedType == ElementType.STUDENT,
 				emptyMessage = stringResource(R.string.student_directory_empty).takeIf { selectedType == ElementType.STUDENT },
 				modifier = Modifier
@@ -284,7 +278,6 @@ fun ElementPickerDialog(
 	val userSettings by remember(userSettingsRepository) { userSettingsRepository.getSettings() }
 		.collectAsStateWithLifecycle(com.deelabs.untisplus.data.settings.model.UserSettings.getDefaultInstance())
 	val showFullTeacherNames = userSettings.timetableShowFullNamesTeachers
-	val showFullStudentNames = userSettings.timetableShowFullNamesStudents
 
 	val items = remember { mutableStateMapOf<PeriodElement, Boolean>() }
 	LaunchedEffect(selectedType) {
@@ -300,10 +293,6 @@ fun ElementPickerDialog(
 					masterDataRepository.loadStudents()
 					studentsLoading = false
 					items.putAll(masterDataRepository.allStudents.value.associateWith { false })
-					val sample = items.keys.take(3).joinToString("; ") { el ->
-						"${masterDataRepository.getShortName(el)} | ${masterDataRepository.getLongName(el)}"
-					}
-					android.util.Log.i("StudentDirectory", "picker students=${items.size} fullNames=$showFullStudentNames sample: $sample")
 				}
 			}
 			else -> {}
@@ -342,7 +331,6 @@ fun ElementPickerDialog(
 					onSelect = onSelect,
 					items = items,
 					showFullTeacherNames = showFullTeacherNames,
-				showFullStudentNames = showFullStudentNames,
 					loading = studentsLoading && selectedType == ElementType.STUDENT,
 					emptyMessage = stringResource(R.string.student_directory_empty).takeIf { selectedType == ElementType.STUDENT },
 					modifier = Modifier
@@ -376,7 +364,6 @@ fun ElementPickerElements(
 	items: MutableMap<PeriodElement, Boolean>,
 	filter: String = "",
 	showFullTeacherNames: Boolean = false,
-	showFullStudentNames: Boolean = false,
 	loading: Boolean = false,
 	emptyMessage: String? = null,
 	contentPadding: PaddingValues = PaddingValues(0.dp)
@@ -401,8 +388,8 @@ fun ElementPickerElements(
 									val element = it
 									val shortName = masterDataRepository.getShortName(it)
 									val fullName = masterDataRepository.getLongName(it)
-									val useFullName = (it.type == ElementType.TEACHER && showFullTeacherNames) ||
-										(it.type == ElementType.STUDENT && showFullStudentNames)
+									val useFullName = it.type == ElementType.TEACHER && showFullTeacherNames ||
+										it.type == ElementType.STUDENT
 									val name = if (useFullName) fullName else shortName
 									val enabled = masterDataRepository.isAllowed(it)
 								}

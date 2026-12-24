@@ -92,10 +92,8 @@ class TimetableMapper constructor(
 		includeOrgIds: Boolean = true,
 	): List<Event<TimetableItem>> {
 		val showFullTeachers = userSettings.timetableShowFullNamesTeachers
-		val showFullStudents = userSettings.timetableShowFullNamesStudents
 		fun PeriodItem.labels(type: ElementType) = if (
-			(type == ElementType.TEACHER && showFullTeachers) ||
-			(type == ElementType.STUDENT && showFullStudents)
+			(type == ElementType.TEACHER && showFullTeachers) || type == ElementType.STUDENT
 		)
 			getLongAnnotated(type, includeOrgIds = includeOrgIds)
 		else

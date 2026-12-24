@@ -36,20 +36,6 @@ fun SettingsCategoryTimetable(navController: NavController, viewModel: SettingsS
 		onValueChange = { timetableShowFullNamesTeachers = it }
 	)
 
-	SwitchPreference(
-		title = { Text(stringResource(R.string.preference_timetable_show_full_student_names)) },
-		summary = { Text(stringResource(R.string.preference_timetable_show_full_student_names_desc)) },
-		leadingContent = {
-			Icon(
-				painter = painterResource(id = R.drawable.all_teachers),
-				contentDescription = null
-			)
-		},
-		settingsRepository = viewModel.userSettingsRepository,
-		value = { it.timetableShowFullNamesStudents },
-		onValueChange = { timetableShowFullNamesStudents = it }
-	)
-
 	Preference(
 		title = { Text(stringResource(R.string.preference_timetable_hidden_subjects)) },
 		summary = { Text(stringResource(R.string.preference_timetable_hidden_subjects_desc)) },

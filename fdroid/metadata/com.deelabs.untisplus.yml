@@ -48,7 +48,7 @@ MaintainerNotes: |-
   update checks are manual only, so Tracking is no longer declared; NonFreeNet
   remains because the Untis service itself is not libre. There is no analytics
   or crash-reporting SDK; the developer proxy is opt-in under Advanced login.
-  Dev pre-release channel: v1.7.0-dev (versionCode 1070100, package com.deelabs.untisplus.dev, commit 20e563587bea79a1565733aa6f426801cb7d42f1) is published as a GitHub pre-release; it cannot be an F-Droid Builds entry here because its applicationId differs from com.deelabs.untisplus.
+  Dev pre-release channel: v1.7.0-dev (versionCode 1070100, package com.deelabs.untisplus.dev, commit 5916e214e3d3a34cd73b3ba0da18147e7fb4696d) is published as a GitHub pre-release; it cannot be an F-Droid Builds entry here because its applicationId differs from com.deelabs.untisplus.
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$

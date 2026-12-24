@@ -218,6 +218,10 @@ class LessonContentViewModel constructor(
 		existingIds: Set<Long> = emptySet(),
 	): Map<Long, LessonContentEntry> {
 		val userData = masterDataRepository.userData?.user?.userData
+		if (userData?.isParentAccount() == true ||
+			userData?.elemType == ElementType.STUDENT ||
+			userData?.elemType == ElementType.PARENT
+		) return emptyMap()
 		val personal = userData?.getUsablePeriodElement() ?: userData?.getFallbackPeriodElements()?.firstOrNull()
 			?: return emptyMap()
 		val elements = buildList {

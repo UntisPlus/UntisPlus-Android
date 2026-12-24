@@ -83,6 +83,20 @@ fun LessonContent(
 		}
 	) { innerPadding ->
 		Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+			if (state.children.isNotEmpty()) {
+				Row(
+					modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+					horizontalArrangement = Arrangement.spacedBy(8.dp)
+				) {
+					state.children.forEach { (childId, name) ->
+						FilterChip(
+							selected = state.selectedChildId == childId,
+							onClick = { viewModel.selectChild(childId) },
+							label = { Text(name) }
+						)
+					}
+				}
+			}
 			if (state.schoolYears.isNotEmpty()) {
 				Row(
 					modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),

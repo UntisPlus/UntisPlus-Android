@@ -42,6 +42,8 @@ data class LessonContentEntry(
 )
 
 data class LessonContentUiState(
+	val children: List<Pair<Long, String>> = emptyList(),
+	val selectedChildId: Long? = null,
 	val from: LocalDate? = null,
 	val to: LocalDate? = null,
 	val schoolYears: List<SchoolYearOption> = emptyList(),
@@ -80,6 +82,20 @@ class LessonContentViewModel constructor(
 	val state: StateFlow<LessonContentUiState> = _state
 
 	init {
+		val childOptions = masterDataRepository.userData?.user?.userData?.children.orEmpty()
+			.mapNotNull { child -> child?.id?.takeIf { it > 0 }?.let { it to child.fullName() } }
+		val initialChild = childSelectionRepository.selectedChildId.value
+			?.takeIf { it in childOptions.map { pair -> pair.first } }
+			?: childOptions.firstOrNull()?.first
+		_state.update { it.copy(children = childOptions, selectedChildId = initialChild) }
+		viewModelScope.launch {
+			childSelectionRepository.selectedChildId.collect { id ->
+				if (childOptions.isNotEmpty() && id != _state.value.selectedChildId && id in childOptions.map { it.first }) {
+					_state.update { it.copy(selectedChildId = id) }
+					reload()
+				}
+			}
+		}
 		viewModelScope.launch {
 			val years = runCatching { masterDataRepository.schoolYears() }.getOrDefault(emptyList())
 				.sortedBy { it.startDate }.takeLast(6).map {
@@ -104,6 +120,13 @@ class LessonContentViewModel constructor(
 	}
 
 	fun setSearchQuery(query: String) = _state.update { it.copy(searchQuery = query) }
+
+	fun selectChild(id: Long) {
+		if (id !in _state.value.children.map { it.first }) return
+		childSelectionRepository.selectChild(id)
+		_state.update { it.copy(selectedChildId = id) }
+		reload()
+	}
 
 	fun selectYear(name: String?) {
 		val year = _state.value.schoolYears.firstOrNull { it.name == name }
@@ -222,14 +245,19 @@ class LessonContentViewModel constructor(
 		val userData = masterDataRepository.userData?.user?.userData
 		val personal = userData?.getUsablePeriodElement() ?: userData?.getFallbackPeriodElements()?.firstOrNull()
 			?: return emptyMap()
-		val selectedChildId = childSelectionRepository.selectedChildId.value
+		val isParent = userData?.isParentAccount() == true
+		val selectedChildId = _state.value.selectedChildId ?: childSelectionRepository.selectedChildId.value
 		val children = userData?.children.orEmpty().mapNotNull { it?.id?.takeIf { id -> id > 0 } }
 		val orderedChildren = if (selectedChildId in children)
 			listOf(selectedChildId!!) + children.filter { it != selectedChildId }
 		else children
 		val elements = buildList {
-			add(personal)
-			if (userData?.isParentAccount() == true) {
+			if (isParent && selectedChildId != null) {
+				add(com.deelabs.untisplus.api.model.untis.timetable.PeriodElement(ElementType.STUDENT, selectedChildId))
+			} else {
+				add(personal)
+			}
+			if (isParent) {
 				orderedChildren.take(4).forEach {
 					add(com.deelabs.untisplus.api.model.untis.timetable.PeriodElement(ElementType.STUDENT, it))
 				}
@@ -237,7 +265,7 @@ class LessonContentViewModel constructor(
 			userData?.klassenIds.orEmpty().filter { it > 0 }.distinct().take(2).forEach {
 				add(com.deelabs.untisplus.api.model.untis.timetable.PeriodElement(ElementType.CLASS, it))
 			}
-		}.distinct()
+		}.distinct().toMutableList()
 		val periodById = linkedMapOf<Long, Period>()
 		var cursor = from
 		var windows = 0
@@ -260,6 +288,30 @@ class LessonContentViewModel constructor(
 				val fetched = result.getOrDefault(emptyList())
 				android.util.Log.i("LessonContent", "timetable ${element.type}/${element.id} $cursor..$end -> ${fetched.size} periods")
 				fetched.forEach { periodById.putIfAbsent(it.id, it) }
+				// Parent accounts sometimes cannot read a child's STUDENT timetable but can
+				// read the child's CLASS timetable; pick up class ids from any periods found.
+				if (isParent) {
+					val classIds = fetched.flatMap { it.elements }
+						.filter { it.type == ElementType.CLASS }
+						.map { it.id }.distinct()
+					for (classId in classIds) {
+						val classElement = com.deelabs.untisplus.api.model.untis.timetable.PeriodElement(ElementType.CLASS, classId)
+						if (!elements.add(classElement)) continue
+						val classPeriods = runCatching {
+							timetableRepository.timetableSource().get(
+								params = TimetableRepository.TimetableParams(
+									classElement.id, classElement.type,
+									kotlinx.datetime.LocalDate.parse(cursor.toString()),
+									kotlinx.datetime.LocalDate.parse(end.toString()),
+								),
+								fromCache = FromCache.IF_FAILED,
+								maxAge = ONE_HOUR,
+								additionalKey = masterDataRepository.user?.id,
+							).last()
+						}.getOrDefault(emptyList())
+						classPeriods.forEach { periodById.putIfAbsent(it.id, it) }
+					}
+				}
 				if (periodById.size >= MAX_DETAIL_CALLS) break
 			}
 			cursor = end.plusDays(1)

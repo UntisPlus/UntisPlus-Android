@@ -74,7 +74,7 @@ jobs:
         run: ./gradlew :app:testDebugUnitTest --console=plain
 
       - name: Assemble dev release and dev debug APKs
-        run: ./gradlew assembleDev assembleDevDebug --parallel --console=plain
+        run: ./gradlew assembleDev assembleDevDebug --console=plain
 
       - name: Publish GitHub pre-release
         env:

@@ -68,6 +68,7 @@
 	<string name="infocenter_messages_reply_message">Reply</string>
 	<string name="infocenter_messages_send">Send</string>
 	<string name="infocenter_messages_save_draft">Save draft</string>
+	<string name="infocenter_messages_attach_files">Attach files</string>
 	<string name="infocenter_messages_confirm_read">Confirm read</string>
 	<string name="infocenter_messages_revoke">Revoke</string>
 	<string name="infocenter_messages_delete_title">Delete message</string>

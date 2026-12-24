@@ -1,7 +1,11 @@
 package com.deelabs.untisplus.ui.pages.infocenter.fragments
 
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.widget.TextView
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -30,6 +34,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -355,22 +361,24 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 			recipientGroups = recipientGroups,
 			initialDraft = composeDraft,
 			onDismiss = viewModel::onComposeDismiss,
-			onSend = { subject, content, recipientIds, forbidReply, requestReadConfirmation ->
+			onSend = { subject, content, recipientIds, forbidReply, requestReadConfirmation, attachments ->
 				viewModel.onSendMessage(
 					subject = subject,
 					content = content,
 					recipientIds = recipientIds,
 					forbidReply = forbidReply,
 					requestReadConfirmation = requestReadConfirmation,
+					attachments = attachments,
 				)
 			},
-			onSaveDraft = { subject, content, recipientIds, forbidReply, requestReadConfirmation ->
+			onSaveDraft = { subject, content, recipientIds, forbidReply, requestReadConfirmation, attachments ->
 				viewModel.onSaveDraft(
 					subject = subject,
 					content = content,
 					recipientIds = recipientIds,
 					forbidReply = forbidReply,
 					requestReadConfirmation = requestReadConfirmation,
+					attachments = attachments,
 				)
 			}
 		)
@@ -402,10 +410,17 @@ private fun ComposeMessageDialog(
 	recipientGroups: List<RecipientsPersonGroup>,
 	initialDraft: DraftMessage?,
 	onDismiss: () -> Unit,
-	onSend: (String, String, List<Long>, Boolean, Boolean) -> Unit,
-	onSaveDraft: (String, String, List<Long>, Boolean, Boolean) -> Unit,
+	onSend: (String, String, List<Long>, Boolean, Boolean, List<com.deelabs.untisplus.data.repository.MessageAttachmentFile>) -> Unit,
+	onSaveDraft: (String, String, List<Long>, Boolean, Boolean, List<com.deelabs.untisplus.data.repository.MessageAttachmentFile>) -> Unit,
 ) {
 	val draftKey = initialDraft?.id
+	val context = androidx.compose.ui.platform.LocalContext.current
+	var attachments by remember(draftKey) {
+		mutableStateOf<List<com.deelabs.untisplus.data.repository.MessageAttachmentFile>>(emptyList())
+	}
+	val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+		attachments = attachments + uris.mapNotNull { uri -> readAttachment(context, uri) }
+	}
 	var subject by remember(draftKey) { mutableStateOf(initialDraft?.subject.orEmpty()) }
 	var content by remember(draftKey) {
 		mutableStateOf(initialDraft?.content ?: initialDraft?.contentPreview.orEmpty())
@@ -547,6 +562,20 @@ private fun ComposeMessageDialog(
 						)
 						Text(stringResource(R.string.infocenter_messages_request_read_confirmation))
 					}
+					TextButton(onClick = { pickFiles.launch(arrayOf("*/*")) }) {
+						Text(stringResource(R.string.infocenter_messages_attach_files))
+					}
+					attachments.forEachIndexed { index, file ->
+						Row(
+							modifier = Modifier.fillMaxWidth(),
+							verticalAlignment = Alignment.CenterVertically
+						) {
+							Text(file.fileName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+							IconButton(onClick = { attachments = attachments.filterIndexed { i, _ -> i != index } }) {
+								Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.all_delete))
+							}
+						}
+					}
 				}
 			},
 			confirmButton = {
@@ -558,6 +587,7 @@ private fun ComposeMessageDialog(
 							selectedIds.toList(),
 							forbidReplies,
 							requestReadConfirmation,
+							attachments,
 						)
 					},
 					enabled = subject.isNotBlank() && content.isNotBlank() && selectedIds.isNotEmpty()
@@ -575,6 +605,7 @@ private fun ComposeMessageDialog(
 								selectedIds.toList(),
 								forbidReplies,
 								requestReadConfirmation,
+								attachments,
 							)
 						},
 						enabled = subject.isNotBlank() || content.isNotBlank() || selectedIds.isNotEmpty()
@@ -1129,6 +1160,19 @@ private fun HtmlText(html: String, color: Color, modifier: Modifier = Modifier) 
 		}
 	)
 }
+
+private fun readAttachment(
+	context: android.content.Context,
+	uri: Uri,
+): com.deelabs.untisplus.data.repository.MessageAttachmentFile? = runCatching {
+	val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+		?.use { cursor ->
+			if (cursor.moveToFirst()) cursor.getString(0) else null
+		} ?: uri.lastPathSegment ?: "attachment"
+	val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+	val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+	com.deelabs.untisplus.data.repository.MessageAttachmentFile(name, mime, bytes)
+}.getOrNull()
 
 private fun String.htmlToPlainText(): String =
 	HtmlCompat.fromHtml(this, HtmlCompat.FROM_HTML_MODE_COMPACT)

@@ -49,6 +49,7 @@ interface GetMessagesUseCase {
 		forbidReply: Boolean = false,
 		requestReadConfirmation: Boolean = false,
 		draftId: String? = null,
+		attachments: List<com.deelabs.untisplus.data.repository.MessageAttachmentFile> = emptyList(),
 	): Message?
 
 	suspend fun getDraft(id: String): DraftMessage?
@@ -60,6 +61,7 @@ interface GetMessagesUseCase {
 		forbidReply: Boolean,
 		requestReadConfirmation: Boolean,
 		draftId: String? = null,
+		attachments: List<com.deelabs.untisplus.data.repository.MessageAttachmentFile> = emptyList(),
 	): DraftMessage?
 }
 
@@ -134,6 +136,7 @@ class GetMessagesUseCaseImpl constructor(
 		forbidReply: Boolean,
 		requestReadConfirmation: Boolean,
 		draftId: String?,
+		attachments: List<com.deelabs.untisplus.data.repository.MessageAttachmentFile>,
 	): Message? = messagesRepository.sendMessage(
 		SendMessageRequest(
 			subject = subject,
@@ -145,7 +148,8 @@ class GetMessagesUseCaseImpl constructor(
 			forbidReply = forbidReply,
 			requestReadConfirmation = requestReadConfirmation,
 			draftMessageId = draftId,
-		)
+		),
+		attachments = attachments,
 	)
 
 	override suspend fun saveDraft(
@@ -155,6 +159,7 @@ class GetMessagesUseCaseImpl constructor(
 		forbidReply: Boolean,
 		requestReadConfirmation: Boolean,
 		draftId: String?,
+		attachments: List<com.deelabs.untisplus.data.repository.MessageAttachmentFile>,
 	): DraftMessage? {
 		val body = DraftMessageBody(
 			recipientOption = runCatching { getRecipientOption() }.getOrDefault("CUSTOM"),
@@ -166,9 +171,9 @@ class GetMessagesUseCaseImpl constructor(
 			forbidReply = forbidReply,
 		)
 		return if (draftId == null) {
-			messagesRepository.saveDraft(body)
+			messagesRepository.saveDraft(body, attachments)
 		} else {
-			messagesRepository.updateDraft(draftId, body)
+			messagesRepository.updateDraft(draftId, body, attachments)
 		}
 	}
 }

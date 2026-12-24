@@ -19,6 +19,13 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.serializer
 import okio.Path
 
+/** A file chosen by the user to attach to an outgoing message or draft. */
+data class MessageAttachmentFile(
+	val fileName: String,
+	val mimeType: String,
+	val bytes: ByteArray,
+)
+
 interface MessagesRepository {
 	fun messageSource(): CachedSource<Long, Message>
 
@@ -42,19 +49,19 @@ interface MessagesRepository {
 
 	suspend fun revokeMessage(id: Long)
 
-	suspend fun replyToMessage(id: Long, request: MessageReplyRequest): Message?
+	suspend fun replyToMessage(id: Long, request: MessageReplyRequest, attachments: List<MessageAttachmentFile> = emptyList()): Message?
 
 	suspend fun getRecipientGroups(): List<RecipientsPersonGroup>
 
 	suspend fun getRecipientOption(): String
 
-	suspend fun sendMessage(request: SendMessageRequest): Message?
+	suspend fun sendMessage(request: SendMessageRequest, attachments: List<MessageAttachmentFile> = emptyList()): Message?
 
 	suspend fun getDraft(id: String): DraftMessage?
 
-	suspend fun saveDraft(request: DraftMessageBody): DraftMessage?
+	suspend fun saveDraft(request: DraftMessageBody, attachments: List<MessageAttachmentFile> = emptyList()): DraftMessage?
 
-	suspend fun updateDraft(id: String, request: DraftMessageBody): DraftMessage?
+	suspend fun updateDraft(id: String, request: DraftMessageBody, attachments: List<MessageAttachmentFile> = emptyList()): DraftMessage?
 }
 
 class UntisMessagesRepository constructor(
@@ -139,8 +146,8 @@ class UntisMessagesRepository constructor(
 		reload(messageSource, id)
 	}
 
-	override suspend fun replyToMessage(id: Long, request: MessageReplyRequest): Message? {
-		val response = messagesApiFactory.create().replyMessage(id, request)
+	override suspend fun replyToMessage(id: Long, request: MessageReplyRequest, attachments: List<MessageAttachmentFile>): Message? {
+		val response = messagesApiFactory.create().replyWithAttachments(id, request, attachments)
 		reload(messagesSentSource, Unit)
 		reload(messageSource, id)
 		return runCatching { response.body() }.getOrNull()
@@ -149,8 +156,8 @@ class UntisMessagesRepository constructor(
 	override suspend fun getRecipientGroups(): List<RecipientsPersonGroup> =
 		messagesApiFactory.create().getMessagesRecipientsStaticPersons().body()
 
-	override suspend fun sendMessage(request: SendMessageRequest): Message? {
-		val response = messagesApiFactory.create().sendMessage(request)
+	override suspend fun sendMessage(request: SendMessageRequest, attachments: List<MessageAttachmentFile>): Message? {
+		val response = messagesApiFactory.create().sendMessageWithAttachments(request, attachments)
 		reload(messagesSentSource, Unit)
 		reload(messagesSource, Unit)
 		return runCatching { response.body() }.getOrNull()
@@ -163,14 +170,14 @@ class UntisMessagesRepository constructor(
 		return messagesApiFactory.create().getMessageDraft(id).body()
 	}
 
-	override suspend fun saveDraft(request: DraftMessageBody): DraftMessage? {
-		val response = messagesApiFactory.create().saveDraftMessage(encodeDraftRequest(request))
+	override suspend fun saveDraft(request: DraftMessageBody, attachments: List<MessageAttachmentFile>): DraftMessage? {
+		val response = messagesApiFactory.create().saveDraftWithAttachments(encodeDraftRequest(request), attachments)
 		reload(messagesDraftsSource, Unit)
 		return runCatching { response.body() }.getOrNull()
 	}
 
-	override suspend fun updateDraft(id: String, request: DraftMessageBody): DraftMessage? {
-		val response = messagesApiFactory.create().editDraftMessage(id, encodeDraftRequest(request))
+	override suspend fun updateDraft(id: String, request: DraftMessageBody, attachments: List<MessageAttachmentFile>): DraftMessage? {
+		val response = messagesApiFactory.create().editDraftWithAttachments(id, encodeDraftRequest(request), attachments)
 		reload(messagesDraftsSource, Unit)
 		return runCatching { response.body() }.getOrNull()
 	}

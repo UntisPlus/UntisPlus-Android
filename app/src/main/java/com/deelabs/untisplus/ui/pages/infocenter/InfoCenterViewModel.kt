@@ -270,6 +270,7 @@ class InfoCenterViewModel constructor(
 		recipientIds: List<Long>,
 		forbidReply: Boolean,
 		requestReadConfirmation: Boolean,
+		attachments: List<com.deelabs.untisplus.data.repository.MessageAttachmentFile> = emptyList(),
 	) {
 		val draftId = _composeDraft.value?.id
 		viewModelScope.launch {
@@ -281,6 +282,7 @@ class InfoCenterViewModel constructor(
 					forbidReply = forbidReply,
 					requestReadConfirmation = requestReadConfirmation,
 					draftId = draftId,
+					attachments = attachments,
 				)
 			}.onSuccess {
 				_composeVisible.value = false
@@ -295,6 +297,7 @@ class InfoCenterViewModel constructor(
 		recipientIds: List<Long>,
 		forbidReply: Boolean,
 		requestReadConfirmation: Boolean,
+		attachments: List<com.deelabs.untisplus.data.repository.MessageAttachmentFile> = emptyList(),
 	) {
 		val draftId = _composeDraft.value?.id
 		viewModelScope.launch {
@@ -306,6 +309,7 @@ class InfoCenterViewModel constructor(
 					forbidReply = forbidReply,
 					requestReadConfirmation = requestReadConfirmation,
 					draftId = draftId,
+					attachments = attachments,
 				)
 			}.onSuccess {
 				_composeVisible.value = false

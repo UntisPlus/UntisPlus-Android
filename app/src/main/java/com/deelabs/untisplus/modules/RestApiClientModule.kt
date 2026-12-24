@@ -7,10 +7,14 @@ import com.deelabs.untisplus.api.client.UserDataApi
 import com.deelabs.untisplus.api.client.installCookieStorage
 import com.deelabs.untisplus.api.rest.MessagesApi
 import com.deelabs.untisplus.api.rest.UserApi
+import com.deelabs.untisplus.data.repository.MessageAttachmentFile
 import com.deelabs.untisplus.data.repository.UserRepository
 import com.deelabs.untisplus.exceptions.UntisRestApiException
 import com.deelabs.untisplus.model.rest.DraftMessage
 import com.deelabs.untisplus.model.rest.ErrorResponse
+import com.deelabs.untisplus.model.rest.Message
+import com.deelabs.untisplus.model.rest.MessageReplyRequest
+import com.deelabs.untisplus.model.rest.SendMessageRequest
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
@@ -20,6 +24,7 @@ import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.cookies.CookiesStorage
+import io.ktor.client.request.forms.FormBuilder
 import io.ktor.client.request.forms.formData
 import io.ktor.http.ContentType
 import io.ktor.http.Headers
@@ -67,67 +72,80 @@ open class UntisMessagesApi(
 	httpClientEngine,
 	httpClientConfig,
 ) {
-	@Suppress("UNCHECKED_CAST")
-	override suspend fun saveDraftMessage(request: kotlin.String): HttpResponse<DraftMessage> {
-		val localVariableAuthNames = listOf<String>("bearerAuth")
-
-		val localVariableBody = formData {
+	private fun FormBuilder.appendAttachments(files: List<MessageAttachmentFile>) {
+		files.forEach { file ->
 			append(
-				"request",
-				request,
+				"attachments",
+				file.bytes,
 				Headers.build {
-					append(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+					append(HttpHeaders.ContentDisposition, "filename=\"${file.fileName}\"")
+					append(HttpHeaders.ContentType, file.mimeType)
 				}
 			)
 		}
+	}
 
-		val localVariableQuery = mutableMapOf<String, List<String>>()
-		val localVariableHeaders = mutableMapOf<String, String>()
+	@Suppress("UNCHECKED_CAST")
+	override suspend fun saveDraftMessage(request: kotlin.String): HttpResponse<DraftMessage> =
+		saveDraftWithAttachments(request, emptyList())
 
-		val localVariableConfig = RequestConfig<kotlin.Any?>(
-			RequestMethod.POST,
-			"/view/v2/messages/drafts",
-			query = localVariableQuery,
-			headers = localVariableHeaders,
-			requiresAuthentication = true,
-		)
-
+	@Suppress("UNCHECKED_CAST")
+	suspend fun saveDraftWithAttachments(request: kotlin.String, attachments: List<MessageAttachmentFile>): HttpResponse<DraftMessage> {
+		val localVariableBody = formData {
+			append("request", request, Headers.build { append(HttpHeaders.ContentType, ContentType.Application.Json.toString()) })
+			appendAttachments(attachments)
+		}
 		return multipartFormRequest(
-			localVariableConfig,
+			RequestConfig<kotlin.Any?>(RequestMethod.POST, "/view/v2/messages/drafts", requiresAuthentication = true),
 			localVariableBody,
-			localVariableAuthNames
+			listOf("bearerAuth")
 		).wrap()
 	}
 
 	@Suppress("UNCHECKED_CAST")
-	override suspend fun editDraftMessage(draftId: kotlin.String, request: kotlin.String): HttpResponse<DraftMessage> {
-		val localVariableAuthNames = listOf<String>("bearerAuth")
+	override suspend fun editDraftMessage(draftId: kotlin.String, request: kotlin.String): HttpResponse<DraftMessage> =
+		editDraftWithAttachments(draftId, request, emptyList())
 
+	@Suppress("UNCHECKED_CAST")
+	suspend fun editDraftWithAttachments(draftId: kotlin.String, request: kotlin.String, attachments: List<MessageAttachmentFile>): HttpResponse<DraftMessage> {
 		val localVariableBody = formData {
-			append(
-				"request",
-				request,
-				Headers.build {
-					append(HttpHeaders.ContentType, ContentType.Application.Json.toString())
-				}
-			)
+			append("request", request, Headers.build { append(HttpHeaders.ContentType, ContentType.Application.Json.toString()) })
+			appendAttachments(attachments)
 		}
-
-		val localVariableQuery = mutableMapOf<String, List<String>>()
-		val localVariableHeaders = mutableMapOf<String, String>()
-
-		val localVariableConfig = RequestConfig<kotlin.Any?>(
-			RequestMethod.PUT,
-			"/view/v2/messages/drafts/{draftId}".replace("{" + "draftId" + "}", "$draftId"),
-			query = localVariableQuery,
-			headers = localVariableHeaders,
-			requiresAuthentication = true,
-		)
-
 		return multipartFormRequest(
-			localVariableConfig,
+			RequestConfig<kotlin.Any?>(RequestMethod.PUT, "/view/v2/messages/drafts/$draftId", requiresAuthentication = true),
 			localVariableBody,
-			localVariableAuthNames
+			listOf("bearerAuth")
+		).wrap()
+	}
+
+	@Suppress("UNCHECKED_CAST")
+	suspend fun sendMessageWithAttachments(request: SendMessageRequest, attachments: List<MessageAttachmentFile>): HttpResponse<Message> {
+		if (attachments.isEmpty()) return sendMessage(request)
+		val json = com.deelabs.untisplus.api.client.ApiClient.DEFAULT_JSON.encodeToString(SendMessageRequest.serializer(), request)
+		val body = formData {
+			append("request", json, Headers.build { append(HttpHeaders.ContentType, ContentType.Application.Json.toString()) })
+			appendAttachments(attachments)
+		}
+		return multipartFormRequest(
+			RequestConfig<kotlin.Any?>(RequestMethod.POST, "/view/v1/messages", requiresAuthentication = true),
+			body,
+			listOf("bearerAuth")
+		).wrap()
+	}
+
+	@Suppress("UNCHECKED_CAST")
+	suspend fun replyWithAttachments(messageId: kotlin.Long, request: MessageReplyRequest, attachments: List<MessageAttachmentFile>): HttpResponse<Message> {
+		if (attachments.isEmpty()) return replyMessage(messageId, request)
+		val json = com.deelabs.untisplus.api.client.ApiClient.DEFAULT_JSON.encodeToString(MessageReplyRequest.serializer(), request)
+		val body = formData {
+			append("request", json, Headers.build { append(HttpHeaders.ContentType, ContentType.Application.Json.toString()) })
+			appendAttachments(attachments)
+		}
+		return multipartFormRequest(
+			RequestConfig<kotlin.Any?>(RequestMethod.POST, "/view/v1/messages/$messageId/reply", requiresAuthentication = true),
+			body,
+			listOf("bearerAuth")
 		).wrap()
 	}
 }

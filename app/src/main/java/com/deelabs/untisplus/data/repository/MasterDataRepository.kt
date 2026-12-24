@@ -107,10 +107,12 @@ class UntisMasterDataRepository constructor(
 		if (isStudentLike) Result.success(Unit)
 		else studentDirectoryRepository?.loadStudents() ?: Result.success(Unit)
 
-	override suspend fun searchStudents(query: String): Map<Long, Pair<String, String?>> {
+	override suspend fun searchStudents(query: String): Map<Long, Triple<String, String, String?>> {
 		if (isStudentLike || query.isBlank()) return emptyMap()
 		val repo = studentDirectoryRepository ?: return emptyMap()
-		return repo.searchStudents(query).associate { it.id to (it.fullName to it.className) }
+		val local = repo.localMatches(query)
+		val remote = runCatching { repo.searchStudents(query) }.getOrDefault(emptyList())
+		return (local + remote).associate { it.id to Triple(it.shortName, it.fullName, it.className) }
 	}
 
 	override suspend fun loadClassTeachers(): Result<Unit> {
@@ -173,8 +175,8 @@ class UntisMasterDataRepository constructor(
 		elements.filter { it.active }.sortedBy { it.name }.associateBy { it.id }
 
 	override fun getShortName(id: Long, type: ElementType?, default: String): String =
-		ElementDisplayName.shortName(id, type, _userData.value)
-			?: (type?.takeIf { it == ElementType.STUDENT }?.let { studentDirectoryRepository?.shortNameOf(id) })
+		(type?.takeIf { it == ElementType.STUDENT }?.let { studentDirectoryRepository?.shortNameOf(id) })
+			?: ElementDisplayName.shortName(id, type, _userData.value)
 			?: default
 
 	override fun getShortName(periodElement: PeriodElement, default: String) =

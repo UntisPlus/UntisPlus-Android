@@ -111,7 +111,9 @@ class StudentDirectoryRepository(
 					response.result?.students.orEmpty().forEach { student ->
 						val full = listOfNotNull(student.firstName, student.lastName)
 							.filter { it.isNotBlank() }.joinToString(" ")
-						val short = student.name?.takeIf { it.isNotBlank() } ?: full
+						val short = student.name?.takeIf { it.isNotBlank() }
+							?.takeUnless { it.equals(full, ignoreCase = true) }
+							?: deriveShortName(full)
 						val className = student.klassenIds.firstNotNullOfOrNull { classNames[it] }
 						putInfo(student.id, short, full, className, overwriteNames = true)
 					}
@@ -233,6 +235,30 @@ class StudentDirectoryRepository(
 		cachedAtMillis = System.currentTimeMillis()
 		android.util.Log.i("StudentDirectory", "search '$q' -> ${found.size} students (total cached ${_students.value.size})")
 		found.values.toList()
+	}
+
+	/** Official Untis short-name convention: first 3 chars of first + last name (e.g. Eskil Stockman -> ESKSTO). */
+	private fun deriveShortName(fullName: String): String {
+		val parts = fullName.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+		return when (parts.size) {
+			0 -> fullName
+			1 -> parts[0].take(3).uppercase()
+			else -> (parts.first().take(3) + parts.last().take(3)).uppercase()
+		}
+	}
+
+	/** Local case- and space-insensitive matching over the loaded directory (short + full + class). */
+	fun localMatches(query: String): List<StudentDirectoryInfo> {
+		val q = query.trim().lowercase()
+		if (q.isBlank()) return emptyList()
+		val compact = q.replace(" ", "")
+		return _students.value.values.filter { info ->
+			info.shortName.lowercase().contains(q) || info.fullName.lowercase().contains(q) ||
+				info.shortName.lowercase().replace(" ", "").contains(compact) ||
+				info.fullName.lowercase().replace(" ", "").contains(compact) ||
+				deriveShortName(info.fullName).lowercase().contains(compact) ||
+				info.className?.lowercase()?.contains(q) == true
+		}
 	}
 
 	private companion object {

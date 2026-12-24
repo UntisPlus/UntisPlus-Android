@@ -370,10 +370,11 @@ fun ElementPickerElements(
 							object {
 								val element = it
 								val name = masterDataRepository.getShortName(it)
+								val fullName = masterDataRepository.getLongName(it)
 								val enabled = masterDataRepository.isAllowed(it)
 							}
 						}
-						.filter { it.name.contains(filter, true) }
+						.filter { it.name.contains(filter, true) || it.fullName.contains(filter, true) }
 						.sortedWith(compareBy({ !it.enabled }, { it.name })),
 					key = { it.hashCode() }
 				) { item ->

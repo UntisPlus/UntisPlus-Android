@@ -160,6 +160,16 @@ class StudentDirectoryRepository(
 		val first = runCatching { api.searchStudents(restBase, token, q) }.getOrDefault(emptyList())
 		first.forEach(::add)
 
+		// Full names ("Eskil Stockman") may not match a short-name index; also search
+		// individual words so the local short/full-name filter can find the person.
+		val wordQueries = q.split(Regex("\\s+")).filter { it.length >= 2 && !it.equals(q, ignoreCase = true) }.distinct()
+		if (wordQueries.isNotEmpty()) {
+			coroutineScope {
+				wordQueries.map { word -> async { runCatching { api.searchStudents(restBase, token, word) }.getOrDefault(emptyList()) } }
+					.awaitAll()
+			}.flatten().forEach(::add)
+		}
+
 		// Only refine when a short query is capped (recipientSearchMaxResult, typically 100).
 		if (first.size >= SEARCH_CAP && q.length < 3) {
 			val prefixes = ('a'..'z').map { "$q$it" } + ('0'..'9').map { "$q$it" }

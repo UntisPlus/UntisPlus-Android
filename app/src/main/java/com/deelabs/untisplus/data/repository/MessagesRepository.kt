@@ -59,6 +59,19 @@ interface MessagesRepository {
 	/** Recipients for a given official recipient option. */
 	suspend fun getRecipients(option: String): List<MessageRecipientItem>
 
+	/** Available filter categories for an option (class, department, role, user group). */
+	suspend fun getRecipientFilters(option: String): List<MessageRecipientFilter>
+
+	/** Search recipients by name (official `GET .../recipients/{option}/search`). */
+	suspend fun searchRecipients(option: String, searchText: String): List<MessageRecipientItem>
+
+	/** Apply official filters + search text (`POST view/v2/messages/recipients/{option}/filter`). */
+	suspend fun filterAndSearchRecipients(
+		option: String,
+		filters: List<MessageRecipientFilter>,
+		searchText: String,
+	): List<MessageRecipientItem>
+
 	suspend fun sendMessage(request: SendMessageRequest, attachments: List<MessageAttachmentFile> = emptyList()): Message?
 
 	suspend fun getDraft(id: String): DraftMessage?
@@ -200,6 +213,55 @@ class UntisMessagesRepository constructor(
 			}
 		}
 		return items.distinctBy { it.key }
+	}
+
+	override suspend fun getRecipientFilters(option: String): List<MessageRecipientFilter> =
+		runCatching { messagesApiFactory.create().getMessagesRecipientFilters(option).body().filters.orEmpty() }
+			.getOrDefault(emptyList())
+			.mapNotNull { filter ->
+				val type = filter.type ?: return@mapNotNull null
+				MessageRecipientFilter(
+					type = type,
+					subFilterName = filter.subFilterName,
+					items = filter.items.orEmpty().mapNotNull { item ->
+						val name = item.name ?: return@mapNotNull null
+						val id = item.referenceId ?: return@mapNotNull null
+						MessageRecipientFilterItem(name, id)
+					},
+				)
+			}
+
+	override suspend fun searchRecipients(option: String, searchText: String): List<MessageRecipientItem> =
+		runCatching {
+			messagesApiFactory.create().searchMessagesRecipients(option, searchText)
+				.body().map { it.toRecipientItem() }
+		}.getOrDefault(emptyList())
+
+	override suspend fun filterAndSearchRecipients(
+		option: String,
+		filters: List<MessageRecipientFilter>,
+		searchText: String,
+	): List<MessageRecipientItem> {
+		val request = com.deelabs.untisplus.model.rest.FilterAndSearchCustomRolesRequest(
+			filters = filters.map { filter ->
+				com.deelabs.untisplus.model.rest.RecipientsFilter(
+					type = filter.type,
+					subFilterName = filter.subFilterName,
+					selected = true,
+					items = filter.items.map { item ->
+						com.deelabs.untisplus.model.rest.RecipientsFilterItem(
+							name = item.name,
+							referenceId = item.referenceId,
+						)
+					},
+				)
+			},
+			searchText = searchText,
+		)
+		return runCatching {
+			messagesApiFactory.create().filterAndSearchMessagesRecipients(option, request)
+				.body().users.orEmpty().map { it.toRecipientItem() }
+		}.getOrDefault(emptyList())
 	}
 
 	private fun com.deelabs.untisplus.model.rest.Recipient.toRecipientItem(): MessageRecipientItem {

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -42,6 +43,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -53,6 +58,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,6 +88,8 @@ import com.deelabs.untisplus.api.model.untis.MessageOfDay
 import com.deelabs.untisplus.model.rest.DraftMessage
 import com.deelabs.untisplus.model.rest.Message
 import com.deelabs.untisplus.model.rest.MessageAttachment
+import com.deelabs.untisplus.data.repository.MessageRecipientFilter
+import com.deelabs.untisplus.data.repository.MessageRecipientFilterItem
 import com.deelabs.untisplus.data.repository.MessageRecipientItem
 import com.deelabs.untisplus.data.repository.MessageRecipientOptions
 import com.deelabs.untisplus.ui.dialogs.AttachmentsDialog
@@ -112,6 +120,8 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 	val recipientOptions by viewModel.recipientOptions.collectAsStateWithLifecycle()
 	val recipientOption by viewModel.recipientOption.collectAsStateWithLifecycle()
 	val recipientItems by viewModel.recipientItems.collectAsStateWithLifecycle()
+	val recipientFilters by viewModel.recipientFilters.collectAsStateWithLifecycle()
+	val selectedRecipientFilters by viewModel.selectedRecipientFilters.collectAsStateWithLifecycle()
 
 	var attachmentsDialog by remember { mutableStateOf<List<Attachment>?>(null) }
 	var messageAttachmentsDialog by remember { mutableStateOf<List<MessageAttachment>?>(null) }
@@ -366,7 +376,11 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 			recipientOptions = recipientOptions,
 			selectedOption = recipientOption,
 			recipientItems = recipientItems,
+			recipientFilters = recipientFilters,
+			selectedRecipientFilters = selectedRecipientFilters,
 			onOptionSelected = viewModel::onRecipientOptionSelected,
+			onRecipientSearch = viewModel::onRecipientSearch,
+			onRecipientFilterSelected = viewModel::onRecipientFilterSelected,
 			initialDraft = composeDraft,
 			onDismiss = viewModel::onComposeDismiss,
 			onSend = { subject, content, recipientIds, forbidReply, requestReadConfirmation, attachments, option, groupIds ->
@@ -417,12 +431,17 @@ private sealed interface MessageActionDialog {
 	data object Revoke : MessageActionDialog
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ComposeMessageDialog(
 	recipientOptions: List<String>,
 	selectedOption: String,
 	recipientItems: List<MessageRecipientItem>,
+	recipientFilters: List<MessageRecipientFilter>,
+	selectedRecipientFilters: Map<String, MessageRecipientFilterItem>,
 	onOptionSelected: (String) -> Unit,
+	onRecipientSearch: (String) -> Unit,
+	onRecipientFilterSelected: (String, MessageRecipientFilterItem?) -> Unit,
 	initialDraft: DraftMessage?,
 	onDismiss: () -> Unit,
 	onSend: (String, String, List<Long>, Boolean, Boolean, List<com.deelabs.untisplus.data.repository.MessageAttachmentFile>, String, List<String>) -> Unit,
@@ -455,6 +474,13 @@ private fun ComposeMessageDialog(
 	var forbidReplies by remember(draftKey) { mutableStateOf(initialDraft?.forbidReply == true) }
 	var requestReadConfirmation by remember(draftKey) { mutableStateOf(initialDraft?.requestConfirmation == true) }
 	var showRecipientPicker by remember(draftKey) { mutableStateOf(false) }
+	var recipientSearch by remember(draftKey, selectedOption) { mutableStateOf("") }
+	LaunchedEffect(showRecipientPicker, recipientSearch, selectedOption) {
+		if (showRecipientPicker) {
+			kotlinx.coroutines.delay(250)
+			onRecipientSearch(recipientSearch)
+		}
+	}
 
 	val selectedItems = remember(selectedKeys, recipientItems) {
 		recipientItems.filter { it.key in selectedKeys }
@@ -475,37 +501,93 @@ private fun ComposeMessageDialog(
 			onDismissRequest = { showRecipientPicker = false },
 			title = { Text(stringResource(R.string.infocenter_messages_select_teachers_title)) },
 			text = {
-				if (recipientItems.isEmpty()) {
-					Text(
-						text = stringResource(R.string.infocenter_messages_no_recipients),
-						style = MaterialTheme.typography.bodyMedium
+				Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+					OutlinedTextField(
+						value = recipientSearch,
+						onValueChange = { recipientSearch = it },
+						label = { Text(stringResource(R.string.infocenter_messages_search_recipients)) },
+						singleLine = true,
+						modifier = Modifier.fillMaxWidth()
 					)
-				} else {
-					LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
-						items(recipientItems, key = { it.key }) { item ->
-							Row(
-								modifier = Modifier
-									.fillMaxWidth()
-									.clickable {
-										selectedKeys = if (item.key in selectedKeys) selectedKeys - item.key else selectedKeys + item.key
-									},
-								verticalAlignment = Alignment.CenterVertically
-							) {
-								Checkbox(
-									checked = item.key in selectedKeys,
-									onCheckedChange = null
-								)
-								Column(modifier = Modifier.padding(vertical = 4.dp)) {
-									Text(
-										text = item.displayName,
-										style = MaterialTheme.typography.bodyMedium
+					if (recipientFilters.isNotEmpty()) {
+						Row(
+							modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+							horizontalArrangement = Arrangement.spacedBy(8.dp)
+						) {
+							recipientFilters.forEach { filter ->
+								var expanded by remember(filter.type) { mutableStateOf(false) }
+								val selected = selectedRecipientFilters[filter.type]
+								ExposedDropdownMenuBox(
+									expanded = expanded,
+									onExpandedChange = { expanded = it }
+								) {
+									OutlinedTextField(
+										value = selected?.name
+											?: filter.subFilterName?.takeIf { it.isNotBlank() }
+											?: filter.type.lowercase().replaceFirstChar { it.uppercase() },
+										onValueChange = {},
+										readOnly = true,
+										singleLine = true,
+										label = { Text(filter.type.lowercase().replaceFirstChar { it.uppercase() }) },
+										modifier = Modifier.menuAnchor().widthIn(max = 180.dp)
 									)
-									if (!item.subtitle.isNullOrBlank()) {
-										Text(
-											text = item.subtitle,
-											style = MaterialTheme.typography.bodySmall,
-											color = MaterialTheme.colorScheme.onSurfaceVariant
+									DropdownMenu(
+										expanded = expanded,
+										onDismissRequest = { expanded = false }
+									) {
+										DropdownMenuItem(
+											text = { Text(stringResource(R.string.all_all)) },
+											onClick = {
+												expanded = false
+												onRecipientFilterSelected(filter.type, null)
+											}
 										)
+										filter.items.forEach { item ->
+											DropdownMenuItem(
+												text = { Text(item.name) },
+												onClick = {
+													expanded = false
+													onRecipientFilterSelected(filter.type, item)
+												}
+											)
+										}
+									}
+								}
+							}
+						}
+					}
+					if (recipientItems.isEmpty()) {
+						Text(
+							text = stringResource(R.string.infocenter_messages_no_recipients),
+							style = MaterialTheme.typography.bodyMedium
+						)
+					} else {
+						LazyColumn(modifier = Modifier.heightIn(max = 300.dp)) {
+							items(recipientItems, key = { it.key }) { item ->
+								Row(
+									modifier = Modifier
+										.fillMaxWidth()
+										.clickable {
+											selectedKeys = if (item.key in selectedKeys) selectedKeys - item.key else selectedKeys + item.key
+										},
+									verticalAlignment = Alignment.CenterVertically
+								) {
+									Checkbox(
+										checked = item.key in selectedKeys,
+										onCheckedChange = null
+									)
+									Column(modifier = Modifier.padding(vertical = 4.dp)) {
+										Text(
+											text = item.displayName,
+											style = MaterialTheme.typography.bodyMedium
+										)
+										if (!item.subtitle.isNullOrBlank()) {
+											Text(
+												text = item.subtitle,
+												style = MaterialTheme.typography.bodySmall,
+												color = MaterialTheme.colorScheme.onSurfaceVariant
+											)
+										}
 									}
 								}
 							}

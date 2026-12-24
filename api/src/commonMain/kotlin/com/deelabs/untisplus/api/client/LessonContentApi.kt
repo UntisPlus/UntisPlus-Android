@@ -45,7 +45,8 @@ data class CalendarEntryDetailPeriod(
 	val subject: JsonElement? = null,
 	val klassen: JsonElement? = null,
 	val teachers: JsonElement? = null,
-	val permissions: JsonElement? = null,
+	/** Official `CalendarPeriodPermission` keys (e.g. WRITE_HOMEWORK, READ_CLASSREGEVENT, WRITE_NOTES_ALL). */
+	val permissions: List<String> = emptyList(),
 	val students: List<CalendarPeriodStudentDto> = emptyList(),
 	val homeworks: List<CalendarPeriodHomeworkDto> = emptyList(),
 	val notesAll: String? = null,

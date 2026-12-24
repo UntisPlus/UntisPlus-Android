@@ -2,6 +2,11 @@ package com.deelabs.untisplus.api.client
 
 import com.deelabs.untisplus.api.exception.UntisApiException
 import com.deelabs.untisplus.api.model.request.CreateImmediateAbsenceParams
+import com.deelabs.untisplus.api.model.request.JsonClassRegEvent
+import com.deelabs.untisplus.api.model.request.JsonHomeWork
+import com.deelabs.untisplus.api.model.request.JsonTypedElement
+import com.deelabs.untisplus.api.model.request.SubmitClassRegEventsParams
+import com.deelabs.untisplus.api.model.request.SubmitHomeWorkParams
 import com.deelabs.untisplus.api.model.request.DeleteAbsenceParams
 import com.deelabs.untisplus.api.model.request.PeriodDataParams
 import com.deelabs.untisplus.api.model.request.RequestData
@@ -115,6 +120,63 @@ open class TimetableApi(
 		val response: SubmitLessonTopicResponse = request(apiUrl, body).body()
 
 		return response.result?.success ?: throw UntisApiException(response.error)
+	}
+
+	/** Official `submitHomeWork` JSON-RPC (Untis Mobile 6.9.0). */
+	open suspend fun postHomework(
+		apiUrl: String,
+		periodId: Long,
+		text: String,
+		remark: String,
+		endDate: String?,
+		user: String?,
+		key: String?,
+	) {
+		val body = RequestData(
+			method = "submitHomeWork",
+			params = listOf(
+				SubmitHomeWorkParams(
+					ttId = periodId,
+					homeWork = JsonHomeWork(text = text, remark = remark, endDate = endDate),
+					auth = Auth(user, key)
+				)
+			)
+		)
+		val response: BaseResponse = request(apiUrl, body).body()
+		response.error?.let { throw UntisApiException(it) }
+	}
+
+	/** Official `submitClassRegEvents` JSON-RPC (Untis Mobile 6.9.0). */
+	open suspend fun postClassRegEvent(
+		apiUrl: String,
+		periodId: Long,
+		reasonId: Long,
+		text: String,
+		elementId: Long?,
+		elementType: Long?,
+		date: String,
+		startTime: String,
+		user: String?,
+		key: String?,
+	) {
+		val body = RequestData(
+			method = "submitClassRegEvents",
+			params = listOf(
+				SubmitClassRegEventsParams(
+					ttId = periodId,
+					event = JsonClassRegEvent(
+						reasonId = reasonId,
+						element = if (elementId != null && elementType != null) JsonTypedElement(elementId, elementType) else null,
+						date = date,
+						startTime = startTime,
+						text = text,
+					),
+					auth = Auth(user, key)
+				)
+			)
+		)
+		val response: BaseResponse = request(apiUrl, body).body()
+		response.error?.let { throw UntisApiException(it) }
 	}
 
 	open suspend fun postAbsence(

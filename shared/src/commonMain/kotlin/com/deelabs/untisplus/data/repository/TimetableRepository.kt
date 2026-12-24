@@ -25,6 +25,18 @@ interface TimetableRepository {
 
 	suspend fun postLessonTopic(periodId: Long, lessonTopic: String): Result<Boolean>
 
+	suspend fun postHomework(periodId: Long, text: String, remark: String, endDate: String?): Result<Unit>
+
+	suspend fun postClassRegEvent(
+		periodId: Long,
+		reasonId: Long,
+		text: String,
+		elementId: Long?,
+		elementTypeId: Long?,
+		date: String,
+		startTime: String,
+	): Result<Unit>
+
 	suspend fun postAbsence(
 		periodId: Long, studentId: Long, startTime: LocalTime, endTime: LocalTime
 	): Result<List<StudentAbsence>>
@@ -92,6 +104,47 @@ class UntisTimetableRepository constructor(
 			api.postLessonTopic(
 				periodId = periodId,
 				lessonTopic = lessonTopic,
+				apiUrl = user.jsonRpcApiUrlString,
+				user = user.user,
+				key = user.key
+			)
+		}
+	}
+
+	override suspend fun postHomework(periodId: Long, text: String, remark: String, endDate: String?): Result<Unit> {
+		val user = currentUserProvider.currentUser!!
+		return runCatching {
+			api.postHomework(
+				periodId = periodId,
+				text = text,
+				remark = remark,
+				endDate = endDate,
+				apiUrl = user.jsonRpcApiUrlString,
+				user = user.user,
+				key = user.key
+			)
+		}
+	}
+
+	override suspend fun postClassRegEvent(
+		periodId: Long,
+		reasonId: Long,
+		text: String,
+		elementId: Long?,
+		elementTypeId: Long?,
+		date: String,
+		startTime: String,
+	): Result<Unit> {
+		val user = currentUserProvider.currentUser!!
+		return runCatching {
+			api.postClassRegEvent(
+				periodId = periodId,
+				reasonId = reasonId,
+				text = text,
+				elementId = elementId,
+				elementType = elementTypeId,
+				date = date,
+				startTime = startTime,
 				apiUrl = user.jsonRpcApiUrlString,
 				user = user.user,
 				key = user.key

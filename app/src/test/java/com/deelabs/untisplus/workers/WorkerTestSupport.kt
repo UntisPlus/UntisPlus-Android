@@ -128,6 +128,8 @@ internal class FakeTimetableRepository(
 	override fun timetableSource(user: User?) = source
 	override fun periodDataSource() = throw UnsupportedOperationException("not used by worker tests")
 	override suspend fun postLessonTopic(periodId: Long, lessonTopic: String) = Result.success(true)
+	override suspend fun postHomework(periodId: Long, text: String, remark: String, endDate: String?) = Result.success(Unit)
+	override suspend fun postClassRegEvent(periodId: Long, reasonId: Long, text: String, elementId: Long?, elementTypeId: Long?, date: String, startTime: String) = Result.success(Unit)
 	override suspend fun postAbsence(
 		periodId: Long,
 		studentId: Long,

@@ -26,6 +26,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -256,6 +259,7 @@ fun TimetableItemDetailsDialog(
 	}
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TimetableItemDetailsDialogPage(
 	masterDataRepository: MasterDataRepository,
@@ -309,6 +313,13 @@ private fun TimetableItemDetailsDialogPage(
 	var lessonTopicEditDialog by rememberSaveable { mutableStateOf<Long?>(null) }
 	var noteEditDialog by remember { mutableStateOf<String?>(null) }
 	var noteEditText by remember { mutableStateOf("") }
+	var homeworkDialog by remember { mutableStateOf(false) }
+	var homeworkText by remember { mutableStateOf("") }
+	var homeworkRemark by remember { mutableStateOf("") }
+	var homeworkDueDate by remember { mutableStateOf("") }
+	var classRegDialog by remember { mutableStateOf(false) }
+	var classRegReasonId by remember { mutableStateOf<Long?>(null) }
+	var classRegText by remember { mutableStateOf("") }
 	var periodEditError by remember { mutableStateOf<String?>(null) }
 
 	fun updatePeriod(update: com.deelabs.untisplus.api.client.CalendarPeriodUpdate, onSuccess: () -> Unit) {
@@ -497,7 +508,9 @@ private fun TimetableItemDetailsDialogPage(
 			}
 
 			// Homework from the official calendar-entry detail (when not already in the timetable payload)
-			if (periodItem.originalPeriod.can(PeriodRight.READ_HOMEWORK)) {
+			if (restPeriodDetail?.permissions.orEmpty().contains("READ_HOMEWORK") ||
+				periodItem.originalPeriod.can(PeriodRight.READ_HOMEWORK)
+			) {
 				val existing = periodItem.originalPeriod.homeWorks.orEmpty().map { it.text.trim() }.toSet()
 				restPeriodDetail?.homeworks.orEmpty()
 					.mapNotNull { homeWork -> homeWork.text?.trim()?.takeIf { it.isNotBlank() }?.let { homeWork to it } }
@@ -648,12 +661,22 @@ private fun TimetableItemDetailsDialogPage(
 					}
 				)
 
-			// Official teacher period-detail sections, gated by the period rights the school grants.
+			// Official teacher period-detail sections, gated by the REST CalendarPeriodPermission keys
+			// returned by view/v2/calendar-entry/{id}/detail (with JSON-RPC PeriodRight fallback).
 			val period = periodItem.originalPeriod
-			val canReadStudents = period.can(PeriodRight.READ_STUD_ABSENCE) || period.can(PeriodRight.READ_CLASSREGEVENT)
-			val canReadClassReg = period.can(PeriodRight.READ_CLASSREGEVENT)
-			val canReadInfo = period.can(PeriodRight.READ_PERIODINFO)
-			val canWriteInfo = period.can(PeriodRight.WRITE_PERIODINFO)
+			val perms = restPeriodDetail?.permissions.orEmpty()
+			fun has(vararg keys: String) = keys.any { it in perms }
+			val canReadStudents = has("READ_STUD_ABSENCE", "READ_CLASSREGEVENT", "ACCESS_CLASS_REGISTER") ||
+				period.can(PeriodRight.READ_STUD_ABSENCE) || period.can(PeriodRight.READ_CLASSREGEVENT)
+			val canReadClassReg = has("ACCESS_CLASS_REGISTER", "READ_CLASSREGEVENT") ||
+				period.can(PeriodRight.READ_CLASSREGEVENT)
+			val canWriteClassReg = has("WRITE_CLASS_REGISTER_ENTRIES") ||
+				period.can(PeriodRight.WRITE_CLASSREGEVENT)
+			val canWriteHomework = has("WRITE_HOMEWORK") || period.can(PeriodRight.WRITE_HOMEWORK)
+			val canReadInfo = has("WRITE_NOTES_ALL", "WRITE_NOTES_STAFF") || period.can(PeriodRight.READ_PERIODINFO)
+			val canWriteNotesAll = has("WRITE_NOTES_ALL") || period.can(PeriodRight.WRITE_PERIODINFO)
+			val canWriteNotesStaff = has("WRITE_NOTES_STAFF") || period.can(PeriodRight.WRITE_PERIODINFO)
+			val eventReasons = masterDataRepository.userData?.eventReasons.orEmpty()
 
 			// Students
 			if (canReadStudents) {
@@ -690,8 +713,7 @@ private fun TimetableItemDetailsDialogPage(
 			}
 
 			// Class register entries
-			if (canReadClassReg) {
-				val eventReasons = masterDataRepository.userData?.eventReasons.orEmpty()
+			if (canReadClassReg || canWriteClassReg) {
 				val events = periodData?.classRegEvents.orEmpty()
 				events.forEach { event ->
 					val reason = eventReasons.firstOrNull { it.id == event.eventReasonId }
@@ -708,17 +730,44 @@ private fun TimetableItemDetailsDialogPage(
 						}
 					)
 				}
+				if (canWriteClassReg) {
+					TextButton(
+						onClick = {
+							classRegReasonId = eventReasons.firstOrNull()?.id
+							classRegText = ""
+							classRegDialog = true
+						},
+						modifier = Modifier.padding(horizontal = 16.dp)
+					) {
+						Text(stringResource(R.string.period_add_class_register_entry))
+					}
+				}
+			}
+
+			// Homework creation (official WRITE_HOMEWORK permission)
+			if (canWriteHomework) {
+				TextButton(
+					onClick = {
+						homeworkText = ""
+						homeworkRemark = ""
+						homeworkDueDate = ""
+						homeworkDialog = true
+					},
+					modifier = Modifier.padding(horizontal = 16.dp)
+				) {
+					Text(stringResource(R.string.period_add_homework))
+				}
 			}
 
 			// Notes for students (teacher) / Notes for staff
-			if (canReadInfo || canWriteInfo) {
+			if (canReadInfo || canWriteNotesAll || canWriteNotesStaff) {
 				val notesAll = restPeriodDetail?.notesAll
 				val notesStaff = restPeriodDetail?.notesStaff
 				@Composable
-				fun noteItem(label: String, value: String?, key: String) {
+				fun noteItem(label: String, value: String?, key: String, canWrite: Boolean) {
 					ListItem(
 						modifier = Modifier.fillMaxWidth().clickable {
-							if (canWriteInfo) {
+							if (canWrite) {
 								noteEditText = value.orEmpty()
 								noteEditDialog = key
 							}
@@ -727,7 +776,7 @@ private fun TimetableItemDetailsDialogPage(
 						supportingContent = {
 							Text(
 								if (value.isNullOrBlank())
-									if (canWriteInfo) stringResource(R.string.all_hint_tap_to_edit)
+									if (canWrite) stringResource(R.string.all_hint_tap_to_edit)
 									else stringResource(R.string.all_lessontopic_none)
 								else value
 							)
@@ -742,8 +791,8 @@ private fun TimetableItemDetailsDialogPage(
 						}
 					)
 				}
-				noteItem(stringResource(R.string.period_notes_students), notesAll, "notesAll")
-				noteItem(stringResource(R.string.period_notes_staff), notesStaff, "notesStaff")
+				noteItem(stringResource(R.string.period_notes_students), notesAll, "notesAll", canWriteNotesAll)
+				noteItem(stringResource(R.string.period_notes_staff), notesStaff, "notesStaff", canWriteNotesStaff)
 			}
 
 			// School-configured platform integrations (e.g. Microsoft Teams)
@@ -799,6 +848,136 @@ private fun TimetableItemDetailsDialogPage(
 				},
 				dismissButton = {
 					TextButton(onClick = { noteEditDialog = null }) {
+						Text(stringResource(R.string.all_cancel))
+					}
+				}
+			)
+		}
+
+		if (homeworkDialog) {
+			AlertDialog(
+				onDismissRequest = { homeworkDialog = false },
+				title = { Text(stringResource(R.string.period_add_homework)) },
+				text = {
+					Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+						OutlinedTextField(
+							value = homeworkText,
+							onValueChange = { homeworkText = it },
+							label = { Text(stringResource(R.string.all_homework)) },
+							minLines = 2,
+							modifier = Modifier.fillMaxWidth()
+						)
+						OutlinedTextField(
+							value = homeworkRemark,
+							onValueChange = { homeworkRemark = it },
+							label = { Text(stringResource(R.string.period_homework_remark)) },
+							modifier = Modifier.fillMaxWidth()
+						)
+						OutlinedTextField(
+							value = homeworkDueDate,
+							onValueChange = { homeworkDueDate = it },
+							label = { Text(stringResource(R.string.period_homework_due_date)) },
+							singleLine = true,
+							modifier = Modifier.fillMaxWidth()
+						)
+					}
+				},
+				confirmButton = {
+					TextButton(
+						enabled = homeworkText.isNotBlank(),
+						onClick = {
+							periodEditError = null
+							scope.launch {
+								timetableRepository.postHomework(
+									periodId = periodItem.originalPeriod.id,
+									text = homeworkText.trim(),
+									remark = homeworkRemark.trim(),
+									endDate = homeworkDueDate.trim().ifBlank { null },
+								).onSuccess {
+									homeworkDialog = false
+								}.onFailure { periodEditError = it.message ?: it::class.simpleName }
+							}
+						}
+					) { Text(stringResource(R.string.all_save)) }
+				},
+				dismissButton = {
+					TextButton(onClick = { homeworkDialog = false }) {
+						Text(stringResource(R.string.all_cancel))
+					}
+				}
+			)
+		}
+
+		if (classRegDialog) {
+			val eventReasons = masterDataRepository.userData?.eventReasons.orEmpty()
+			AlertDialog(
+				onDismissRequest = { classRegDialog = false },
+				title = { Text(stringResource(R.string.period_add_class_register_entry)) },
+				text = {
+					Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+						val selectedReasonId = classRegReasonId ?: eventReasons.firstOrNull()?.id
+						var reasonExpanded by remember { mutableStateOf(false) }
+						ExposedDropdownMenuBox(
+							expanded = reasonExpanded,
+							onExpandedChange = { reasonExpanded = it }
+						) {
+							OutlinedTextField(
+								value = eventReasons.firstOrNull { it.id == selectedReasonId }?.longName
+									?: stringResource(R.string.period_class_register_entry),
+								onValueChange = {},
+								readOnly = true,
+								label = { Text(stringResource(R.string.period_class_register_reason)) },
+								modifier = Modifier.menuAnchor().fillMaxWidth()
+							)
+							DropdownMenu(
+								expanded = reasonExpanded,
+								onDismissRequest = { reasonExpanded = false }
+							) {
+								eventReasons.filter { it.active }.forEach { reason ->
+									DropdownMenuItem(
+										text = { Text(reason.longName.ifBlank { reason.name }) },
+										onClick = {
+											classRegReasonId = reason.id
+											reasonExpanded = false
+										}
+									)
+								}
+							}
+						}
+						OutlinedTextField(
+							value = classRegText,
+							onValueChange = { classRegText = it },
+							label = { Text(stringResource(R.string.period_class_register_text)) },
+							minLines = 2,
+							modifier = Modifier.fillMaxWidth()
+						)
+					}
+				},
+				confirmButton = {
+					TextButton(
+						enabled = classRegReasonId != null || eventReasons.isNotEmpty(),
+						onClick = {
+							val reasonId = classRegReasonId ?: eventReasons.firstOrNull()?.id ?: return@TextButton
+							val start = periodItem.originalPeriod.startDateTime.toJavaLocalDateTime()
+							periodEditError = null
+							scope.launch {
+								timetableRepository.postClassRegEvent(
+									periodId = periodItem.originalPeriod.id,
+									reasonId = reasonId,
+									text = classRegText.trim(),
+									elementId = periodItem.classes.firstOrNull()?.id,
+									elementTypeId = ElementType.CLASS.id.toLong(),
+									date = start.toLocalDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")),
+									startTime = "T" + start.toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm")),
+								).onSuccess {
+									classRegDialog = false
+								}.onFailure { periodEditError = it.message ?: it::class.simpleName }
+							}
+						}
+					) { Text(stringResource(R.string.all_save)) }
+				},
+				dismissButton = {
+					TextButton(onClick = { classRegDialog = false }) {
 						Text(stringResource(R.string.all_cancel))
 					}
 				}

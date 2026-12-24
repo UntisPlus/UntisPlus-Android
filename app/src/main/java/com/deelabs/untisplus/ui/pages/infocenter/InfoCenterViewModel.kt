@@ -12,6 +12,8 @@ import com.deelabs.untisplus.api.model.untis.enumeration.Right
 import com.deelabs.untisplus.api.model.untis.timetable.OfficeHour
 import com.deelabs.untisplus.api.model.untis.timetable.Period
 import com.deelabs.untisplus.data.repository.ChildSelectionRepository
+import com.deelabs.untisplus.data.repository.MessageRecipientFilter
+import com.deelabs.untisplus.data.repository.MessageRecipientFilterItem
 import com.deelabs.untisplus.data.repository.MessageRecipientItem
 import com.deelabs.untisplus.data.repository.MessageRecipientOptions
 import com.deelabs.untisplus.data.repository.MasterDataRepository
@@ -243,6 +245,12 @@ class InfoCenterViewModel constructor(
 	private val _recipientItems = MutableStateFlow<List<MessageRecipientItem>>(emptyList())
 	val recipientItems: StateFlow<List<MessageRecipientItem>> = _recipientItems.asStateFlow()
 
+	private val _recipientFilters = MutableStateFlow<List<MessageRecipientFilter>>(emptyList())
+	val recipientFilters: StateFlow<List<MessageRecipientFilter>> = _recipientFilters.asStateFlow()
+
+	private val _selectedRecipientFilters = MutableStateFlow<Map<String, MessageRecipientFilterItem>>(emptyMap())
+	val selectedRecipientFilters: StateFlow<Map<String, MessageRecipientFilterItem>> = _selectedRecipientFilters.asStateFlow()
+
 	fun onMessageActionErrorDismiss() {
 		_messageActionError.value = null
 	}
@@ -282,6 +290,9 @@ class InfoCenterViewModel constructor(
 
 	private suspend fun selectRecipientOption(option: String) {
 		_recipientOption.value = option
+		_selectedRecipientFilters.value = emptyMap()
+		val filters = getMessages.getRecipientFilters(option)
+		_recipientFilters.value = filters
 		_recipientItems.value = runCatching { getMessages.getRecipients(option) }
 			.getOrElse {
 				runCatching { getMessages.getRecipientGroups() }
@@ -297,6 +308,46 @@ class InfoCenterViewModel constructor(
 						)
 					}
 			}
+	}
+
+	fun onRecipientSearch(searchText: String) {
+		viewModelScope.launch {
+			val option = _recipientOption.value
+			val activeFilters = activeRecipientFilters()
+			val items = if (activeFilters.isNotEmpty()) {
+				getMessages.filterAndSearchRecipients(option, activeFilters, searchText)
+			} else if (searchText.isBlank()) {
+				getMessages.getRecipients(option)
+			} else {
+				getMessages.searchRecipients(option, searchText).ifEmpty {
+					getMessages.filterAndSearchRecipients(option, emptyList(), searchText)
+				}
+			}
+			if (items.isNotEmpty() || searchText.isBlank() || activeFilters.isNotEmpty()) {
+				_recipientItems.value = items
+			}
+		}
+	}
+
+	fun onRecipientFilterSelected(type: String, item: MessageRecipientFilterItem?) {
+		viewModelScope.launch {
+			_selectedRecipientFilters.update { current ->
+				if (item == null) current - type else current + (type to item)
+			}
+			val activeFilters = activeRecipientFilters()
+			_recipientItems.value = if (activeFilters.isEmpty())
+				getMessages.getRecipients(_recipientOption.value)
+			else
+				getMessages.filterAndSearchRecipients(_recipientOption.value, activeFilters, "")
+		}
+	}
+
+	private fun activeRecipientFilters(): List<MessageRecipientFilter> {
+		val selections = _selectedRecipientFilters.value
+		return _recipientFilters.value.mapNotNull { filter ->
+			val item = selections[filter.type] ?: return@mapNotNull null
+			filter.copy(items = listOf(item))
+		}
 	}
 
 	fun onComposeDismiss() {

@@ -395,6 +395,99 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /view/v1/messages/recipients/{recipientOption}/search:
+    get:
+      summary: Search recipients for a recipient option
+      operationId: searchMessagesRecipients
+      tags:
+        - messages
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: recipientOption
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: searchText
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        200:
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Recipient'
+        401:
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /view/v2/messages/recipients/{recipientOption}/filter:
+    get:
+      summary: Get available recipient filters (class, department, role, user group)
+      operationId: getMessagesRecipientFilters
+      tags:
+        - messages
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: recipientOption
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        200:
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipientsFiltersResponse'
+        401:
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Filter and search recipients (official CustomRoles flow)
+      operationId: filterAndSearchMessagesRecipients
+      tags:
+        - messages
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: recipientOption
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FilterAndSearchCustomRolesRequest'
+      responses:
+        200:
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FilterAndSearchCustomRolesResponse'
+        401:
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /view/v1/messages/{messageId}/read-confirmation:
     post:
@@ -764,6 +857,55 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RecipientSectionGroup'
+
+    RecipientsFiltersResponse:
+      type: object
+      properties:
+        filters:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecipientsFilter'
+
+    RecipientsFilter:
+      type: object
+      description: Official `RecipientsFilter` (type CLASS, ROLE, DEPARTMENT, USER_GROUP, ...).
+      properties:
+        type:
+          type: string
+        subFilterName:
+          type: string
+        selected:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecipientsFilterItem'
+
+    RecipientsFilterItem:
+      type: object
+      properties:
+        name:
+          type: string
+        referenceId:
+          type: string
+
+    FilterAndSearchCustomRolesRequest:
+      type: object
+      properties:
+        filters:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecipientsFilter'
+        searchText:
+          type: string
+
+    FilterAndSearchCustomRolesResponse:
+      type: object
+      properties:
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/Recipient'
 
     RecipientSectionGroup:
       type: object

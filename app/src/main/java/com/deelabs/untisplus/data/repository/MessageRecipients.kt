@@ -21,6 +21,19 @@ object MessageRecipientOptions {
 	}
 }
 
+/** One selectable filter value (class, department, role, user group) from the official filter endpoint. */
+data class MessageRecipientFilterItem(
+	val name: String,
+	val referenceId: String,
+)
+
+/** A filter category (CLASS, ROLE, DEPARTMENT, USER_GROUP, ...) from `GET view/v2/messages/recipients/{option}/filter`. */
+data class MessageRecipientFilter(
+	val type: String,
+	val subFilterName: String? = null,
+	val items: List<MessageRecipientFilterItem> = emptyList(),
+)
+
 /** A selectable recipient (person or recipient group) from `GET view/v1/messages/recipients/{option}`. */
 data class MessageRecipientItem(
 	val key: String,

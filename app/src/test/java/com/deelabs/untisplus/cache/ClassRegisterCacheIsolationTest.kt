@@ -111,6 +111,8 @@ private class FakeTimetableRepository(
 	override fun timetableSource(user: User?): CachedSource<TimetableRepository.TimetableParams, List<Period>> = periods
 	override fun periodDataSource(): CachedSource<Set<Period>, PeriodDataResult> = periodData
 	override suspend fun postLessonTopic(periodId: Long, lessonTopic: String): Result<Boolean> = UnsupportedOperationException().let { Result.failure(it) }
+	override suspend fun postHomework(periodId: Long, text: String, remark: String, endDate: String?): Result<Unit> = UnsupportedOperationException().let { Result.failure(it) }
+	override suspend fun postClassRegEvent(periodId: Long, reasonId: Long, text: String, elementId: Long?, elementTypeId: Long?, date: String, startTime: String): Result<Unit> = UnsupportedOperationException().let { Result.failure(it) }
 	override suspend fun postAbsence(
 		periodId: Long, studentId: Long, startTime: kotlinx.datetime.LocalTime, endTime: kotlinx.datetime.LocalTime
 	): Result<List<StudentAbsence>> = UnsupportedOperationException().let { Result.failure(it) }

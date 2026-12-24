@@ -1,5 +1,6 @@
 package com.deelabs.untisplus.domain
 
+import com.deelabs.untisplus.data.repository.MessageRecipientFilter
 import com.deelabs.untisplus.data.repository.MessageRecipientItem
 import com.deelabs.untisplus.data.repository.MessageRecipientOptions
 import com.deelabs.untisplus.data.repository.MessagesRepository
@@ -45,6 +46,16 @@ interface GetMessagesUseCase {
 	suspend fun getRecipientOptions(): List<String>
 
 	suspend fun getRecipients(option: String): List<MessageRecipientItem>
+
+	suspend fun getRecipientFilters(option: String): List<MessageRecipientFilter>
+
+	suspend fun searchRecipients(option: String, searchText: String): List<MessageRecipientItem>
+
+	suspend fun filterAndSearchRecipients(
+		option: String,
+		filters: List<MessageRecipientFilter>,
+		searchText: String,
+	): List<MessageRecipientItem>
 
 	suspend fun sendMessage(
 		subject: String,
@@ -136,6 +147,17 @@ class GetMessagesUseCaseImpl constructor(
 	override suspend fun getRecipientOptions(): List<String> = messagesRepository.getRecipientOptions()
 
 	override suspend fun getRecipients(option: String): List<MessageRecipientItem> = messagesRepository.getRecipients(option)
+
+	override suspend fun getRecipientFilters(option: String): List<MessageRecipientFilter> = messagesRepository.getRecipientFilters(option)
+
+	override suspend fun searchRecipients(option: String, searchText: String): List<MessageRecipientItem> =
+		messagesRepository.searchRecipients(option, searchText)
+
+	override suspend fun filterAndSearchRecipients(
+		option: String,
+		filters: List<MessageRecipientFilter>,
+		searchText: String,
+	): List<MessageRecipientItem> = messagesRepository.filterAndSearchRecipients(option, filters, searchText)
 
 	override suspend fun getDraft(id: String): DraftMessage? = messagesRepository.getDraft(id)
 

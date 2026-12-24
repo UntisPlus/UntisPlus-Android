@@ -705,13 +705,13 @@ private fun TimetableItemDetailsDialogPage(
 			}
 
 
-			if (notesAll != null || (!isStudentLike && (canReadInfo || canWriteNotesAll || canWriteNotesStaff))) {
-				if (notesAll != null) {
-					noteItem(stringResource(R.string.period_notes_students), notesAll, "notesAll", canWriteNotesAll)
-				}
-				if (!isStudentLike && (notesStaff != null || (canWriteNotesStaff && canReadInfo))) {
-					noteItem(stringResource(R.string.period_notes_for_teacher), notesStaff, "notesStaff", canWriteNotesStaff)
-				}
+			if (!isStudentLike) {
+				// Teachers always see Notes for students (including to add/edit them).
+				noteItem(stringResource(R.string.period_notes_students), notesAll, "notesAll", canWriteNotesAll)
+				noteItem(stringResource(R.string.period_notes_for_teacher), notesStaff, "notesStaff", canWriteNotesStaff)
+			} else if (notesAll != null) {
+				// Student timetables show Notes for students only when content exists.
+				noteItem(stringResource(R.string.period_notes_students), notesAll, "notesAll", false)
 			}
 
 			// School-configured platform integrations (e.g. Microsoft Teams)

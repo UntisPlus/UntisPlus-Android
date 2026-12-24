@@ -28,6 +28,7 @@ fun DrawerItems(
 	showParentsDay: Boolean = false,
 	showSubstitutionRequests: Boolean = false,
 	showStudentTimetableOptions: Boolean = true,
+	showLessonContent: Boolean = true,
 	customLinks: List<CustomLink> = emptyList(),
 	onTimetableClick: (item: NavItemTimetable) -> Unit,
 	onNavigationClick: (item: NavItemNavigation) -> Unit,
@@ -90,13 +91,16 @@ fun DrawerItems(
 				route = AppRoutes.Holidays
 			)
 		)
-		add(
-			NavItemNavigation(
-				icon = painterResource(id = R.drawable.all_lessontopic),
-				label = stringResource(id = R.string.activity_title_lesson_content),
-				route = AppRoutes.LessonContent
+		// Lesson Content is unavailable on parent/guardian accounts.
+		if (showLessonContent) {
+			add(
+				NavItemNavigation(
+					icon = painterResource(id = R.drawable.all_lessontopic),
+					label = stringResource(id = R.string.activity_title_lesson_content),
+					route = AppRoutes.LessonContent
+				)
 			)
-		)
+		}
 		add(
 			NavItemNavigation(
 				icon = painterResource(id = R.drawable.all_search_rooms),

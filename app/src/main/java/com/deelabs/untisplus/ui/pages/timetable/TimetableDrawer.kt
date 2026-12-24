@@ -256,6 +256,7 @@ fun TimetableDrawer(
 					showParentsDay = viewModel.parentsDayAvailable,
 					showSubstitutionRequests = viewModel.substitutionRequestsAvailable,
 					showStudentTimetableOptions = viewModel.showStudentTimetableOptions,
+					showLessonContent = !viewModel.isParentAccount,
 					customLinks = customLinks,
 					onTimetableClick = { item ->
 						scope.launch { drawerState.close() }

@@ -70,6 +70,10 @@ class TimetableDrawerViewModel constructor(
 				userData.elemType == ElementType.APPRENTICE_REPRESENTATIVE
 		}
 
+	/** Whether the active profile is a parent/guardian account. */
+	val isParentAccount: Boolean
+		get() = isParent
+
 	/** Student/parent accounts keep the original Classes/Teachers/Rooms timetable options. */
 	val showStudentTimetableOptions: Boolean
 		get() = !isStudentLike

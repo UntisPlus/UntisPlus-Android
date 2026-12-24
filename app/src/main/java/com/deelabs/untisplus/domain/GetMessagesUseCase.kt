@@ -1,5 +1,7 @@
 package com.deelabs.untisplus.domain
 
+import com.deelabs.untisplus.data.repository.MessageRecipientItem
+import com.deelabs.untisplus.data.repository.MessageRecipientOptions
 import com.deelabs.untisplus.data.repository.MessagesRepository
 import com.deelabs.untisplus.data.repository.UserRepository
 import com.deelabs.untisplus.model.rest.DraftMessage
@@ -40,7 +42,9 @@ interface GetMessagesUseCase {
 
 	suspend fun getRecipientGroups(): List<RecipientsPersonGroup>
 
-	suspend fun getRecipientOption(): String
+	suspend fun getRecipientOptions(): List<String>
+
+	suspend fun getRecipients(option: String): List<MessageRecipientItem>
 
 	suspend fun sendMessage(
 		subject: String,
@@ -50,6 +54,8 @@ interface GetMessagesUseCase {
 		requestReadConfirmation: Boolean = false,
 		draftId: String? = null,
 		attachments: List<com.deelabs.untisplus.data.repository.MessageAttachmentFile> = emptyList(),
+		recipientOption: String = MessageRecipientOptions.CUSTOM,
+		recipientGroupIds: List<String> = emptyList(),
 	): Message?
 
 	suspend fun getDraft(id: String): DraftMessage?
@@ -62,6 +68,8 @@ interface GetMessagesUseCase {
 		requestReadConfirmation: Boolean,
 		draftId: String? = null,
 		attachments: List<com.deelabs.untisplus.data.repository.MessageAttachmentFile> = emptyList(),
+		recipientOption: String = MessageRecipientOptions.CUSTOM,
+		recipientGroupIds: List<String> = emptyList(),
 	): DraftMessage?
 }
 
@@ -125,7 +133,9 @@ class GetMessagesUseCaseImpl constructor(
 	override suspend fun getRecipientGroups(): List<RecipientsPersonGroup> =
 		messagesRepository.getRecipientGroups()
 
-	override suspend fun getRecipientOption(): String = messagesRepository.getRecipientOption()
+	override suspend fun getRecipientOptions(): List<String> = messagesRepository.getRecipientOptions()
+
+	override suspend fun getRecipients(option: String): List<MessageRecipientItem> = messagesRepository.getRecipients(option)
 
 	override suspend fun getDraft(id: String): DraftMessage? = messagesRepository.getDraft(id)
 
@@ -137,11 +147,17 @@ class GetMessagesUseCaseImpl constructor(
 		requestReadConfirmation: Boolean,
 		draftId: String?,
 		attachments: List<com.deelabs.untisplus.data.repository.MessageAttachmentFile>,
+		recipientOption: String,
+		recipientGroupIds: List<String>,
 	): Message? = messagesRepository.sendMessage(
 		SendMessageRequest(
+			recipientOption = recipientOption,
 			subject = subject,
 			content = content,
 			recipientUserIds = recipientIds,
+			recipientPersonIds = recipientIds,
+			recipientGroupIds = recipientGroupIds,
+			requestConfirmation = requestReadConfirmation,
 			recipientPersons = recipientIds.map { id ->
 				RecipientIdRef(id = id, userId = id, personId = id)
 			},
@@ -160,13 +176,16 @@ class GetMessagesUseCaseImpl constructor(
 		requestReadConfirmation: Boolean,
 		draftId: String?,
 		attachments: List<com.deelabs.untisplus.data.repository.MessageAttachmentFile>,
+		recipientOption: String,
+		recipientGroupIds: List<String>,
 	): DraftMessage? {
 		val body = DraftMessageBody(
-			recipientOption = runCatching { getRecipientOption() }.getOrDefault("CUSTOM"),
+			recipientOption = recipientOption,
 			subject = subject,
 			content = content,
 			recipientUserIds = recipientIds,
 			recipientPersonIds = recipientIds,
+			recipientGroupIds = recipientGroupIds.ifEmpty { null },
 			requestConfirmation = requestReadConfirmation,
 			forbidReply = forbidReply,
 		)

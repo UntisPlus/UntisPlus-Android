@@ -53,7 +53,11 @@ interface MessagesRepository {
 
 	suspend fun getRecipientGroups(): List<RecipientsPersonGroup>
 
-	suspend fun getRecipientOption(): String
+	/** Official `recipientOptions` enabled for this school (STUDENTS, PARENTS, CUSTOM, TEACHER, STAFF, REPLY). */
+	suspend fun getRecipientOptions(): List<String>
+
+	/** Recipients for a given official recipient option. */
+	suspend fun getRecipients(option: String): List<MessageRecipientItem>
 
 	suspend fun sendMessage(request: SendMessageRequest, attachments: List<MessageAttachmentFile> = emptyList()): Message?
 
@@ -163,8 +167,51 @@ class UntisMessagesRepository constructor(
 		return runCatching { response.body() }.getOrNull()
 	}
 
-	override suspend fun getRecipientOption(): String =
-		messagesApiFactory.create().getMessagesPermissions().body().recipientOptions?.value ?: "CUSTOM"
+	override suspend fun getRecipientOptions(): List<String> =
+		messagesApiFactory.create().getMessagesPermissions().body().recipientOptions
+			.orEmpty()
+			.ifEmpty { listOf(MessageRecipientOptions.PARENTS, MessageRecipientOptions.TEACHER, MessageRecipientOptions.CUSTOM) }
+
+	override suspend fun getRecipients(option: String): List<MessageRecipientItem> {
+		val response = runCatching { messagesApiFactory.create().getMessagesRecipients(option).body() }.getOrNull()
+			?: return getRecipientGroups().flatMap { group ->
+				group.persons.orEmpty().map { it.toRecipientItem() }
+			}.distinctBy { it.key }
+
+		val items = mutableListOf<MessageRecipientItem>()
+		response.persons.orEmpty().map { it.toRecipientItem() }.let(items::addAll)
+		response.sections.orEmpty().forEach { section ->
+			section.groups.orEmpty().forEach { group ->
+				val ids = group.personIds.orEmpty()
+				if (ids.isNotEmpty()) {
+					val key = group.groupId ?: ids.joinToString(",")
+					items.add(
+						MessageRecipientItem(
+							key = key,
+							displayName = group.title?.takeIf { it.isNotBlank() } ?: key,
+							subtitle = listOfNotNull(group.subtitle, group.details).joinToString(" · ").ifBlank { null },
+							userIds = ids,
+							groupId = group.groupId,
+						)
+					)
+				} else {
+					group.recipients.orEmpty().map { it.toRecipientItem() }.let(items::addAll)
+				}
+			}
+		}
+		return items.distinctBy { it.key }
+	}
+
+	private fun com.deelabs.untisplus.model.rest.Recipient.toRecipientItem(): MessageRecipientItem {
+		val key = (userId ?: personId ?: id)?.toString() ?: displayName.orEmpty()
+		return MessageRecipientItem(
+			key = key,
+			displayName = displayName?.takeIf { it.isNotBlank() } ?: key,
+			subtitle = listOfNotNull(className?.takeIf { it.isNotBlank() }, subtitle?.takeIf { it.isNotBlank() })
+				.joinToString(" · ").ifBlank { null },
+			userIds = listOfNotNull(userId ?: personId ?: id),
+		)
+	}
 
 	override suspend fun getDraft(id: String): DraftMessage? {
 		return messagesApiFactory.create().getMessageDraft(id).body()

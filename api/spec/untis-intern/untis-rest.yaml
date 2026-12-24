@@ -367,6 +367,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /view/v1/messages/recipients/{recipientOption}:
+    get:
+      summary: Get recipients for a recipient option (e.g. PARENTS, COLLEAGUES, CUSTOM)
+      operationId: getMessagesRecipients
+      tags:
+        - messages
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: recipientOption
+          in: path
+          required: true
+          description: Recipient option (e.g. PARENTS, CUSTOM, TEACHER, STAFF, STUDENTS)
+          schema:
+            type: string
+      responses:
+        200:
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipientSectionsResponse'
+        401:
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /view/v1/messages/{messageId}/read-confirmation:
     post:
@@ -714,6 +742,52 @@ components:
         forbidReply:
           type: boolean
 
+    RecipientSectionsResponse:
+      type: object
+      description: Official `RecipientSectionsResponse` from GET view/v1/messages/recipients/{recipientOption}.
+      properties:
+        persons:
+          type: array
+          items:
+            $ref: '#/components/schemas/Recipient'
+        sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecipientSection'
+
+    RecipientSection:
+      type: object
+      properties:
+        sectionType:
+          type: string
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecipientSectionGroup'
+
+    RecipientSectionGroup:
+      type: object
+      properties:
+        groupId:
+          type: string
+        title:
+          type: string
+        details:
+          type: string
+        subtitle:
+          type: string
+        personIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+        recipients:
+          type: array
+          items:
+            $ref: '#/components/schemas/Recipient'
+        selected:
+          type: boolean
+
     MessagesStatusResponse:
       type: object
       properties:
@@ -724,14 +798,10 @@ components:
       type: object
       properties:
         recipientOptions:
-          type: string
-          enum:
-            - STUDENTS
-            - PARENTS
-            - CUSTOM
-            - REPLY
-            - TEACHER
-            - STAFF
+          type: array
+          description: Recipient options enabled by the school (Untis Mobile 6.9.0; e.g. PARENTS, TEACHER/STAFF or COLLEAGUES, CUSTOM).
+          items:
+            type: string
         allowRequestReadConfirmation:
           type: boolean
         recipientSearchMaxResult:
@@ -920,6 +990,9 @@ components:
         - content
         - recipientUserIds
       properties:
+        recipientOption:
+          type: string
+          description: Official recipient option (STUDENTS, PARENTS, CUSTOM, TEACHER, STAFF, COLLEAGUES).
         subject:
           type: string
           description: The subject of the message.
@@ -932,6 +1005,21 @@ components:
           items:
             type: integer
             format: int64
+        recipientPersonIds:
+          type: array
+          description: Person IDs of the recipients (official SendMessageBody field).
+          items:
+            type: integer
+            format: int64
+        recipientGroupIds:
+          type: array
+          description: Group IDs of the selected recipient groups (official SendMessageBody field).
+          items:
+            type: string
+        requestConfirmation:
+          type: boolean
+          description: Official SendMessageBody field for read confirmation.
+          default: false
         recipientPersons:
           type: array
           description: Person references for the recipients.

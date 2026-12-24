@@ -69,10 +69,12 @@
 	<string name="infocenter_messages_send">Send</string>
 	<string name="infocenter_messages_save_draft">Save draft</string>
 	<string name="infocenter_messages_attach_files">Attach files</string>
-	<string name="period_cancel">Cancel lesson</string>
-	<string name="period_uncancel">Uncancel lesson</string>
-	<string name="period_edit_video_link">Online lesson link</string>
-	<string name="period_video_link_label">Video call URL (blank to remove)</string>
+	<string name="period_students">Students</string>
+	<string name="period_students_count">%1$d students</string>
+	<string name="period_class_register_entry">Class register entry</string>
+	<string name="period_notes_students">Notes for students</string>
+	<string name="period_notes_staff">Notes for teachers</string>
+	<string name="period_integration">External integration</string>
 	<string name="infocenter_messages_confirm_read">Confirm read</string>
 	<string name="infocenter_messages_revoke">Revoke</string>
 	<string name="infocenter_messages_delete_title">Delete message</string>

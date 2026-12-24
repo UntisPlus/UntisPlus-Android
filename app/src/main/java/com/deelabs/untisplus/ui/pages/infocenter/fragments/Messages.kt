@@ -17,6 +17,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -80,7 +82,8 @@ import com.deelabs.untisplus.api.model.untis.MessageOfDay
 import com.deelabs.untisplus.model.rest.DraftMessage
 import com.deelabs.untisplus.model.rest.Message
 import com.deelabs.untisplus.model.rest.MessageAttachment
-import com.deelabs.untisplus.model.rest.RecipientsPersonGroup
+import com.deelabs.untisplus.data.repository.MessageRecipientItem
+import com.deelabs.untisplus.data.repository.MessageRecipientOptions
 import com.deelabs.untisplus.ui.dialogs.AttachmentsDialog
 import com.deelabs.untisplus.ui.dialogs.MessageAttachmentsDialog
 import com.deelabs.untisplus.ui.pages.infocenter.InfoCenterViewModel
@@ -106,7 +109,9 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 	val messageActionError by viewModel.messageActionError.collectAsStateWithLifecycle()
 	val composeVisible by viewModel.composeVisible.collectAsStateWithLifecycle()
 	val composeDraft by viewModel.composeDraft.collectAsStateWithLifecycle()
-	val recipientGroups by viewModel.recipientGroups.collectAsStateWithLifecycle()
+	val recipientOptions by viewModel.recipientOptions.collectAsStateWithLifecycle()
+	val recipientOption by viewModel.recipientOption.collectAsStateWithLifecycle()
+	val recipientItems by viewModel.recipientItems.collectAsStateWithLifecycle()
 
 	var attachmentsDialog by remember { mutableStateOf<List<Attachment>?>(null) }
 	var messageAttachmentsDialog by remember { mutableStateOf<List<MessageAttachment>?>(null) }
@@ -358,10 +363,13 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 
 	if (composeVisible) {
 		ComposeMessageDialog(
-			recipientGroups = recipientGroups,
+			recipientOptions = recipientOptions,
+			selectedOption = recipientOption,
+			recipientItems = recipientItems,
+			onOptionSelected = viewModel::onRecipientOptionSelected,
 			initialDraft = composeDraft,
 			onDismiss = viewModel::onComposeDismiss,
-			onSend = { subject, content, recipientIds, forbidReply, requestReadConfirmation, attachments ->
+			onSend = { subject, content, recipientIds, forbidReply, requestReadConfirmation, attachments, option, groupIds ->
 				viewModel.onSendMessage(
 					subject = subject,
 					content = content,
@@ -369,9 +377,11 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 					forbidReply = forbidReply,
 					requestReadConfirmation = requestReadConfirmation,
 					attachments = attachments,
+					recipientOption = option,
+					recipientGroupIds = groupIds,
 				)
 			},
-			onSaveDraft = { subject, content, recipientIds, forbidReply, requestReadConfirmation, attachments ->
+			onSaveDraft = { subject, content, recipientIds, forbidReply, requestReadConfirmation, attachments, option, groupIds ->
 				viewModel.onSaveDraft(
 					subject = subject,
 					content = content,
@@ -379,6 +389,8 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 					forbidReply = forbidReply,
 					requestReadConfirmation = requestReadConfirmation,
 					attachments = attachments,
+					recipientOption = option,
+					recipientGroupIds = groupIds,
 				)
 			}
 		)
@@ -407,11 +419,14 @@ private sealed interface MessageActionDialog {
 
 @Composable
 private fun ComposeMessageDialog(
-	recipientGroups: List<RecipientsPersonGroup>,
+	recipientOptions: List<String>,
+	selectedOption: String,
+	recipientItems: List<MessageRecipientItem>,
+	onOptionSelected: (String) -> Unit,
 	initialDraft: DraftMessage?,
 	onDismiss: () -> Unit,
-	onSend: (String, String, List<Long>, Boolean, Boolean, List<com.deelabs.untisplus.data.repository.MessageAttachmentFile>) -> Unit,
-	onSaveDraft: (String, String, List<Long>, Boolean, Boolean, List<com.deelabs.untisplus.data.repository.MessageAttachmentFile>) -> Unit,
+	onSend: (String, String, List<Long>, Boolean, Boolean, List<com.deelabs.untisplus.data.repository.MessageAttachmentFile>, String, List<String>) -> Unit,
+	onSaveDraft: (String, String, List<Long>, Boolean, Boolean, List<com.deelabs.untisplus.data.repository.MessageAttachmentFile>, String, List<String>) -> Unit,
 ) {
 	val draftKey = initialDraft?.id
 	val context = androidx.compose.ui.platform.LocalContext.current
@@ -425,10 +440,15 @@ private fun ComposeMessageDialog(
 	var content by remember(draftKey) {
 		mutableStateOf(initialDraft?.content ?: initialDraft?.contentPreview.orEmpty())
 	}
-	var selectedIds by remember(draftKey) {
+	val draftRecipientIds = remember(draftKey) {
+		(initialDraft?.recipientPersons.orEmpty() + initialDraft?.recipients.orEmpty())
+			.mapNotNull { it.userId ?: it.personId ?: it.id }
+			.toSet()
+	}
+	var selectedKeys by remember(draftKey, selectedOption) {
 		mutableStateOf(
-			(initialDraft?.recipientPersons.orEmpty() + initialDraft?.recipients.orEmpty())
-				.mapNotNull { it.userId ?: it.personId ?: it.id }
+			recipientItems.filter { it.userIds.any { id -> id in draftRecipientIds } }
+				.map { it.key }
 				.toSet()
 		)
 	}
@@ -436,24 +456,18 @@ private fun ComposeMessageDialog(
 	var requestReadConfirmation by remember(draftKey) { mutableStateOf(initialDraft?.requestConfirmation == true) }
 	var showRecipientPicker by remember(draftKey) { mutableStateOf(false) }
 
-	val recipients = remember(recipientGroups, initialDraft) {
-		(
-			recipientGroups.flatMap { it.persons.orEmpty() } +
-				initialDraft?.recipientPersons.orEmpty() +
-				initialDraft?.recipients.orEmpty()
-			)
-			.mapNotNull { recipient ->
-				(recipient.userId ?: recipient.personId ?: recipient.id)?.let { it to recipient }
-			}
-			.distinctBy { it.first }
+	val selectedItems = remember(selectedKeys, recipientItems) {
+		recipientItems.filter { it.key in selectedKeys }
+	}
+	val selectedIds = remember(selectedItems) {
+		selectedItems.flatMap { it.userIds }.distinct()
+	}
+	val selectedGroupIds = remember(selectedItems) {
+		selectedItems.mapNotNull { it.groupId }
 	}
 
-	val selectedSummary = remember(selectedIds, recipients) {
-		recipients
-			.filter { it.first in selectedIds }
-			.map { (id, recipient) -> recipient.displayName?.takeIf { it.isNotBlank() } ?: id.toString() }
-			.distinct()
-			.joinToString(", ")
+	val selectedSummary = remember(selectedItems) {
+		selectedItems.joinToString(", ") { it.displayName }
 	}
 
 	if (showRecipientPicker) {
@@ -461,41 +475,34 @@ private fun ComposeMessageDialog(
 			onDismissRequest = { showRecipientPicker = false },
 			title = { Text(stringResource(R.string.infocenter_messages_select_teachers_title)) },
 			text = {
-				if (recipients.isEmpty()) {
+				if (recipientItems.isEmpty()) {
 					Text(
 						text = stringResource(R.string.infocenter_messages_no_recipients),
 						style = MaterialTheme.typography.bodyMedium
 					)
 				} else {
 					LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
-						items(recipients, key = { it.first }) { (id, recipient) ->
+						items(recipientItems, key = { it.key }) { item ->
 							Row(
 								modifier = Modifier
 									.fillMaxWidth()
 									.clickable {
-										selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+										selectedKeys = if (item.key in selectedKeys) selectedKeys - item.key else selectedKeys + item.key
 									},
 								verticalAlignment = Alignment.CenterVertically
 							) {
 								Checkbox(
-									checked = id in selectedIds,
+									checked = item.key in selectedKeys,
 									onCheckedChange = null
 								)
 								Column(modifier = Modifier.padding(vertical = 4.dp)) {
 									Text(
-										text = listOfNotNull(
-											recipient.displayName?.takeIf { it.isNotBlank() },
-											recipient.className?.takeIf { it.isNotBlank() }
-										).joinToString(" · ").ifBlank { id.toString() },
+										text = item.displayName,
 										style = MaterialTheme.typography.bodyMedium
 									)
-									val details = listOfNotNull(
-										recipient.subtitle?.takeIf { it.isNotBlank() },
-										recipient.role?.name?.takeIf { it.isNotBlank() }
-									).joinToString(" · ")
-									if (details.isNotBlank()) {
+									if (!item.subtitle.isNullOrBlank()) {
 										Text(
-											text = details,
+											text = item.subtitle,
 											style = MaterialTheme.typography.bodySmall,
 											color = MaterialTheme.colorScheme.onSurfaceVariant
 										)
@@ -518,11 +525,25 @@ private fun ComposeMessageDialog(
 			title = { Text(stringResource(R.string.infocenter_messages_new)) },
 			text = {
 				Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+					if (recipientOptions.size > 1) {
+						Row(
+							modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+							horizontalArrangement = Arrangement.spacedBy(8.dp)
+						) {
+							recipientOptions.forEach { option ->
+								FilterChip(
+									selected = option == selectedOption,
+									onClick = { onOptionSelected(option) },
+									label = { Text(MessageRecipientOptions.label(option)) }
+								)
+							}
+						}
+					}
 					FilledTonalButton(
 						onClick = { showRecipientPicker = true },
 						modifier = Modifier.fillMaxWidth()
 					) {
-						Text(stringResource(R.string.infocenter_messages_select_teachers, selectedIds.size))
+						Text(stringResource(R.string.infocenter_messages_select_teachers, selectedKeys.size))
 					}
 					Text(
 						text = if (selectedSummary.isBlank())
@@ -584,10 +605,12 @@ private fun ComposeMessageDialog(
 						onSend(
 							subject.trim(),
 							content.trim(),
-							selectedIds.toList(),
+							selectedIds,
 							forbidReplies,
 							requestReadConfirmation,
 							attachments,
+							selectedOption,
+							selectedGroupIds,
 						)
 					},
 					enabled = subject.isNotBlank() && content.isNotBlank() && selectedIds.isNotEmpty()
@@ -602,10 +625,12 @@ private fun ComposeMessageDialog(
 							onSaveDraft(
 								subject.trim(),
 								content.trim(),
-								selectedIds.toList(),
+								selectedIds,
 								forbidReplies,
 								requestReadConfirmation,
 								attachments,
+								selectedOption,
+								selectedGroupIds,
 							)
 						},
 						enabled = subject.isNotBlank() || content.isNotBlank() || selectedIds.isNotEmpty()

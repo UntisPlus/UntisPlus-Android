@@ -224,6 +224,7 @@ fun TimetableItemDetailsDialog(
 							lessonContentApiFactory,
 							periodItem,
 							periodDataMap[periodItem.originalPeriod.id],
+							studentData = studentData.orEmpty(),
 							error = error,
 							onElementClick = { dismiss(it) },
 							onAbsenceCheck = { periodData ->
@@ -262,6 +263,7 @@ private fun TimetableItemDetailsDialogPage(
 	lessonContentApiFactory: com.deelabs.untisplus.modules.LessonContentApiFactory,
 	periodItem: PeriodItem,
 	periodData: PeriodData?,
+	studentData: Set<Person> = emptySet(),
 	error: Throwable? = null,
 	onElementClick: (element: PeriodElement) -> Unit,
 	onAbsenceCheck: (periodData: PeriodData) -> Unit
@@ -305,13 +307,11 @@ private fun TimetableItemDetailsDialogPage(
 	}
 
 	var lessonTopicEditDialog by rememberSaveable { mutableStateOf<Long?>(null) }
-	var videoLinkDialog by remember { mutableStateOf(false) }
-	var videoLinkText by remember(periodItem.originalPeriod.id) {
-		mutableStateOf(periodItem.originalPeriod.onlinePeriodLink.orEmpty())
-	}
+	var noteEditDialog by remember { mutableStateOf<String?>(null) }
+	var noteEditText by remember { mutableStateOf("") }
 	var periodEditError by remember { mutableStateOf<String?>(null) }
 
-	fun updatePeriod(update: com.deelabs.untisplus.api.client.CalendarPeriodUpdate) {
+	fun updatePeriod(update: com.deelabs.untisplus.api.client.CalendarPeriodUpdate, onSuccess: () -> Unit) {
 		periodEditError = null
 		scope.launch {
 			runCatching {
@@ -322,15 +322,18 @@ private fun TimetableItemDetailsDialogPage(
 					periodItem.originalPeriod.id,
 					update,
 				)
-			}.onFailure { periodEditError = it.message ?: it::class.simpleName }
+			}.onSuccess { onSuccess() }
+				.onFailure { periodEditError = it.message ?: it::class.simpleName }
 		}
 	}
 
 	var lessonTopicNew by rememberSaveable { mutableStateOf<String?>(periodData?.topic?.text) }
 	var restTeachingContent by remember { mutableStateOf<String?>(null) }
+	var restPeriodDetail by remember { mutableStateOf<com.deelabs.untisplus.api.client.CalendarEntryDetailPeriod?>(null) }
 	val currentPeriodId = periodItem.originalPeriod.id
 	LaunchedEffect(currentPeriodId) {
 		restTeachingContent = null
+		restPeriodDetail = null
 		val result: Result<com.deelabs.untisplus.api.client.CalendarEntryDetailPeriod> = runCatching {
 			val api = lessonContentApiFactory.create()
 			api.getCalendarEntry(lessonContentApiFactory.restApiUrl(), lessonContentApiFactory.bearerToken(), currentPeriodId)
@@ -339,6 +342,7 @@ private fun TimetableItemDetailsDialogPage(
 			if (BuildConfig.DEBUG) {
 				android.util.Log.i("LessonContent", "detail $currentPeriodId -> teachingContent present=${!entry.teachingContent.isNullOrBlank()}")
 			}
+			restPeriodDetail = entry
 			restTeachingContent = entry.teachingContent?.trim()?.takeIf { it.isNotBlank() }
 		}.onFailure {
 			android.util.Log.w("LessonContent", "detail $currentPeriodId failed: ${it.message}")
@@ -492,6 +496,32 @@ private fun TimetableItemDetailsDialogPage(
 				)
 			}
 
+			// Homework from the official calendar-entry detail (when not already in the timetable payload)
+			if (periodItem.originalPeriod.can(PeriodRight.READ_HOMEWORK)) {
+				val existing = periodItem.originalPeriod.homeWorks.orEmpty().map { it.text.trim() }.toSet()
+				restPeriodDetail?.homeworks.orEmpty()
+					.mapNotNull { homeWork -> homeWork.text?.trim()?.takeIf { it.isNotBlank() }?.let { homeWork to it } }
+					.filter { (_, text) -> text !in existing }
+					.forEach { (homeWork, text) ->
+						ListItem(
+							headlineContent = {
+								ClickableUrlText(text) {
+									uriHandler.openUri(it)
+								}
+							},
+							supportingContent = homeWork.dueDateTime?.let { { Text(it) } },
+							leadingContent = {
+								Icon(
+									painter = painterResource(id = R.drawable.all_homework),
+									contentDescription = stringResource(id = R.string.all_homework),
+									tint = MaterialTheme.colorScheme.onSurface,
+									modifier = Modifier.padding(horizontal = 8.dp)
+								)
+							}
+						)
+					}
+			}
+
 			// Lesson exam
 			periodItem.originalPeriod.exam?.also {
 				ListItem(
@@ -535,34 +565,6 @@ private fun TimetableItemDetailsDialogPage(
 						}
 					}
 				)
-			}
-
-			// Period mutations (official CalendarPeriodUpdate)
-			val canEditPeriod = periodItem.originalPeriod.can(PeriodRight.WRITE_LESSONTOPIC) ||
-				periodItem.originalPeriod.can(PeriodRight.WRITE_PERIODINFO) ||
-				periodItem.originalPeriod.can(PeriodRight.WRITE_CLASSREGEVENT)
-			if (canEditPeriod) {
-				Row(
-					modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-					horizontalArrangement = Arrangement.spacedBy(8.dp)
-				) {
-					androidx.compose.material3.OutlinedButton(
-						onClick = {
-							updatePeriod(
-								com.deelabs.untisplus.api.client.CalendarPeriodUpdate(
-									isCancelled = com.deelabs.untisplus.api.client.CalendarPeriodUpdateValue(
-										if (periodItem.isCancelled()) "UNCANCEL" else "CANCEL"
-									)
-								)
-							)
-						}
-					) {
-						Text(stringResource(if (periodItem.isCancelled()) R.string.period_uncancel else R.string.period_cancel))
-					}
-					androidx.compose.material3.OutlinedButton(onClick = { videoLinkDialog = true }) {
-						Text(stringResource(R.string.period_edit_video_link))
-					}
-				}
 			}
 
 			// Lesson absence check
@@ -645,39 +647,158 @@ private fun TimetableItemDetailsDialogPage(
 						}
 					}
 				)
+
+			// Official teacher period-detail sections, gated by the period rights the school grants.
+			val period = periodItem.originalPeriod
+			val canReadStudents = period.can(PeriodRight.READ_STUD_ABSENCE) || period.can(PeriodRight.READ_CLASSREGEVENT)
+			val canReadClassReg = period.can(PeriodRight.READ_CLASSREGEVENT)
+			val canReadInfo = period.can(PeriodRight.READ_PERIODINFO)
+			val canWriteInfo = period.can(PeriodRight.WRITE_PERIODINFO)
+
+			// Students
+			if (canReadStudents) {
+				val studentsFromRest = restPeriodDetail?.students.orEmpty()
+				val studentNames = studentsFromRest.mapNotNull { it.displayName?.takeIf { name -> name.isNotBlank() } }
+					.ifEmpty {
+						periodData?.studentIds.orEmpty().mapNotNull { id ->
+							studentData.firstOrNull { it.id == id }?.fullName() ?: id.toString()
+						}
+					}
+				if (studentNames.isNotEmpty()) {
+					var studentsExpanded by remember { mutableStateOf(false) }
+					ListItem(
+						modifier = Modifier.fillMaxWidth().clickable { studentsExpanded = !studentsExpanded },
+						headlineContent = { Text(stringResource(R.string.period_students)) },
+						supportingContent = {
+							Text(
+								if (studentsExpanded)
+									studentNames.joinToString(", ")
+								else
+									stringResource(R.string.period_students_count, studentNames.size)
+							)
+						},
+						leadingContent = {
+							Icon(
+								painter = painterResource(id = R.drawable.all_teachers),
+								contentDescription = stringResource(R.string.period_students),
+								tint = MaterialTheme.colorScheme.onSurface,
+								modifier = Modifier.padding(horizontal = 8.dp)
+							)
+						}
+					)
+				}
+			}
+
+			// Class register entries
+			if (canReadClassReg) {
+				val eventReasons = masterDataRepository.userData?.eventReasons.orEmpty()
+				val events = periodData?.classRegEvents.orEmpty()
+				events.forEach { event ->
+					val reason = eventReasons.firstOrNull { it.id == event.eventReasonId }
+					ListItem(
+						headlineContent = { Text(reason?.longName ?: reason?.name ?: stringResource(R.string.period_class_register_entry)) },
+						supportingContent = event.text?.takeIf { it.isNotBlank() }?.let { { Text(it) } },
+						leadingContent = {
+							Icon(
+								painter = painterResource(id = R.drawable.all_info),
+								contentDescription = stringResource(R.string.period_class_register_entry),
+								tint = MaterialTheme.colorScheme.onSurface,
+								modifier = Modifier.padding(horizontal = 8.dp)
+							)
+						}
+					)
+				}
+			}
+
+			// Notes for students (teacher) / Notes for staff
+			if (canReadInfo || canWriteInfo) {
+				val notesAll = restPeriodDetail?.notesAll
+				val notesStaff = restPeriodDetail?.notesStaff
+				@Composable
+				fun noteItem(label: String, value: String?, key: String) {
+					ListItem(
+						modifier = Modifier.fillMaxWidth().clickable {
+							if (canWriteInfo) {
+								noteEditText = value.orEmpty()
+								noteEditDialog = key
+							}
+						},
+						headlineContent = { Text(label) },
+						supportingContent = {
+							Text(
+								if (value.isNullOrBlank())
+									if (canWriteInfo) stringResource(R.string.all_hint_tap_to_edit)
+									else stringResource(R.string.all_lessontopic_none)
+								else value
+							)
+						},
+						leadingContent = {
+							Icon(
+								painter = painterResource(id = R.drawable.all_lessontopic),
+								contentDescription = label,
+								tint = MaterialTheme.colorScheme.onSurface,
+								modifier = Modifier.padding(horizontal = 8.dp)
+							)
+						}
+					)
+				}
+				noteItem(stringResource(R.string.period_notes_students), notesAll, "notesAll")
+				noteItem(stringResource(R.string.period_notes_staff), notesStaff, "notesStaff")
+			}
+
+			// School-configured platform integrations (e.g. Microsoft Teams)
+			restPeriodDetail?.integrationsSection.orEmpty()
+				.filter { !it.url.isNullOrBlank() }
+				.forEach { integration ->
+					ListItem(
+						modifier = Modifier.fillMaxWidth().clickable { integration.url?.let { uriHandler.openUri(it) } },
+						headlineContent = { Text(integration.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.period_integration)) },
+						leadingContent = {
+							Icon(
+								painter = painterResource(id = R.drawable.all_open_in_new),
+								contentDescription = stringResource(R.string.all_open_link),
+								tint = MaterialTheme.colorScheme.onSurface,
+								modifier = Modifier.padding(horizontal = 8.dp)
+							)
+						}
+					)
+				}
 		}
 
-		if (videoLinkDialog) {
+		noteEditDialog?.let { key ->
 			AlertDialog(
-				onDismissRequest = { videoLinkDialog = false },
-				title = { Text(stringResource(R.string.period_edit_video_link)) },
+				onDismissRequest = { noteEditDialog = null },
+				title = { Text(stringResource(if (key == "notesAll") R.string.period_notes_students else R.string.period_notes_staff)) },
 				text = {
 					OutlinedTextField(
-						value = videoLinkText,
-						onValueChange = { videoLinkText = it },
-						label = { Text(stringResource(R.string.period_video_link_label)) },
-						singleLine = true,
+						value = noteEditText,
+						onValueChange = { noteEditText = it },
+						label = { Text(stringResource(R.string.all_lessontopic)) },
+						minLines = 3,
 						modifier = Modifier.fillMaxWidth()
 					)
 				},
 				confirmButton = {
-					TextButton(onClick = {
-						val url = videoLinkText.trim()
-						updatePeriod(
-							com.deelabs.untisplus.api.client.CalendarPeriodUpdate(
-								videoCall = com.deelabs.untisplus.api.client.CalendarPeriodUpdateVideoCall(
-									com.deelabs.untisplus.api.client.CalendarPeriodVideoCall(
-										isActive = url.isNotBlank(),
-										videoCallUrl = url.ifBlank { null },
-									)
+					TextButton(
+						onClick = {
+							val value = noteEditText.trim()
+							val note = com.deelabs.untisplus.api.client.CalendarPeriodUpdateTeachingContent(value)
+							val update = if (key == "notesAll")
+								com.deelabs.untisplus.api.client.CalendarPeriodUpdate(notesAll = note)
+							else
+								com.deelabs.untisplus.api.client.CalendarPeriodUpdate(notesStaff = note)
+							updatePeriod(update) {
+								restPeriodDetail = restPeriodDetail?.copy(
+									notesAll = if (key == "notesAll") value.ifBlank { null } else restPeriodDetail?.notesAll,
+									notesStaff = if (key == "notesStaff") value.ifBlank { null } else restPeriodDetail?.notesStaff,
 								)
-							)
-						)
-						videoLinkDialog = false
-					}) { Text(stringResource(R.string.all_save)) }
+								noteEditDialog = null
+							}
+						}
+					) { Text(stringResource(R.string.all_save)) }
 				},
 				dismissButton = {
-					TextButton(onClick = { videoLinkDialog = false }) {
+					TextButton(onClick = { noteEditDialog = null }) {
 						Text(stringResource(R.string.all_cancel))
 					}
 				}

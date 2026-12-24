@@ -12,6 +12,8 @@ import com.deelabs.untisplus.api.model.untis.enumeration.Right
 import com.deelabs.untisplus.api.model.untis.timetable.OfficeHour
 import com.deelabs.untisplus.api.model.untis.timetable.Period
 import com.deelabs.untisplus.data.repository.ChildSelectionRepository
+import com.deelabs.untisplus.data.repository.MessageRecipientItem
+import com.deelabs.untisplus.data.repository.MessageRecipientOptions
 import com.deelabs.untisplus.data.repository.MasterDataRepository
 import com.deelabs.untisplus.data.repository.ProxyRepository
 import com.deelabs.untisplus.data.repository.TimetableRepository
@@ -232,6 +234,15 @@ class InfoCenterViewModel constructor(
 	private val _recipientGroups = MutableStateFlow<List<RecipientsPersonGroup>>(emptyList())
 	val recipientGroups: StateFlow<List<RecipientsPersonGroup>> = _recipientGroups.asStateFlow()
 
+	private val _recipientOptions = MutableStateFlow<List<String>>(emptyList())
+	val recipientOptions: StateFlow<List<String>> = _recipientOptions.asStateFlow()
+
+	private val _recipientOption = MutableStateFlow(MessageRecipientOptions.CUSTOM)
+	val recipientOption: StateFlow<String> = _recipientOption.asStateFlow()
+
+	private val _recipientItems = MutableStateFlow<List<MessageRecipientItem>>(emptyList())
+	val recipientItems: StateFlow<List<MessageRecipientItem>> = _recipientItems.asStateFlow()
+
 	fun onMessageActionErrorDismiss() {
 		_messageActionError.value = null
 	}
@@ -254,9 +265,38 @@ class InfoCenterViewModel constructor(
 		_composeDraft.value = draft
 		_composeVisible.value = true
 		viewModelScope.launch {
-			_recipientGroups.value = runCatching { getMessages.getRecipientGroups() }
-				.getOrDefault(emptyList())
+			val options = runCatching { getMessages.getRecipientOptions() }
+				.getOrDefault(listOf(MessageRecipientOptions.PARENTS, MessageRecipientOptions.TEACHER, MessageRecipientOptions.CUSTOM))
+			_recipientOptions.value = options
+			val option = draft?.recipientOption?.takeIf { it in options }
+				?: options.firstOrNull { it == MessageRecipientOptions.PARENTS }
+				?: options.firstOrNull()
+				?: MessageRecipientOptions.CUSTOM
+			selectRecipientOption(option)
 		}
+	}
+
+	fun onRecipientOptionSelected(option: String) {
+		viewModelScope.launch { selectRecipientOption(option) }
+	}
+
+	private suspend fun selectRecipientOption(option: String) {
+		_recipientOption.value = option
+		_recipientItems.value = runCatching { getMessages.getRecipients(option) }
+			.getOrElse {
+				runCatching { getMessages.getRecipientGroups() }
+					.getOrDefault(emptyList())
+					.flatMap { group -> group.persons.orEmpty() }
+					.mapNotNull { recipient ->
+						val id = recipient.userId ?: recipient.personId ?: recipient.id ?: return@mapNotNull null
+						MessageRecipientItem(
+							key = id.toString(),
+							displayName = recipient.displayName ?: id.toString(),
+							subtitle = recipient.className ?: recipient.subtitle,
+							userIds = listOf(id),
+						)
+					}
+			}
 	}
 
 	fun onComposeDismiss() {
@@ -271,6 +311,8 @@ class InfoCenterViewModel constructor(
 		forbidReply: Boolean,
 		requestReadConfirmation: Boolean,
 		attachments: List<com.deelabs.untisplus.data.repository.MessageAttachmentFile> = emptyList(),
+		recipientOption: String = MessageRecipientOptions.CUSTOM,
+		recipientGroupIds: List<String> = emptyList(),
 	) {
 		val draftId = _composeDraft.value?.id
 		viewModelScope.launch {
@@ -283,6 +325,8 @@ class InfoCenterViewModel constructor(
 					requestReadConfirmation = requestReadConfirmation,
 					draftId = draftId,
 					attachments = attachments,
+					recipientOption = recipientOption,
+					recipientGroupIds = recipientGroupIds,
 				)
 			}.onSuccess {
 				_composeVisible.value = false
@@ -298,6 +342,8 @@ class InfoCenterViewModel constructor(
 		forbidReply: Boolean,
 		requestReadConfirmation: Boolean,
 		attachments: List<com.deelabs.untisplus.data.repository.MessageAttachmentFile> = emptyList(),
+		recipientOption: String = MessageRecipientOptions.CUSTOM,
+		recipientGroupIds: List<String> = emptyList(),
 	) {
 		val draftId = _composeDraft.value?.id
 		viewModelScope.launch {
@@ -310,6 +356,8 @@ class InfoCenterViewModel constructor(
 					requestReadConfirmation = requestReadConfirmation,
 					draftId = draftId,
 					attachments = attachments,
+					recipientOption = recipientOption,
+					recipientGroupIds = recipientGroupIds,
 				)
 			}.onSuccess {
 				_composeVisible.value = false

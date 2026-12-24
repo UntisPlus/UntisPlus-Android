@@ -119,20 +119,47 @@ open class UntisMessagesApi(
 		).wrap()
 	}
 
-	@Suppress("UNCHECKED_CAST")
-	suspend fun sendMessageWithAttachments(request: SendMessageRequest, attachments: List<MessageAttachmentFile>): HttpResponse<Message> {
-		if (attachments.isEmpty()) return sendMessage(request)
-		val json = com.deelabs.untisplus.api.client.ApiClient.DEFAULT_JSON.encodeToString(SendMessageRequest.serializer(), request)
-		val body = formData {
-			append("request", json, Headers.build { append(HttpHeaders.ContentType, ContentType.Application.Json.toString()) })
-			appendAttachments(attachments)
-		}
-		return multipartFormRequest(
-			RequestConfig<kotlin.Any?>(RequestMethod.POST, "/view/v1/messages", requiresAuthentication = true),
-			body,
-			listOf("bearerAuth")
-		).wrap()
+	/** Official Untis Mobile 6.9.0 `SendMessageBody` JSON (multipart `"request"` part). */
+	private fun SendMessageRequest.toOfficialJson(): String {
+		fun longArray(values: List<Long>?) = kotlinx.serialization.json.JsonArray(
+			values.orEmpty().map { kotlinx.serialization.json.JsonPrimitive(it) }
+		)
+		fun stringArray(values: List<String>?) = kotlinx.serialization.json.JsonArray(
+			values.orEmpty().map { kotlinx.serialization.json.JsonPrimitive(it) }
+		)
+		return kotlinx.serialization.json.buildJsonObject {
+			recipientOption?.let { put("recipientOption", kotlinx.serialization.json.JsonPrimitive(it)) }
+			put("subject", kotlinx.serialization.json.JsonPrimitive(subject))
+			put("content", kotlinx.serialization.json.JsonPrimitive(content))
+			put("recipientUserIds", longArray(recipientUserIds))
+			recipientPersonIds?.let { put("recipientPersonIds", longArray(it)) }
+			recipientGroupIds?.let { put("recipientGroupIds", stringArray(it)) }
+			put("forbidReply", kotlinx.serialization.json.JsonPrimitive(forbidReply))
+			put(
+				"requestConfirmation",
+				kotlinx.serialization.json.JsonPrimitive(requestConfirmation ?: requestReadConfirmation ?: false)
+			)
+			draftMessageId?.let { put("draftMessageId", kotlinx.serialization.json.JsonPrimitive(it)) }
+		}.toString()
 	}
+
+	@Suppress("UNCHECKED_CAST")
+	suspend fun sendMessageWithAttachments(request: SendMessageRequest, attachments: List<MessageAttachmentFile>): HttpResponse<Message> =
+		runCatching<HttpResponse<Message>> {
+			val body = formData {
+				append(
+					"request",
+					request.toOfficialJson(),
+					Headers.build { append(HttpHeaders.ContentType, ContentType.Application.Json.toString()) }
+				)
+				appendAttachments(attachments)
+			}
+			multipartFormRequest(
+				RequestConfig<Message>(RequestMethod.POST, "/view/v2/messages/users", requiresAuthentication = true),
+				body,
+				listOf("bearerAuth")
+			).wrap()
+		}.getOrElse { sendMessage(request) }
 
 	@Suppress("UNCHECKED_CAST")
 	suspend fun replyWithAttachments(messageId: kotlin.Long, request: MessageReplyRequest, attachments: List<MessageAttachmentFile>): HttpResponse<Message> {

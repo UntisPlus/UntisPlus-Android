@@ -10,6 +10,31 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
+@Serializable
+data class CalendarPeriodStudentDto(
+	val id: Long = 0,
+	val displayName: String? = null,
+)
+
+@Serializable
+data class CalendarPeriodHomeworkDto(
+	val id: Long = 0,
+	val text: String? = null,
+	val remark: String? = null,
+	val dueDateTime: String? = null,
+	val dateTime: String? = null,
+	val completed: Boolean = false,
+)
+
+@Serializable
+data class CalendarPlatformIntegrationDto(
+	val id: Long = 0,
+	val name: String? = null,
+	val url: String? = null,
+	val appId: String? = null,
+	val type: String? = null,
+)
+
 /** Official `GET view/v2/calendar-entry/detail` period (Untis Mobile `CalendarPeriod`). */
 @Serializable
 data class CalendarEntryDetailPeriod(
@@ -21,6 +46,12 @@ data class CalendarEntryDetailPeriod(
 	val klassen: JsonElement? = null,
 	val teachers: JsonElement? = null,
 	val permissions: JsonElement? = null,
+	val students: List<CalendarPeriodStudentDto> = emptyList(),
+	val homeworks: List<CalendarPeriodHomeworkDto> = emptyList(),
+	val notesAll: String? = null,
+	val notesStaff: String? = null,
+	val lessonInfo: String? = null,
+	val integrationsSection: List<CalendarPlatformIntegrationDto> = emptyList(),
 )
 
 @Serializable

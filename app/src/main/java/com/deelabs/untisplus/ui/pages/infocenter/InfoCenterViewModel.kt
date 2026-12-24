@@ -19,6 +19,7 @@ import com.deelabs.untisplus.data.repository.MessageRecipientItem
 import com.deelabs.untisplus.data.repository.MessageRecipientOptions
 import com.deelabs.untisplus.data.repository.MasterDataRepository
 import com.deelabs.untisplus.data.repository.ProxyRepository
+import com.deelabs.untisplus.data.repository.StudentDirectoryRepository
 import com.deelabs.untisplus.data.repository.TimetableRepository
 import com.deelabs.untisplus.data.repository.UserRepository
 import com.deelabs.untisplus.data.repository.UserSettingsRepository
@@ -77,6 +78,7 @@ class InfoCenterViewModel constructor(
 	getOfficeHours: GetOfficeHoursUseCase,
 	getOfficeHourRegistrations: GetOfficeHourRegistrationsUseCase,
 	private val proxyRepository: ProxyRepository,
+	private val studentDirectoryRepository: StudentDirectoryRepository,
 	private val childSelectionRepository: ChildSelectionRepository,
 	private val timetableRepository: TimetableRepository,
 	private val infoCenterNotificationController: InfoCenterNotificationController,
@@ -316,8 +318,26 @@ class InfoCenterViewModel constructor(
 						)
 					}
 			}
-		_recipientBaseItems.value = base
-		_recipientItems.value = base
+		val merged = if (option == MessageRecipientOptions.STUDENTS) base + directoryStudentItems(base) else base
+		_recipientBaseItems.value = merged
+		_recipientItems.value = merged
+	}
+
+	/** Students known from master data/official search endpoints but missing from the messenger sections response. */
+	private suspend fun directoryStudentItems(existing: List<MessageRecipientItem>): List<MessageRecipientItem> {
+		if (studentDirectoryRepository.studentNames.value.isEmpty()) {
+			runCatching { studentDirectoryRepository.loadStudents() }
+		}
+		val existingIds = existing.flatMap { it.userIds }.toSet()
+		return studentDirectoryRepository.studentNames.value
+			.filterKeys { it !in existingIds }
+			.map { (id, name) ->
+				MessageRecipientItem(
+					key = "student:$id",
+					displayName = name,
+					userIds = listOf(id),
+				)
+			}
 	}
 
 	fun onRecipientSearch(searchText: String) {
@@ -326,7 +346,10 @@ class InfoCenterViewModel constructor(
 			val activeFilters = activeRecipientFilters()
 			val isCustomRoles = option == MessageRecipientOptions.CUSTOM || option in MessageRecipientOptions.colleagueOptions
 			val query = searchText.trim()
-			val localMatches = _recipientBaseItems.value.filter { it.matches(query) }
+			val base = _recipientBaseItems.value
+			val localMatches = (if (option == MessageRecipientOptions.STUDENTS && query.isNotBlank())
+				base + directoryStudentItems(base)
+			else base).filter { it.matches(query) }
 			val remote = runCatching {
 				when {
 					isCustomRoles || activeFilters.isNotEmpty() ->
@@ -339,7 +362,9 @@ class InfoCenterViewModel constructor(
 			// the person is present in the loaded recipient list.
 			_recipientItems.value = (remote + localMatches).distinctBy { it.key }
 			if (query.isBlank() && remote.isNotEmpty()) {
-				_recipientBaseItems.value = remote
+				_recipientBaseItems.value = if (option == MessageRecipientOptions.STUDENTS)
+					remote + directoryStudentItems(remote)
+				else remote
 			}
 		}
 	}
@@ -354,8 +379,11 @@ class InfoCenterViewModel constructor(
 				getMessages.getRecipients(_recipientOption.value)
 			else
 				getMessages.filterAndSearchRecipients(_recipientOption.value, activeFilters, "")
-			_recipientBaseItems.value = results
-			_recipientItems.value = results
+			val merged = if (_recipientOption.value == MessageRecipientOptions.STUDENTS)
+				results + directoryStudentItems(results)
+			else results
+			_recipientBaseItems.value = merged
+			_recipientItems.value = merged
 		}
 	}
 

@@ -88,10 +88,10 @@ fun ElementPickerDialogFullscreen(
 	var studentsLoading by remember { mutableStateOf(false) }
 	val studentElements by masterDataRepository.allStudents.collectAsStateWithLifecycle()
 	val userSettingsRepository: UserSettingsRepository = koinInject()
-	val showFullTeacherNames = userSettingsRepository.getSettings()
-		.collectAsStateWithLifecycle(null).value?.timetableShowFullNamesTeachers == true
-	val showFullStudentNames = userSettingsRepository.getSettings()
-		.collectAsStateWithLifecycle(null).value?.timetableShowFullNamesStudents == true
+	val userSettings by remember(userSettingsRepository) { userSettingsRepository.getSettings() }
+		.collectAsStateWithLifecycle(com.deelabs.untisplus.data.settings.model.UserSettings.getDefaultInstance())
+	val showFullTeacherNames = userSettings.timetableShowFullNamesTeachers
+	val showFullStudentNames = userSettings.timetableShowFullNamesStudents
 
 	val items = remember { mutableStateMapOf<PeriodElement, Boolean>() }
 	LaunchedEffect(selectedType) {
@@ -277,10 +277,10 @@ fun ElementPickerDialog(
 	var studentsLoading by remember { mutableStateOf(false) }
 	val studentElements by masterDataRepository.allStudents.collectAsStateWithLifecycle()
 	val userSettingsRepository: UserSettingsRepository = koinInject()
-	val showFullTeacherNames = userSettingsRepository.getSettings()
-		.collectAsStateWithLifecycle(null).value?.timetableShowFullNamesTeachers == true
-	val showFullStudentNames = userSettingsRepository.getSettings()
-		.collectAsStateWithLifecycle(null).value?.timetableShowFullNamesStudents == true
+	val userSettings by remember(userSettingsRepository) { userSettingsRepository.getSettings() }
+		.collectAsStateWithLifecycle(com.deelabs.untisplus.data.settings.model.UserSettings.getDefaultInstance())
+	val showFullTeacherNames = userSettings.timetableShowFullNamesTeachers
+	val showFullStudentNames = userSettings.timetableShowFullNamesStudents
 
 	val items = remember { mutableStateMapOf<PeriodElement, Boolean>() }
 	LaunchedEffect(selectedType) {

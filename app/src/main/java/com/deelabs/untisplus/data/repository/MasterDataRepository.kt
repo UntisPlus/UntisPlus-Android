@@ -112,7 +112,9 @@ class UntisMasterDataRepository constructor(
 		val repo = studentDirectoryRepository ?: return emptyMap()
 		val local = repo.localMatches(query)
 		val remote = runCatching { repo.searchStudents(query) }.getOrDefault(emptyList())
-		return (local + remote).associate { it.id to Triple(it.shortName, it.fullName, it.className) }
+		val result = (local + remote).associate { it.id to Triple(it.shortName, it.fullName, it.className) }
+		android.util.Log.i("StudentDirectory", "masterData.searchStudents('$query') -> ${result.size} (local=${local.size}, remote=${remote.size}, cached=${repo.studentInfo.value.size})")
+		return result
 	}
 
 	override suspend fun loadClassTeachers(): Result<Unit> {
@@ -184,7 +186,7 @@ class UntisMasterDataRepository constructor(
 
 	override fun getLongName(id: Long, type: ElementType, default: String): String =
 		ElementDisplayName.longName(id, type, _userData.value)
-			?: (type.takeIf { it == ElementType.STUDENT }?.let { studentDirectoryRepository?.nameOf(id) })
+			?: (type.takeIf { it == ElementType.STUDENT }?.let { studentDirectoryRepository?.fullNameOf(id) })
 			?: default
 
 	override fun getLongName(periodElement: PeriodElement, default: String) =

@@ -65,7 +65,7 @@ class ElementDisplayNameTest {
 	@Test
 	fun `inactive teacher and room resolve their full names`() {
 		assertEquals(
-			"Ada Lovelace",
+			"Lovelace Ada",
 			ElementDisplayName.longName(PeriodElement(ElementType.TEACHER, 20), userData)
 		)
 		assertEquals(

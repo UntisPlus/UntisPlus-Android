@@ -49,6 +49,7 @@ class StudentDirectoryRepository(
 		.stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
 	fun nameOf(id: Long): String? = _students.value[id]?.fullName
+	fun fullNameOf(id: Long): String? = _students.value[id]?.fullName
 	fun shortNameOf(id: Long): String? = _students.value[id]?.shortName
 	fun classOf(id: Long): String? = _students.value[id]?.className
 
@@ -121,7 +122,9 @@ class StudentDirectoryRepository(
 					// Publish authoritative names immediately so on-demand short-name
 					// search works even while the remaining REST enrichment is running.
 					_students.value = names.toSortedMap().toMap()
-					android.util.Log.i("StudentDirectory", "getStudents2017 -> ${response.result?.students?.size ?: 0} students")
+					val sample = response.result?.students.orEmpty().take(3)
+						.joinToString("; ") { "${it.id}: short=${it.name} full=${it.lastName} ${it.firstName}" }
+					android.util.Log.i("StudentDirectory", "getStudents2017 -> ${response.result?.students?.size ?: 0} students; sample: $sample")
 				}
 				.onFailure {
 					android.util.Log.w("StudentDirectory", "getStudents2017 failed: ${it.message}")

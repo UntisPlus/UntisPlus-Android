@@ -25,10 +25,12 @@ internal object ElementDisplayName {
 
 	fun longName(id: Long, type: ElementType, userData: UserWithData?): String? {
 		val fullName = when (type) {
-			ElementType.STUDENT -> userData?.user?.userData?.children?.firstOrNull { it?.id == id }?.fullName()
+			// Students use the official inverted full name from the directory.
+			ElementType.STUDENT -> null
 			ElementType.CLASS -> userData?.klassen?.firstOrNull { it.id == id }?.longName
+			// Official Teacher.getDisplayName(): lastName + " " + firstName.
 			ElementType.TEACHER -> userData?.teachers?.firstOrNull { it.id == id }
-				?.let { listOf(it.firstName, it.lastName).filter(String::isNotBlank).joinToString(" ") }
+				?.let { listOf(it.lastName, it.firstName).filter(String::isNotBlank).joinToString(" ") }
 			ElementType.SUBJECT -> userData?.subjects?.firstOrNull { it.id == id }?.longName
 			ElementType.ROOM -> userData?.rooms?.firstOrNull { it.id == id }?.longName
 			else -> null

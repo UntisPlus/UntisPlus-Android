@@ -32,8 +32,8 @@ import com.deelabs.untisplus.data.database.entities.User
 import com.deelabs.untisplus.data.database.entities.UserDao
 import com.deelabs.untisplus.data.database.entities.getDisplayedName
 import com.deelabs.untisplus.helpers.AppTheme
-import com.deelabs.untisplus.widgets.MessagesWidget
 import com.deelabs.untisplus.widgets.WidgetConfigurationStore
+import com.deelabs.untisplus.widgets.WidgetUpdater
 import com.deelabs.untisplus.workers.WidgetUpdateWorker
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
@@ -96,7 +96,7 @@ class MessagesWidgetConfigureActivity : ComponentActivity(), KoinComponent {
 				val glanceId = GlanceAppWidgetManager(this@MessagesWidgetConfigureActivity)
 					.getGlanceIdBy(appWidgetId)
 				WidgetConfigurationStore.write(this@MessagesWidgetConfigureActivity, glanceId, userId, null)
-				MessagesWidget().update(this@MessagesWidgetConfigureActivity, glanceId)
+				WidgetUpdater.updateConfiguredWidget(this@MessagesWidgetConfigureActivity, appWidgetId)
 				WidgetUpdateWorker.enqueue(WorkManager.getInstance(this@MessagesWidgetConfigureActivity))
 			} catch (t: Throwable) {
 				Log.e(LOG_TAG, "Failed to finish messages widget configuration", t)

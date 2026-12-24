@@ -24,8 +24,8 @@ import com.deelabs.untisplus.data.repository.MasterDataRepository
 import com.deelabs.untisplus.data.repository.UserRepository
 import com.deelabs.untisplus.helpers.AppTheme
 import com.deelabs.untisplus.ui.dialogs.ElementPickerDialogFullscreen
-import com.deelabs.untisplus.widgets.TimetableWidget
 import com.deelabs.untisplus.widgets.WidgetConfigurationStore
+import com.deelabs.untisplus.widgets.WidgetUpdater
 import com.deelabs.untisplus.workers.WidgetUpdateWorker
 import androidx.work.WorkManager
 import kotlinx.coroutines.flow.first
@@ -96,7 +96,7 @@ class ElementPickerWidgetConfigureActivity : ComponentActivity(), KoinComponent 
 				val glanceId = GlanceAppWidgetManager(this@ElementPickerWidgetConfigureActivity)
 					.getGlanceIdBy(appWidgetId)
 				WidgetConfigurationStore.write(this@ElementPickerWidgetConfigureActivity, glanceId, userId, element)
-				TimetableWidget().update(this@ElementPickerWidgetConfigureActivity, glanceId)
+				WidgetUpdater.updateConfiguredWidget(this@ElementPickerWidgetConfigureActivity, appWidgetId)
 				WidgetUpdateWorker.enqueue(WorkManager.getInstance(this@ElementPickerWidgetConfigureActivity))
 			} catch (t: Throwable) {
 				Log.e(LOG_TAG, "Failed to finish widget configuration", t)

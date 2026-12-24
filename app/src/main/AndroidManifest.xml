@@ -181,6 +181,48 @@
 				android:resource="@xml/widget_info_messages" />
 		</receiver>
 
+		<receiver
+			android:name=".widgets.NextLessonWidgetReceiver"
+			android:exported="true"
+			android:label="@string/widget_next_lesson">
+
+			<intent-filter>
+				<action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+			</intent-filter>
+
+			<meta-data
+				android:name="android.appwidget.provider"
+				android:resource="@xml/widget_info_next_lesson" />
+		</receiver>
+
+		<receiver
+			android:name=".widgets.DailyOverviewWidgetReceiver"
+			android:exported="true"
+			android:label="@string/widget_overview_daily">
+
+			<intent-filter>
+				<action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+			</intent-filter>
+
+			<meta-data
+				android:name="android.appwidget.provider"
+				android:resource="@xml/widget_info_daily_overview" />
+		</receiver>
+
+		<receiver
+			android:name=".widgets.HolidayCountdownWidgetReceiver"
+			android:exported="true"
+			android:label="@string/widget_overview_holiday_countdown">
+
+			<intent-filter>
+				<action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+			</intent-filter>
+
+			<meta-data
+				android:name="android.appwidget.provider"
+				android:resource="@xml/widget_info_holiday_countdown" />
+		</receiver>
+
 		<provider
 			android:name="androidx.startup.InitializationProvider"
 			android:authorities="${applicationId}.androidx-startup"

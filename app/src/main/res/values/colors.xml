@@ -40,4 +40,9 @@
 	<color name="widget_on_surface_muted">#FF5F6368</color>
 	<color name="widget_header">#FFD32F2F</color>
 	<color name="widget_on_header">#FFFFFFFF</color>
+	<color name="widget_free_slot">#FFE8F5E9</color>
+	<color name="widget_on_free_slot">#FF1B5E20</color>
+	<color name="widget_cancelled">#FFFFEBEE</color>
+	<color name="widget_on_cancelled">#FFB71C1C</color>
+	<color name="widget_accent">#FFD32F2F</color>
 </resources>

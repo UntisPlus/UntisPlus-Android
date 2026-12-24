@@ -46,11 +46,7 @@ internal class WidgetTimetableLoader : KoinComponent {
 		val user = userDao.getById(configuration.userId)
 			?: return WidgetTimetable(message = context.getString(R.string.widget_timetable_no_profile))
 
-		val element = configuration.element
-			?: TimetableDependantWorker.getPersonalTimetableElement(
-				user,
-				userSettingsRepository.getSettings(user.id).first()
-			)
+		val element = resolveWidgetElement(configuration, user, userSettingsRepository)
 			?: return WidgetTimetable(
 				title = context.getString(R.string.widget_timetable),
 				message = context.getString(R.string.widget_timetable_no_element)
@@ -114,8 +110,19 @@ internal class WidgetTimetableLoader : KoinComponent {
 	}
 }
 
+/** Resolves a widget's configured element or the profile's personal timetable. */
+internal suspend fun resolveWidgetElement(
+	configuration: WidgetConfiguration,
+	user: User,
+	userSettingsRepository: UserSettingsRepository,
+) = configuration.element
+	?: TimetableDependantWorker.getPersonalTimetableElement(
+		user,
+		userSettingsRepository.getSettings(user.id).first()
+	)
+
 /** Read-only master data for the profile the widget was configured with. */
-private class WidgetMasterData(
+internal class WidgetMasterData(
 	private val data: UserWithData?,
 ) : MasterDataRepository {
 	override val user: User? get() = data?.user

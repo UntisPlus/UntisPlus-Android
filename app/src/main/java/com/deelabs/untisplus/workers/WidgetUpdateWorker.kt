@@ -6,13 +6,12 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.CoroutineWorker
-import androidx.glance.appwidget.GlanceAppWidgetManager
-import com.deelabs.untisplus.widgets.MessagesWidget
-import com.deelabs.untisplus.widgets.TimetableWidget
+import com.deelabs.untisplus.widgets.WidgetUpdater
 
 /**
- * Refreshes all configured timetable and daily-message widgets. Each widget
- * loads its own persisted profile, so this worker only asks Glance to re-render.
+ * Refreshes all configured widgets (timetable, daily messages, next lesson,
+ * daily overview and holiday countdown). Each widget loads its own persisted
+ * profile, so this worker only asks Glance to re-render.
  */
 class WidgetUpdateWorker constructor(
 	context: Context,
@@ -31,13 +30,7 @@ class WidgetUpdateWorker constructor(
 	}
 
 	override suspend fun doWork(): Result = try {
-		val manager = GlanceAppWidgetManager(applicationContext)
-		val timetableWidget = TimetableWidget()
-		manager.getGlanceIds(TimetableWidget::class.java)
-			.forEach { glanceId -> timetableWidget.update(applicationContext, glanceId) }
-		val messagesWidget = MessagesWidget()
-		manager.getGlanceIds(MessagesWidget::class.java)
-			.forEach { glanceId -> messagesWidget.update(applicationContext, glanceId) }
+		WidgetUpdater.updateAllWidgets(applicationContext)
 		Result.success()
 	} catch (e: Exception) {
 		Log.w(LOG_TAG, "Widget refresh failed", e)

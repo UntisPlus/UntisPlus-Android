@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +32,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -45,10 +45,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -448,7 +444,6 @@ private sealed interface MessageActionDialog {
 	data object Revoke : MessageActionDialog
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ComposeMessageDialog(
 	recipientOptions: List<String>,
@@ -496,6 +491,7 @@ private fun ComposeMessageDialog(
 	var copyToStudents by remember(draftKey) { mutableStateOf(initialDraft?.copyToStudents == true) }
 	var recipientSearch by remember(draftKey, selectedOption) { mutableStateOf("") }
 	var step by remember(draftKey) { mutableStateOf(if (selectedKeys.isEmpty()) 0 else 1) }
+	var showOptionChooser by remember(draftKey) { mutableStateOf(initialDraft == null) }
 	LaunchedEffect(step, recipientSearch, selectedOption) {
 		if (step == 0) {
 			kotlinx.coroutines.delay(300)
@@ -538,6 +534,7 @@ private fun ComposeMessageDialog(
 			modifier = Modifier.fillMaxSize(),
 			color = MaterialTheme.colorScheme.surface
 		) {
+			Box(modifier = Modifier.fillMaxSize()) {
 			Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
 				Row(
 					modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
@@ -552,17 +549,31 @@ private fun ComposeMessageDialog(
 								contentDescription = stringResource(R.string.all_close)
 							)
 					}
-					Text(
-						text = stringResource(
-							if (step == 0) R.string.infocenter_messages_who_receive
-							else R.string.infocenter_messages_new
-						),
-						style = MaterialTheme.typography.titleLarge,
-						modifier = Modifier.weight(1f)
-					)
+					Column(modifier = Modifier.weight(1f)) {
+						Text(
+							text = stringResource(
+								if (step == 0) R.string.infocenter_messages_who_receive
+								else R.string.infocenter_messages_new
+							),
+							style = MaterialTheme.typography.titleLarge
+						)
+						if (step == 0 && recipientOptions.size > 1) {
+							Text(
+								text = MessageRecipientOptions.label(selectedOption),
+								style = MaterialTheme.typography.labelMedium,
+								color = MaterialTheme.colorScheme.onSurfaceVariant
+							)
+						}
+					}
 					if (step == 0) {
-						TextButton(onClick = onDismiss) {
-							Text(stringResource(R.string.all_cancel))
+						if (recipientOptions.size > 1) {
+							TextButton(onClick = { showOptionChooser = true }) {
+								Text(stringResource(R.string.infocenter_messages_change))
+							}
+						} else {
+							TextButton(onClick = onDismiss) {
+								Text(stringResource(R.string.all_cancel))
+							}
 						}
 					}
 				}
@@ -573,20 +584,6 @@ private fun ComposeMessageDialog(
 						modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
 						verticalArrangement = Arrangement.spacedBy(8.dp)
 					) {
-						if (recipientOptions.size > 1) {
-							Row(
-								modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-								horizontalArrangement = Arrangement.spacedBy(8.dp)
-							) {
-								recipientOptions.forEach { option ->
-									FilterChip(
-										selected = option == selectedOption,
-										onClick = { onOptionSelected(option) },
-										label = { Text(MessageRecipientOptions.label(option)) }
-									)
-								}
-							}
-						}
 						OutlinedTextField(
 							value = recipientSearch,
 							onValueChange = { recipientSearch = it },
@@ -595,47 +592,40 @@ private fun ComposeMessageDialog(
 							modifier = Modifier.fillMaxWidth()
 						)
 						if (recipientFilters.isNotEmpty()) {
-							Row(
-								modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-								horizontalArrangement = Arrangement.spacedBy(8.dp)
-							) {
-								recipientFilters.forEach { filter ->
-									var expanded by remember(filter.type) { mutableStateOf(false) }
-									val selected = selectedRecipientFilters[filter.type]
-									ExposedDropdownMenuBox(
-										expanded = expanded,
-										onExpandedChange = { expanded = it }
-									) {
-										OutlinedTextField(
-											value = selected?.name
-												?: filter.subFilterName?.takeIf { it.isNotBlank() }
-												?: filter.type.lowercase().replaceFirstChar { it.uppercase() },
-											onValueChange = {},
-											readOnly = true,
-											singleLine = true,
-											label = { Text(filter.type.lowercase().replaceFirstChar { it.uppercase() }) },
-											modifier = Modifier.menuAnchor().widthIn(max = 180.dp)
+							var activeFilterType by remember(selectedOption) { mutableStateOf<String?>(null) }
+							val activeItems = recipientFilters.firstOrNull { it.type == activeFilterType }?.items.orEmpty()
+							Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+								Row(
+									modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+									horizontalArrangement = Arrangement.spacedBy(8.dp)
+								) {
+									recipientFilters.forEach { filter ->
+										FilterChip(
+											selected = filter.type == activeFilterType,
+											onClick = {
+												activeFilterType = if (activeFilterType == filter.type) null else filter.type
+												onRecipientFilterSelected(filter.type, null)
+											},
+											label = { Text(MessageRecipientOptions.FilterTypes.label(filter.type, filter.subFilterName)) }
 										)
-										DropdownMenu(
-											expanded = expanded,
-											onDismissRequest = { expanded = false }
-										) {
-											DropdownMenuItem(
-												text = { Text(stringResource(R.string.all_all)) },
-												onClick = {
-													expanded = false
-													onRecipientFilterSelected(filter.type, null)
-												}
+									}
+								}
+								if (activeItems.isNotEmpty()) {
+									Row(
+										modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+										horizontalArrangement = Arrangement.spacedBy(8.dp)
+									) {
+										FilterChip(
+											selected = activeFilterType != null && selectedRecipientFilters[activeFilterType] == null,
+											onClick = { activeFilterType?.let { onRecipientFilterSelected(it, null) } },
+											label = { Text(stringResource(R.string.all_all)) }
+										)
+										activeItems.forEach { item ->
+											FilterChip(
+												selected = selectedRecipientFilters[activeFilterType]?.referenceId == item.referenceId,
+												onClick = { activeFilterType?.let { onRecipientFilterSelected(it, item) } },
+												label = { Text(item.name) }
 											)
-											filter.items.forEach { item ->
-												DropdownMenuItem(
-													text = { Text(item.name) },
-													onClick = {
-														expanded = false
-														onRecipientFilterSelected(filter.type, item)
-													}
-												)
-											}
 										}
 									}
 								}
@@ -849,6 +839,55 @@ private fun ComposeMessageDialog(
 							modifier = Modifier.weight(1f)
 						) {
 							Text(stringResource(R.string.infocenter_messages_send))
+						}
+					}
+				}
+			}
+			}
+			if (showOptionChooser) {
+				Box(
+					modifier = Modifier
+						.fillMaxSize()
+						.background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
+						.clickable(enabled = false) {},
+					contentAlignment = Alignment.BottomCenter
+				) {
+					Surface(
+						shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+						tonalElevation = 3.dp,
+						modifier = Modifier.fillMaxWidth()
+					) {
+						Column(
+							modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
+							verticalArrangement = Arrangement.spacedBy(4.dp)
+						) {
+							Text(
+								text = stringResource(R.string.infocenter_messages_who_receive),
+								style = MaterialTheme.typography.titleLarge,
+								modifier = Modifier.padding(bottom = 8.dp)
+							)
+							recipientOptions.forEach { option ->
+								Row(
+									modifier = Modifier
+										.fillMaxWidth()
+										.clickable {
+											onOptionSelected(option)
+											showOptionChooser = false
+										}
+										.padding(vertical = 14.dp),
+									verticalAlignment = Alignment.CenterVertically
+								) {
+									Text(
+										text = MessageRecipientOptions.label(option),
+										style = MaterialTheme.typography.bodyLarge,
+										modifier = Modifier.weight(1f)
+									)
+								}
+								HorizontalDivider()
+							}
+							TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+								Text(stringResource(R.string.all_cancel))
+							}
 						}
 					}
 				}

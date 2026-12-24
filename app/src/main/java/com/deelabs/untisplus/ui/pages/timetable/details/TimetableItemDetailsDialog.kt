@@ -30,6 +30,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -329,6 +330,7 @@ private fun TimetableItemDetailsDialogPage(
 			}.getOrNull()?.homeworkDueDate?.takeIf { it.isNotBlank() }?.let { homeworkDueDate = it }
 		}
 	}
+	var classRegListDialog by remember { mutableStateOf(false) }
 	var classRegDialog by remember { mutableStateOf(false) }
 	var classRegReasonId by remember { mutableStateOf<Long?>(null) }
 	var classRegText by remember { mutableStateOf("") }
@@ -353,6 +355,8 @@ private fun TimetableItemDetailsDialogPage(
 	var lessonTopicNew by rememberSaveable { mutableStateOf<String?>(periodData?.topic?.text) }
 	var restTeachingContent by remember { mutableStateOf<String?>(null) }
 	var restPeriodDetail by remember { mutableStateOf<com.deelabs.untisplus.api.client.CalendarEntryDetailPeriod?>(null) }
+	val canWriteClassReg = restPeriodDetail?.permissions.orEmpty().contains("WRITE_CLASS_REGISTER_ENTRIES") ||
+		periodItem.originalPeriod.can(PeriodRight.WRITE_CLASSREGEVENT)
 	val currentPeriodId = periodItem.originalPeriod.id
 	LaunchedEffect(currentPeriodId) {
 		restTeachingContent = null
@@ -474,77 +478,142 @@ private fun TimetableItemDetailsDialogPage(
 					}
 			}
 
-			// Lesson homeworks
-			periodItem.originalPeriod.homeWorks?.forEach { homeWork ->
-				val endDate = homeWork.endDate.toJavaLocalDate()
-
-				ListItem(
-					headlineContent = {
-						ClickableUrlText(homeWork.text) {
-							uriHandler.openUri(it)
+			// Homework section with official filters (this lesson / earlier lessons, pending / done / all)
+			val homeworkRows = buildList {
+				periodItem.originalPeriod.homeWorks.orEmpty().forEach { hw ->
+					add(
+						PeriodHomeworkRow(
+							text = hw.text,
+							dueDate = hw.endDate.toJavaLocalDate().format(
+								DateTimeFormatter.ofPattern(stringResource(R.string.homeworks_due_time_format))
+							),
+							completed = hw.completed || hw.done,
+							thisLesson = hw.lessonId == periodItem.originalPeriod.lessonId,
+							attachments = hw.attachments,
+						)
+					)
+				}
+				if (restPeriodDetail?.permissions.orEmpty().contains("READ_HOMEWORK") ||
+					periodItem.originalPeriod.can(PeriodRight.READ_HOMEWORK)
+				) {
+					val existing = periodItem.originalPeriod.homeWorks.orEmpty().map { it.text.trim() }.toSet()
+					restPeriodDetail?.homeworks.orEmpty()
+						.mapNotNull { hw ->
+							val text = hw.text.orEmpty().trim()
+							if (text.isNotBlank() && text !in existing) hw to text else null
 						}
-					},
-					supportingContent = {
-						Text(
-							stringResource(
-								id = R.string.homeworks_due_time,
-								endDate.format(
-									DateTimeFormatter.ofPattern(
-										stringResource(R.string.homeworks_due_time_format)
-									)
+						.forEach { (hw, text) ->
+							add(
+								PeriodHomeworkRow(
+									text = text,
+									dueDate = hw.dueDateTime.orEmpty(),
+									completed = hw.completed,
+									thisLesson = true,
 								)
 							)
-						)
-					},
-					leadingContent = {
-						Icon(
-							painter = painterResource(id = R.drawable.all_homework),
-							contentDescription = stringResource(id = R.string.all_homework),
-							tint = MaterialTheme.colorScheme.onSurface,
-							modifier = Modifier.padding(horizontal = 8.dp)
-						)
-					},
-					trailingContent = if (homeWork.attachments.isNotEmpty()) {
-						{
-							IconButton(onClick = {
-								attachmentsDialog = homeWork.attachments
-							}) {
-								Icon(
-									painter = painterResource(id = R.drawable.infocenter_attachments),
-									contentDescription = stringResource(id = R.string.infocenter_messages_attachments)
-								)
-							}
 						}
-					} else null
-				)
+				}
 			}
-
-			// Homework from the official calendar-entry detail (when not already in the timetable payload)
-			if (restPeriodDetail?.permissions.orEmpty().contains("READ_HOMEWORK") ||
-				periodItem.originalPeriod.can(PeriodRight.READ_HOMEWORK)
-			) {
-				val existing = periodItem.originalPeriod.homeWorks.orEmpty().map { it.text.trim() }.toSet()
-				restPeriodDetail?.homeworks.orEmpty()
-					.mapNotNull { homeWork -> homeWork.text?.trim()?.takeIf { it.isNotBlank() }?.let { homeWork to it } }
-					.filter { (_, text) -> text !in existing }
-					.forEach { (homeWork, text) ->
+			var homeworkExpanded by remember { mutableStateOf(false) }
+			var homeworkLessonFilter by remember { mutableStateOf(0) } // 0 this lesson, 1 earlier lessons
+			var homeworkStatusFilter by remember { mutableStateOf(0) } // 0 pending, 1 done, 2 all
+			val visibleHomeworks = homeworkRows.filter { row ->
+				(homeworkLessonFilter == 1 || row.thisLesson) &&
+					(homeworkStatusFilter == 2 || (homeworkStatusFilter == 0) != row.completed)
+			}
+			ListItem(
+				modifier = Modifier.fillMaxWidth().clickable { homeworkExpanded = !homeworkExpanded },
+				headlineContent = { Text(stringResource(R.string.period_homework)) },
+				supportingContent = { Text(stringResource(R.string.period_homework_count, visibleHomeworks.size)) },
+				leadingContent = {
+					Icon(
+						painter = painterResource(id = R.drawable.all_homework),
+						contentDescription = stringResource(R.string.period_homework),
+						tint = MaterialTheme.colorScheme.onSurface,
+						modifier = Modifier.padding(horizontal = 8.dp)
+					)
+				}
+			)
+			if (homeworkExpanded) {
+				Column(
+					modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+					verticalArrangement = Arrangement.spacedBy(8.dp)
+				) {
+					Row(
+						modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+						horizontalArrangement = Arrangement.spacedBy(8.dp)
+					) {
+						FilterChip(
+							selected = homeworkLessonFilter == 0,
+							onClick = { homeworkLessonFilter = 0 },
+							label = { Text(stringResource(R.string.period_homework_this_lesson)) }
+						)
+						FilterChip(
+							selected = homeworkLessonFilter == 1,
+							onClick = { homeworkLessonFilter = 1 },
+							label = { Text(stringResource(R.string.period_homework_all_lessons)) }
+						)
+					}
+					Row(
+						modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+						horizontalArrangement = Arrangement.spacedBy(8.dp)
+					) {
+						FilterChip(
+							selected = homeworkStatusFilter == 0,
+							onClick = { homeworkStatusFilter = 0 },
+							label = { Text(stringResource(R.string.period_homework_pending)) }
+						)
+						FilterChip(
+							selected = homeworkStatusFilter == 1,
+							onClick = { homeworkStatusFilter = 1 },
+							label = { Text(stringResource(R.string.period_homework_done)) }
+						)
+						FilterChip(
+							selected = homeworkStatusFilter == 2,
+							onClick = { homeworkStatusFilter = 2 },
+							label = { Text(stringResource(R.string.all_all)) }
+						)
+					}
+				}
+				if (visibleHomeworks.isEmpty()) {
+					Text(
+						text = stringResource(R.string.period_homework_empty),
+						style = MaterialTheme.typography.bodyMedium,
+						color = MaterialTheme.colorScheme.onSurfaceVariant,
+						modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+					)
+				} else {
+					visibleHomeworks.forEach { homeWork ->
 						ListItem(
 							headlineContent = {
-								ClickableUrlText(text) {
+								ClickableUrlText(homeWork.text) {
 									uriHandler.openUri(it)
 								}
 							},
-							supportingContent = homeWork.dueDateTime?.let { { Text(it) } },
+							supportingContent = homeWork.dueDate.takeIf { it.isNotBlank() }?.let {
+								{ Text(stringResource(R.string.homeworks_due_time, it)) }
+							},
 							leadingContent = {
 								Icon(
 									painter = painterResource(id = R.drawable.all_homework),
-									contentDescription = stringResource(id = R.string.all_homework),
+									contentDescription = stringResource(R.string.period_homework),
 									tint = MaterialTheme.colorScheme.onSurface,
 									modifier = Modifier.padding(horizontal = 8.dp)
 								)
-							}
+							},
+							trailingContent = if (homeWork.attachments.isNotEmpty()) {
+								{
+									IconButton(onClick = { attachmentsDialog = homeWork.attachments }) {
+										Icon(
+											painter = painterResource(id = R.drawable.infocenter_attachments),
+											contentDescription = stringResource(R.string.infocenter_messages_attachments)
+										)
+									}
+								}
+							} else null
 						)
 					}
+				}
 			}
 
 			// Lesson exam
@@ -686,8 +755,6 @@ private fun TimetableItemDetailsDialogPage(
 			fun has(vararg keys: String) = keys.any { it in perms }
 			val canReadClassReg = has("ACCESS_CLASS_REGISTER", "READ_CLASSREGEVENT") ||
 				period.can(PeriodRight.READ_CLASSREGEVENT)
-			val canWriteClassReg = has("WRITE_CLASS_REGISTER_ENTRIES") ||
-				period.can(PeriodRight.WRITE_CLASSREGEVENT)
 			val canWriteHomework = has("WRITE_HOMEWORK") || period.can(PeriodRight.WRITE_HOMEWORK)
 			val canReadInfo = has("WRITE_NOTES_ALL", "WRITE_NOTES_STAFF") || period.can(PeriodRight.READ_PERIODINFO)
 			val canWriteNotesAll = has("WRITE_NOTES_ALL") || period.can(PeriodRight.WRITE_PERIODINFO)
@@ -696,8 +763,11 @@ private fun TimetableItemDetailsDialogPage(
 
 			// Class register entries
 			if (canReadClassReg || canWriteClassReg) {
+				val events = periodData?.classRegEvents.orEmpty()
 				ListItem(
+					modifier = Modifier.fillMaxWidth().clickable { classRegListDialog = true },
 					headlineContent = { Text(stringResource(R.string.period_class_register_entries)) },
+					supportingContent = { Text(stringResource(R.string.period_class_register_entries_count, events.size)) },
 					leadingContent = {
 						Icon(
 							painter = painterResource(id = R.drawable.all_info),
@@ -707,7 +777,6 @@ private fun TimetableItemDetailsDialogPage(
 						)
 					}
 				)
-				val events = periodData?.classRegEvents.orEmpty()
 				events.forEach { event ->
 					val reason = eventReasons.firstOrNull { it.id == event.eventReasonId }
 					ListItem(
@@ -919,6 +988,59 @@ private fun TimetableItemDetailsDialogPage(
 				dismissButton = {
 					TextButton(onClick = { homeworkDialog = false }) {
 						Text(stringResource(R.string.all_cancel))
+					}
+				}
+			)
+		}
+
+		if (classRegListDialog) {
+			val eventReasons = masterDataRepository.userData?.eventReasons.orEmpty()
+			val events = periodData?.classRegEvents.orEmpty()
+			AlertDialog(
+				onDismissRequest = { classRegListDialog = false },
+				title = { Text(stringResource(R.string.period_class_register_entries)) },
+				text = {
+					Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+						if (events.isEmpty()) {
+							Text(
+								text = stringResource(R.string.period_class_register_entries_empty),
+								style = MaterialTheme.typography.bodyMedium,
+								color = MaterialTheme.colorScheme.onSurfaceVariant
+							)
+						} else {
+							events.forEach { event ->
+								val reason = eventReasons.firstOrNull { it.id == event.eventReasonId }
+								Column(modifier = Modifier.fillMaxWidth()) {
+									Text(
+										text = reason?.longName ?: reason?.name ?: stringResource(R.string.period_class_register_entry),
+										style = MaterialTheme.typography.bodyMedium
+									)
+									event.text?.takeIf { it.isNotBlank() }?.let { entryText ->
+										Text(entryText, style = MaterialTheme.typography.bodySmall)
+									}
+									event.dateTime?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+								}
+								HorizontalDivider()
+							}
+						}
+						if (canWriteClassReg) {
+							androidx.compose.material3.FilledTonalButton(
+								onClick = {
+									classRegReasonId = eventReasons.firstOrNull()?.id
+									classRegText = ""
+									classRegListDialog = false
+									classRegDialog = true
+								},
+								modifier = Modifier.fillMaxWidth()
+							) {
+								Text(stringResource(R.string.period_add_class_register_entry))
+							}
+						}
+					}
+				},
+				confirmButton = {
+					TextButton(onClick = { classRegListDialog = false }) {
+						Text(stringResource(R.string.all_ok))
 					}
 				}
 			)
@@ -1183,3 +1305,11 @@ private fun MasterDataRepository.TimetableItemDetailsDialogElement(
 			leadingContent = icon
 		)
 }
+
+private data class PeriodHomeworkRow(
+	val text: String,
+	val dueDate: String,
+	val completed: Boolean,
+	val thisLesson: Boolean,
+	val attachments: List<Attachment> = emptyList(),
+)

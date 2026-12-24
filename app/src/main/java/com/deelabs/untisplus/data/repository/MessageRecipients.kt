@@ -39,6 +39,21 @@ object MessageRecipientOptions {
 			else -> type.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
 		}
 	}
+
+	/** Official CustomRoles filter category labels. */
+	object FilterTypes {
+		fun label(type: String, subFilterName: String? = null): String = when (type) {
+			"CLASS" -> "Classes"
+			"DEPARTMENT" -> "Departments"
+			"ROLE" -> "Roles"
+			"USER_GROUP" -> "Groups"
+			"QUICK" -> "Lists"
+			"DYNAMIC" -> "List (dyn.)"
+			"SELECTED" -> "Selected"
+			else -> subFilterName?.takeIf { it.isNotBlank() }
+				?: type.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
+		}
+	}
 }
 
 /** Official `GET view/v1/messages/permissions` capabilities used to gate messenger UI. */

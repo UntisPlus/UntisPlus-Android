@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.deelabs.untisplus.api.client.CalendarEntryDetailPeriod
 import com.deelabs.untisplus.api.model.untis.enumeration.ElementType
+import com.deelabs.untisplus.data.repository.ChildSelectionRepository
 import com.deelabs.untisplus.data.repository.MasterDataRepository
 import com.deelabs.untisplus.api.model.untis.timetable.Period
 import crocodile8.universal_cache.FromCache
@@ -67,6 +68,7 @@ class LessonContentViewModel constructor(
 	private val lessonContentApiFactory: LessonContentApiFactory,
 	private val timetableRepository: TimetableRepository,
 	private val masterDataRepository: MasterDataRepository,
+	private val childSelectionRepository: ChildSelectionRepository,
 	private val navigator: AppNavigator,
 	clock: Clock = Clock.system(ZoneId.systemDefault()),
 ) : ViewModel() {
@@ -218,14 +220,20 @@ class LessonContentViewModel constructor(
 		existingIds: Set<Long> = emptySet(),
 	): Map<Long, LessonContentEntry> {
 		val userData = masterDataRepository.userData?.user?.userData
-		if (userData?.isParentAccount() == true ||
-			userData?.elemType == ElementType.STUDENT ||
-			userData?.elemType == ElementType.PARENT
-		) return emptyMap()
 		val personal = userData?.getUsablePeriodElement() ?: userData?.getFallbackPeriodElements()?.firstOrNull()
 			?: return emptyMap()
+		val selectedChildId = childSelectionRepository.selectedChildId.value
+		val children = userData?.children.orEmpty().mapNotNull { it?.id?.takeIf { id -> id > 0 } }
+		val orderedChildren = if (selectedChildId in children)
+			listOf(selectedChildId!!) + children.filter { it != selectedChildId }
+		else children
 		val elements = buildList {
 			add(personal)
+			if (userData?.isParentAccount() == true) {
+				orderedChildren.take(4).forEach {
+					add(com.deelabs.untisplus.api.model.untis.timetable.PeriodElement(ElementType.STUDENT, it))
+				}
+			}
 			userData?.klassenIds.orEmpty().filter { it > 0 }.distinct().take(2).forEach {
 				add(com.deelabs.untisplus.api.model.untis.timetable.PeriodElement(ElementType.CLASS, it))
 			}
@@ -300,8 +308,13 @@ class LessonContentViewModel constructor(
 		(userData?.getUsablePeriodElement() ?: userData?.getFallbackPeriodElements()?.firstOrNull())?.let {
 			add(it.type to it.id)
 		}
-		masterDataRepository.userData?.user?.userData?.children.orEmpty().mapNotNull { it?.id?.takeIf { id -> id > 0 } }
-			.take(3).forEach { add(ElementType.STUDENT to it) }
+		val selectedChildId = childSelectionRepository.selectedChildId.value
+		val children = masterDataRepository.userData?.user?.userData?.children.orEmpty()
+			.mapNotNull { it?.id?.takeIf { id -> id > 0 } }
+		val orderedChildren = if (selectedChildId in children)
+			listOf(selectedChildId!!) + children.filter { it != selectedChildId }
+		else children
+		orderedChildren.take(4).forEach { add(ElementType.STUDENT to it) }
 	}.distinct().take(4)
 
 	private fun CalendarEntryDetailPeriod.toEntry(topic: String): LessonContentEntry {

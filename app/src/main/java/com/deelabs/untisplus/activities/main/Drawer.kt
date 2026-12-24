@@ -90,16 +90,13 @@ fun DrawerItems(
 				route = AppRoutes.Holidays
 			)
 		)
-		// Teaching content (Unterrichtsinhalt) is a teacher-only feature in Untis Mobile.
-		if (showStudentTimetableOptions) {
-			add(
-				NavItemNavigation(
-					icon = painterResource(id = R.drawable.all_lessontopic),
-					label = stringResource(id = R.string.activity_title_lesson_content),
-					route = AppRoutes.LessonContent
-				)
+		add(
+			NavItemNavigation(
+				icon = painterResource(id = R.drawable.all_lessontopic),
+				label = stringResource(id = R.string.activity_title_lesson_content),
+				route = AppRoutes.LessonContent
 			)
-		}
+		)
 		add(
 			NavItemNavigation(
 				icon = painterResource(id = R.drawable.all_search_rooms),

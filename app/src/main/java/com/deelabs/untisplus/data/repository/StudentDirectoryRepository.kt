@@ -221,13 +221,20 @@ class StudentDirectoryRepository(
 			}.flatten().forEach(::add)
 		}
 
-		if (first.size >= SEARCH_CAP && q.length < 3) {
+		// Official search matches school-configured short names (e.g. "evadee", "linoth")
+		// but often returns nothing for prefixes ("eva", "lin"). Refine by appending
+		// letters/digits whenever a short query is capped or returns few/no results.
+		if ((first.size >= SEARCH_CAP || first.size <= 5) && q.length < 4) {
 			val prefixes = ('a'..'z').map { "$q$it" } + ('0'..'9').map { "$q$it" }
+			var emptyBatches = 0
 			prefixes.chunked(BATCH_SIZE).forEach { batch ->
-				coroutineScope {
+				if (emptyBatches >= 4) return@forEach
+				val results = coroutineScope {
 					batch.map { prefix -> async { runCatching { api.searchStudents(restBase, token, prefix) }.getOrDefault(emptyList()) } }
 						.awaitAll()
-				}.flatten().forEach(::add)
+				}.flatten()
+				results.forEach(::add)
+				emptyBatches = if (results.isEmpty()) emptyBatches + 1 else 0
 			}
 		}
 

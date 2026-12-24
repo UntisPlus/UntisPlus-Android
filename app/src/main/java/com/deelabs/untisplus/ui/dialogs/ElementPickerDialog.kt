@@ -107,6 +107,10 @@ fun ElementPickerDialogFullscreen(
 					masterDataRepository.loadStudents()
 					studentsLoading = false
 					items.putAll(masterDataRepository.allStudents.value.associateWith { false })
+					val sample = items.keys.take(3).joinToString("; ") { el ->
+						"${masterDataRepository.getShortName(el)} | ${masterDataRepository.getLongName(el)}"
+					}
+					android.util.Log.i("StudentDirectory", "picker students=${items.size} fullNames=$showFullStudentNames sample: $sample")
 				}
 			}
 			else -> {}
@@ -296,6 +300,10 @@ fun ElementPickerDialog(
 					masterDataRepository.loadStudents()
 					studentsLoading = false
 					items.putAll(masterDataRepository.allStudents.value.associateWith { false })
+					val sample = items.keys.take(3).joinToString("; ") { el ->
+						"${masterDataRepository.getShortName(el)} | ${masterDataRepository.getLongName(el)}"
+					}
+					android.util.Log.i("StudentDirectory", "picker students=${items.size} fullNames=$showFullStudentNames sample: $sample")
 				}
 			}
 			else -> {}

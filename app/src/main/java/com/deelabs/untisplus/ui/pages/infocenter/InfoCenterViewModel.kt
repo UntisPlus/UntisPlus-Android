@@ -318,23 +318,30 @@ class InfoCenterViewModel constructor(
 						)
 					}
 			}
-		val merged = if (option == MessageRecipientOptions.STUDENTS) base + directoryStudentItems(base) else base
+		val enrichedBase = if (option == MessageRecipientOptions.STUDENTS) {
+			base.map { item ->
+				val className = studentDirectoryRepository.classOf(item.userIds.firstOrNull() ?: -1L)
+				if (item.subtitle.isNullOrBlank() && className != null) item.copy(subtitle = className) else item
+			}
+		} else base
+		val merged = if (option == MessageRecipientOptions.STUDENTS) enrichedBase + directoryStudentItems(enrichedBase) else enrichedBase
 		_recipientBaseItems.value = merged
 		_recipientItems.value = merged
 	}
 
 	/** Students known from master data/official search endpoints but missing from the messenger sections response. */
 	private suspend fun directoryStudentItems(existing: List<MessageRecipientItem>): List<MessageRecipientItem> {
-		if (studentDirectoryRepository.studentNames.value.isEmpty()) {
+		if (studentDirectoryRepository.studentInfo.value.isEmpty()) {
 			runCatching { studentDirectoryRepository.loadStudents() }
 		}
 		val existingIds = existing.flatMap { it.userIds }.toSet()
-		return studentDirectoryRepository.studentNames.value
+		return studentDirectoryRepository.studentInfo.value
 			.filterKeys { it !in existingIds }
-			.map { (id, name) ->
+			.map { (id, info) ->
 				MessageRecipientItem(
 					key = "student:$id",
-					displayName = name,
+					displayName = info.name,
+					subtitle = info.className,
 					userIds = listOf(id),
 				)
 			}

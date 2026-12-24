@@ -17,10 +17,28 @@ data class StudentDirectoryRecipient(
 	val imageUrl: String? = null,
 )
 
+/** Official `Section` -> `Group` tree from `RecipientSectionsResponse`. */
+@Serializable
+data class StudentRecipientsGroup(
+	val groupId: String? = null,
+	val title: String? = null,
+	val subtitle: String? = null,
+	val details: String? = null,
+	val personIds: List<Long> = emptyList(),
+	val recipients: List<StudentDirectoryRecipient> = emptyList(),
+)
+
+@Serializable
+data class StudentRecipientsSection(
+	val sectionType: String? = null,
+	val groups: List<StudentRecipientsGroup> = emptyList(),
+)
+
 /** Official `RecipientSectionsResponse` from `view/v1/messages/recipients/{option}`. */
 @Serializable
 data class StudentRecipientsResponse(
 	val persons: List<StudentDirectoryRecipient> = emptyList(),
+	val sections: List<StudentRecipientsSection> = emptyList(),
 )
 
 /** Official user entry from `view/v2/messages/users`. */

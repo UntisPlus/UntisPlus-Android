@@ -88,8 +88,10 @@ fun ElementPickerDialogFullscreen(
 	var studentsLoading by remember { mutableStateOf(false) }
 	val studentElements by masterDataRepository.allStudents.collectAsStateWithLifecycle()
 	val userSettingsRepository: UserSettingsRepository = koinInject()
-	val showFullNames = userSettingsRepository.getSettings()
-		.collectAsStateWithLifecycle(null).value?.timetableShowFullNames == true
+	val showFullTeacherNames = userSettingsRepository.getSettings()
+		.collectAsStateWithLifecycle(null).value?.timetableShowFullNamesTeachers == true
+	val showFullStudentNames = userSettingsRepository.getSettings()
+		.collectAsStateWithLifecycle(null).value?.timetableShowFullNamesStudents == true
 
 	val items = remember { mutableStateMapOf<PeriodElement, Boolean>() }
 	LaunchedEffect(selectedType) {
@@ -236,7 +238,8 @@ fun ElementPickerDialogFullscreen(
 				onSelect = onSelect,
 				items = items,
 				filter = search,
-				showFullNames = showFullNames,
+				showFullTeacherNames = showFullTeacherNames,
+				showFullStudentNames = showFullStudentNames,
 				loading = studentsLoading && selectedType == ElementType.STUDENT,
 				emptyMessage = stringResource(R.string.student_directory_empty).takeIf { selectedType == ElementType.STUDENT },
 				modifier = Modifier
@@ -273,8 +276,10 @@ fun ElementPickerDialog(
 	var studentsLoading by remember { mutableStateOf(false) }
 	val studentElements by masterDataRepository.allStudents.collectAsStateWithLifecycle()
 	val userSettingsRepository: UserSettingsRepository = koinInject()
-	val showFullNames = userSettingsRepository.getSettings()
-		.collectAsStateWithLifecycle(null).value?.timetableShowFullNames == true
+	val showFullTeacherNames = userSettingsRepository.getSettings()
+		.collectAsStateWithLifecycle(null).value?.timetableShowFullNamesTeachers == true
+	val showFullStudentNames = userSettingsRepository.getSettings()
+		.collectAsStateWithLifecycle(null).value?.timetableShowFullNamesStudents == true
 
 	val items = remember { mutableStateMapOf<PeriodElement, Boolean>() }
 	LaunchedEffect(selectedType) {
@@ -327,7 +332,8 @@ fun ElementPickerDialog(
 					onDismiss = onDismiss,
 					onSelect = onSelect,
 					items = items,
-					showFullNames = showFullNames,
+					showFullTeacherNames = showFullTeacherNames,
+				showFullStudentNames = showFullStudentNames,
 					loading = studentsLoading && selectedType == ElementType.STUDENT,
 					emptyMessage = stringResource(R.string.student_directory_empty).takeIf { selectedType == ElementType.STUDENT },
 					modifier = Modifier
@@ -360,7 +366,8 @@ fun ElementPickerElements(
 	onSelect: (selectedItem: PeriodElement?) -> Unit = {},
 	items: MutableMap<PeriodElement, Boolean>,
 	filter: String = "",
-	showFullNames: Boolean = false,
+	showFullTeacherNames: Boolean = false,
+	showFullStudentNames: Boolean = false,
 	loading: Boolean = false,
 	emptyMessage: String? = null,
 	contentPadding: PaddingValues = PaddingValues(0.dp)
@@ -385,7 +392,9 @@ fun ElementPickerElements(
 									val element = it
 									val shortName = masterDataRepository.getShortName(it)
 									val fullName = masterDataRepository.getLongName(it)
-									val name = if (showFullNames) fullName else shortName
+									val useFullName = (it.type == ElementType.TEACHER && showFullTeacherNames) ||
+										(it.type == ElementType.STUDENT && showFullStudentNames)
+									val name = if (useFullName) fullName else shortName
 									val enabled = masterDataRepository.isAllowed(it)
 								}
 							}

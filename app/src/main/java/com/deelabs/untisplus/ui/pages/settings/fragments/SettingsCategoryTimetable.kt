@@ -23,8 +23,8 @@ fun SettingsCategoryTimetable(navController: NavController, viewModel: SettingsS
 	val args = viewModel.savedStateHandle.toRoute<AppRoutes.Settings.Timetable>()
 
 	SwitchPreference(
-		title = { Text(stringResource(R.string.preference_timetable_show_full_names)) },
-		summary = { Text(stringResource(R.string.preference_timetable_show_full_names_desc)) },
+		title = { Text(stringResource(R.string.preference_timetable_show_full_teacher_names)) },
+		summary = { Text(stringResource(R.string.preference_timetable_show_full_teacher_names_desc)) },
 		leadingContent = {
 			Icon(
 				painter = painterResource(id = R.drawable.all_teachers),
@@ -32,8 +32,22 @@ fun SettingsCategoryTimetable(navController: NavController, viewModel: SettingsS
 			)
 		},
 		settingsRepository = viewModel.userSettingsRepository,
-		value = { it.timetableShowFullNames },
-		onValueChange = { timetableShowFullNames = it }
+		value = { it.timetableShowFullNamesTeachers },
+		onValueChange = { timetableShowFullNamesTeachers = it }
+	)
+
+	SwitchPreference(
+		title = { Text(stringResource(R.string.preference_timetable_show_full_student_names)) },
+		summary = { Text(stringResource(R.string.preference_timetable_show_full_student_names_desc)) },
+		leadingContent = {
+			Icon(
+				painter = painterResource(id = R.drawable.all_teachers),
+				contentDescription = null
+			)
+		},
+		settingsRepository = viewModel.userSettingsRepository,
+		value = { it.timetableShowFullNamesStudents },
+		onValueChange = { timetableShowFullNamesStudents = it }
 	)
 
 	Preference(

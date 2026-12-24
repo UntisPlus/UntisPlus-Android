@@ -91,14 +91,18 @@ class TimetableMapper constructor(
 		contextType: ElementType,
 		includeOrgIds: Boolean = true,
 	): List<Event<TimetableItem>> {
-		val showFullNames = userSettings.timetableShowFullNames
-		fun PeriodItem.labels(type: ElementType) = if (showFullNames)
+		val showFullTeachers = userSettings.timetableShowFullNamesTeachers
+		val showFullStudents = userSettings.timetableShowFullNamesStudents
+		fun PeriodItem.labels(type: ElementType) = if (
+			(type == ElementType.TEACHER && showFullTeachers) ||
+			(type == ElementType.STUDENT && showFullStudents)
+		)
 			getLongAnnotated(type, includeOrgIds = includeOrgIds)
 		else
 			getShortAnnotated(type, includeOrgIds = includeOrgIds)
 		return map { periodItem ->
 			Event(
-				title = if (showFullNames) periodItem.getLong(ElementType.SUBJECT) else periodItem.getShort(ElementType.SUBJECT),
+				title = periodItem.getShort(ElementType.SUBJECT),
 				top = (
 					if (contextType == ElementType.TEACHER)
 						periodItem.labels(ElementType.CLASS)

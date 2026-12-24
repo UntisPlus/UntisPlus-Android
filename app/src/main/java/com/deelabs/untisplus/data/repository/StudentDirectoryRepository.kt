@@ -69,13 +69,28 @@ class StudentDirectoryRepository(
 			val names = linkedMapOf<Long, StudentDirectoryInfo>()
 			val classNames = classNamesProvider?.invoke().orEmpty()
 
-			fun putInfo(id: Long, short: String, full: String, className: String?) {
+			fun isPlaceholder(value: String?): Boolean =
+				value.isNullOrBlank() || value.matches(Regex("Student \\d+"))
+
+			fun putInfo(id: Long, short: String?, full: String?, className: String?, overwriteNames: Boolean = false) {
 				if (id <= 0) return
 				val existing = names[id]
+				val resolvedShort = when {
+					overwriteNames && !isPlaceholder(short) -> short!!
+					!isPlaceholder(existing?.shortName) -> existing!!.shortName
+					!isPlaceholder(short) -> short!!
+					else -> existing?.shortName ?: id.toString()
+				}
+				val resolvedFull = when {
+					overwriteNames && !isPlaceholder(full) -> full!!
+					!isPlaceholder(existing?.fullName) -> existing!!.fullName
+					!isPlaceholder(full) -> full!!
+					else -> existing?.fullName ?: resolvedShort
+				}
 				names[id] = StudentDirectoryInfo(
 					id = id,
-					shortName = short.ifBlank { existing?.shortName ?: id.toString() },
-					fullName = full.ifBlank { existing?.fullName ?: short.ifBlank { id.toString() } },
+					shortName = resolvedShort,
+					fullName = resolvedFull,
 					className = className ?: existing?.className,
 				)
 			}
@@ -98,7 +113,7 @@ class StudentDirectoryRepository(
 							.filter { it.isNotBlank() }.joinToString(" ")
 						val short = student.name?.takeIf { it.isNotBlank() } ?: full
 						val className = student.klassenIds.firstNotNullOfOrNull { classNames[it] }
-						putInfo(student.id, short, full, className)
+						putInfo(student.id, short, full, className, overwriteNames = true)
 					}
 					android.util.Log.i("StudentDirectory", "getStudents2017 -> ${response.result?.students?.size ?: 0} students")
 				}
@@ -124,7 +139,7 @@ class StudentDirectoryRepository(
 						section.groups.forEach { group ->
 							val groupClass = group.title?.takeIf { it.isNotBlank() }
 							group.personIds.filter { it > 0 }.forEach { id ->
-								putInfo(id, "Student $id", "Student $id", groupClass)
+								putInfo(id, null, null, groupClass)
 							}
 							group.recipients.forEach { addRecipient(it, groupClass) }
 						}
@@ -153,8 +168,16 @@ class StudentDirectoryRepository(
 					android.util.Log.w("StudentDirectory", "view/v2/messages/users failed: ${it.message}")
 				}
 
-			runCatching { api.searchStudents(restBase, token, "") }
-				.onSuccess { results -> results.forEach { addRecipient(it) } }
+			// Letter searches fill names for ids that appeared only as personIds in groups
+			// (26 small requests in parallel batches; avoids placeholder "Student <id>" rows).
+			val letterQueries = listOf("") + ('a'..'z').map { it.toString() }
+			letterQueries.chunked(BATCH_SIZE).forEach { batch ->
+				coroutineScope {
+					batch.map { query ->
+						async { runCatching { api.searchStudents(restBase, token, query) }.getOrDefault(emptyList()) }
+					}.awaitAll()
+				}.flatten().forEach(::addRecipient)
+			}
 
 			android.util.Log.i("StudentDirectory", "Bootstrap loaded ${names.size} students")
 			if (cachedUserId != user.id) _students.value = emptyMap()

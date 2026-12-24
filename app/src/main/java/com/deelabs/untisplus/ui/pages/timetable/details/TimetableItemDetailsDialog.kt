@@ -696,6 +696,17 @@ private fun TimetableItemDetailsDialogPage(
 
 			// Class register entries
 			if (canReadClassReg || canWriteClassReg) {
+				ListItem(
+					headlineContent = { Text(stringResource(R.string.period_class_register_entries)) },
+					leadingContent = {
+						Icon(
+							painter = painterResource(id = R.drawable.all_info),
+							contentDescription = stringResource(R.string.period_class_register_entries),
+							tint = MaterialTheme.colorScheme.onSurface,
+							modifier = Modifier.padding(horizontal = 8.dp)
+						)
+					}
+				)
 				val events = periodData?.classRegEvents.orEmpty()
 				events.forEach { event ->
 					val reason = eventReasons.firstOrNull { it.id == event.eventReasonId }
@@ -713,33 +724,45 @@ private fun TimetableItemDetailsDialogPage(
 					)
 				}
 				if (canWriteClassReg) {
-					TextButton(
-						onClick = {
+					ListItem(
+						modifier = Modifier.fillMaxWidth().clickable {
 							classRegReasonId = eventReasons.firstOrNull()?.id
 							classRegText = ""
 							classRegDialog = true
 						},
-						modifier = Modifier.padding(horizontal = 16.dp)
-					) {
-						Text(stringResource(R.string.period_add_class_register_entry))
-					}
+						headlineContent = { Text(stringResource(R.string.period_add_class_register_entry)) },
+						leadingContent = {
+							Icon(
+								painter = painterResource(id = R.drawable.all_info),
+								contentDescription = stringResource(R.string.period_add_class_register_entry),
+								tint = MaterialTheme.colorScheme.onSurface,
+								modifier = Modifier.padding(horizontal = 8.dp)
+							)
+						}
+					)
 				}
 			}
 
 			// Homework creation (official WRITE_HOMEWORK permission)
 			if (canWriteHomework) {
-				TextButton(
-					onClick = {
+				ListItem(
+					modifier = Modifier.fillMaxWidth().clickable {
 						homeworkText = ""
 						homeworkRemark = ""
 						homeworkAssignedDate = ""
 						homeworkDueDate = ""
 						homeworkDialog = true
 					},
-					modifier = Modifier.padding(horizontal = 16.dp)
-				) {
-					Text(stringResource(R.string.period_add_homework))
-				}
+					headlineContent = { Text(stringResource(R.string.period_add_homework)) },
+					leadingContent = {
+						Icon(
+							painter = painterResource(id = R.drawable.all_homework),
+							contentDescription = stringResource(R.string.period_add_homework),
+							tint = MaterialTheme.colorScheme.onSurface,
+							modifier = Modifier.padding(horizontal = 8.dp)
+						)
+					}
+				)
 			}
 
 			// Notes for students (teacher) / Notes for staff

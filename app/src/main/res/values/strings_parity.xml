@@ -71,7 +71,12 @@
 	<string name="infocenter_messages_attach_files">Attach files</string>
 	<string name="infocenter_messages_search_recipients">Search recipients</string>
 	<string name="infocenter_messages_copy_to_students">CC students</string>
+	<string name="infocenter_messages_who_receive">Who should receive the message</string>
+	<string name="infocenter_messages_continue">Continue</string>
+	<string name="infocenter_messages_to">To</string>
+	<string name="infocenter_messages_change">Change</string>
 	<string name="all_all">All</string>
+	<string name="period_class_register_entries">Class-register entries</string>
 	<string name="period_class_register_entry">Class-register entry</string>
 	<string name="period_teaching_content">Teaching content</string>
 	<string name="period_notes_for_teacher">Notes for teachers</string>

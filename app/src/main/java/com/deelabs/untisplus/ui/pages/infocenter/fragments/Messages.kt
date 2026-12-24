@@ -27,8 +27,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -50,9 +52,11 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -77,6 +81,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.text.HtmlCompat
 import org.koin.androidx.compose.koinViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -489,11 +494,11 @@ private fun ComposeMessageDialog(
 	var forbidReplies by remember(draftKey) { mutableStateOf(initialDraft?.forbidReply == true) }
 	var requestReadConfirmation by remember(draftKey) { mutableStateOf(initialDraft?.requestConfirmation == true) }
 	var copyToStudents by remember(draftKey) { mutableStateOf(initialDraft?.copyToStudents == true) }
-	var showRecipientPicker by remember(draftKey) { mutableStateOf(false) }
 	var recipientSearch by remember(draftKey, selectedOption) { mutableStateOf("") }
-	LaunchedEffect(showRecipientPicker, recipientSearch, selectedOption) {
-		if (showRecipientPicker) {
-			kotlinx.coroutines.delay(250)
+	var step by remember(draftKey) { mutableStateOf(if (selectedKeys.isEmpty()) 0 else 1) }
+	LaunchedEffect(step, recipientSearch, selectedOption) {
+		if (step == 0) {
+			kotlinx.coroutines.delay(300)
 			onRecipientSearch(recipientSearch)
 		}
 	}
@@ -525,108 +530,110 @@ private fun ComposeMessageDialog(
 		}
 	}
 
-	if (showRecipientPicker) {
-		AlertDialog(
-			onDismissRequest = { showRecipientPicker = false },
-			title = { Text(stringResource(R.string.infocenter_messages_select_teachers_title)) },
-			text = {
-				Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-					OutlinedTextField(
-						value = recipientSearch,
-						onValueChange = { recipientSearch = it },
-						label = { Text(stringResource(R.string.infocenter_messages_search_recipients)) },
-						singleLine = true,
-						modifier = Modifier.fillMaxWidth()
+	androidx.compose.ui.window.Dialog(
+		onDismissRequest = onDismiss,
+		properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+	) {
+		Surface(
+			modifier = Modifier.fillMaxSize(),
+			color = MaterialTheme.colorScheme.surface
+		) {
+			Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+				Row(
+					modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+					verticalAlignment = Alignment.CenterVertically
+				) {
+					IconButton(onClick = { if (step == 1) step = 0 else onDismiss() }) {
+						if (step == 1)
+							Text("←", style = MaterialTheme.typography.titleLarge)
+						else
+							Icon(
+								imageVector = Icons.Outlined.Close,
+								contentDescription = stringResource(R.string.all_close)
+							)
+					}
+					Text(
+						text = stringResource(
+							if (step == 0) R.string.infocenter_messages_who_receive
+							else R.string.infocenter_messages_new
+						),
+						style = MaterialTheme.typography.titleLarge,
+						modifier = Modifier.weight(1f)
 					)
-					if (recipientFilters.isNotEmpty()) {
-						Row(
-							modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-							horizontalArrangement = Arrangement.spacedBy(8.dp)
-						) {
-							recipientFilters.forEach { filter ->
-								var expanded by remember(filter.type) { mutableStateOf(false) }
-								val selected = selectedRecipientFilters[filter.type]
-								ExposedDropdownMenuBox(
-									expanded = expanded,
-									onExpandedChange = { expanded = it }
-								) {
-									OutlinedTextField(
-										value = selected?.name
-											?: filter.subFilterName?.takeIf { it.isNotBlank() }
-											?: filter.type.lowercase().replaceFirstChar { it.uppercase() },
-										onValueChange = {},
-										readOnly = true,
-										singleLine = true,
-										label = { Text(filter.type.lowercase().replaceFirstChar { it.uppercase() }) },
-										modifier = Modifier.menuAnchor().widthIn(max = 180.dp)
+					if (step == 0) {
+						TextButton(onClick = onDismiss) {
+							Text(stringResource(R.string.all_cancel))
+						}
+					}
+				}
+				HorizontalDivider()
+
+				if (step == 0) {
+					Column(
+						modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+						verticalArrangement = Arrangement.spacedBy(8.dp)
+					) {
+						if (recipientOptions.size > 1) {
+							Row(
+								modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+								horizontalArrangement = Arrangement.spacedBy(8.dp)
+							) {
+								recipientOptions.forEach { option ->
+									FilterChip(
+										selected = option == selectedOption,
+										onClick = { onOptionSelected(option) },
+										label = { Text(MessageRecipientOptions.label(option)) }
 									)
-									DropdownMenu(
-										expanded = expanded,
-										onDismissRequest = { expanded = false }
-									) {
-										DropdownMenuItem(
-											text = { Text(stringResource(R.string.all_all)) },
-											onClick = {
-												expanded = false
-												onRecipientFilterSelected(filter.type, null)
-											}
-										)
-										filter.items.forEach { item ->
-											DropdownMenuItem(
-												text = { Text(item.name) },
-												onClick = {
-													expanded = false
-													onRecipientFilterSelected(filter.type, item)
-												}
-											)
-										}
-									}
 								}
 							}
 						}
-					}
-					if (recipientItems.isEmpty()) {
-						Text(
-							text = stringResource(R.string.infocenter_messages_no_recipients),
-							style = MaterialTheme.typography.bodyMedium
+						OutlinedTextField(
+							value = recipientSearch,
+							onValueChange = { recipientSearch = it },
+							label = { Text(stringResource(R.string.infocenter_messages_search_recipients)) },
+							singleLine = true,
+							modifier = Modifier.fillMaxWidth()
 						)
-					} else {
-						LazyColumn(modifier = Modifier.heightIn(max = 300.dp)) {
-							items(recipientRows, key = { (section, item) -> item?.key ?: "section:$section" }) { (section, item) ->
-								if (item == null) {
-									Text(
-										text = MessageRecipientOptions.SectionTypes.label(section.orEmpty()),
-										style = MaterialTheme.typography.labelLarge,
-										color = MaterialTheme.colorScheme.primary,
-										modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
-									)
-								} else {
-									Row(
-										modifier = Modifier
-											.fillMaxWidth()
-											.clickable {
-												selectedKeys = if (item.key in selectedKeys) selectedKeys - item.key else selectedKeys + item.key
-											},
-										verticalAlignment = Alignment.CenterVertically
+						if (recipientFilters.isNotEmpty()) {
+							Row(
+								modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+								horizontalArrangement = Arrangement.spacedBy(8.dp)
+							) {
+								recipientFilters.forEach { filter ->
+									var expanded by remember(filter.type) { mutableStateOf(false) }
+									val selected = selectedRecipientFilters[filter.type]
+									ExposedDropdownMenuBox(
+										expanded = expanded,
+										onExpandedChange = { expanded = it }
 									) {
-										Checkbox(
-											checked = item.key in selectedKeys,
-											onCheckedChange = null
+										OutlinedTextField(
+											value = selected?.name
+												?: filter.subFilterName?.takeIf { it.isNotBlank() }
+												?: filter.type.lowercase().replaceFirstChar { it.uppercase() },
+											onValueChange = {},
+											readOnly = true,
+											singleLine = true,
+											label = { Text(filter.type.lowercase().replaceFirstChar { it.uppercase() }) },
+											modifier = Modifier.menuAnchor().widthIn(max = 180.dp)
 										)
-										Column(modifier = Modifier.padding(vertical = 4.dp)) {
-											Text(
-												text = item.displayName,
-												style = MaterialTheme.typography.bodyMedium
+										DropdownMenu(
+											expanded = expanded,
+											onDismissRequest = { expanded = false }
+										) {
+											DropdownMenuItem(
+												text = { Text(stringResource(R.string.all_all)) },
+												onClick = {
+													expanded = false
+													onRecipientFilterSelected(filter.type, null)
+												}
 											)
-											val details = listOfNotNull(
-												item.subtitle?.takeIf { it.isNotBlank() },
-												item.tags.joinToString(", ").ifBlank { null }
-											).joinToString(" · ")
-											if (details.isNotBlank()) {
-												Text(
-													text = details,
-													style = MaterialTheme.typography.bodySmall,
-													color = MaterialTheme.colorScheme.onSurfaceVariant
+											filter.items.forEach { item ->
+												DropdownMenuItem(
+													text = { Text(item.name) },
+													onClick = {
+														expanded = false
+														onRecipientFilterSelected(filter.type, item)
+													}
 												)
 											}
 										}
@@ -635,156 +642,218 @@ private fun ComposeMessageDialog(
 							}
 						}
 					}
-				}
-			},
-			confirmButton = {
-				TextButton(onClick = { showRecipientPicker = false }) {
-					Text(stringResource(R.string.all_ok))
-				}
-			}
-		)
-	} else {
-		AlertDialog(
-			onDismissRequest = onDismiss,
-			title = { Text(stringResource(R.string.infocenter_messages_new)) },
-			text = {
-				Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-					if (recipientOptions.size > 1) {
-						Row(
-							modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-							horizontalArrangement = Arrangement.spacedBy(8.dp)
-						) {
-							recipientOptions.forEach { option ->
-								FilterChip(
-									selected = option == selectedOption,
-									onClick = { onOptionSelected(option) },
-									label = { Text(MessageRecipientOptions.label(option)) }
-								)
+					Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+						if (recipientRows.isEmpty()) {
+							Text(
+								text = stringResource(R.string.infocenter_messages_no_recipients),
+								style = MaterialTheme.typography.bodyMedium,
+								color = MaterialTheme.colorScheme.onSurfaceVariant,
+								modifier = Modifier.padding(16.dp)
+							)
+						} else {
+							LazyColumn(
+								modifier = Modifier.fillMaxSize(),
+								contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+							) {
+								items(recipientRows, key = { (section, item) -> item?.key ?: "section:$section" }) { (section, item) ->
+									if (item == null) {
+										Text(
+											text = MessageRecipientOptions.SectionTypes.label(section.orEmpty()),
+											style = MaterialTheme.typography.labelLarge,
+											color = MaterialTheme.colorScheme.primary,
+											modifier = Modifier.padding(top = 12.dp, bottom = 4.dp, start = 8.dp)
+										)
+									} else {
+										Row(
+											modifier = Modifier
+												.fillMaxWidth()
+												.clickable {
+													selectedKeys = if (item.key in selectedKeys) selectedKeys - item.key else selectedKeys + item.key
+												}
+												.padding(vertical = 8.dp, horizontal = 8.dp),
+											verticalAlignment = Alignment.CenterVertically
+										) {
+											Checkbox(
+												checked = item.key in selectedKeys,
+												onCheckedChange = null
+											)
+											Column(modifier = Modifier.padding(start = 8.dp)) {
+												Text(
+													text = item.displayName,
+													style = MaterialTheme.typography.bodyLarge
+												)
+												val details = listOfNotNull(
+													item.subtitle?.takeIf { it.isNotBlank() },
+													item.tags.joinToString(", ").ifBlank { null }
+												).joinToString(" · ")
+												if (details.isNotBlank()) {
+													Text(
+														text = details,
+														style = MaterialTheme.typography.bodySmall,
+														color = MaterialTheme.colorScheme.onSurfaceVariant
+													)
+												}
+											}
+										}
+									}
+								}
 							}
 						}
 					}
-					FilledTonalButton(
-						onClick = { showRecipientPicker = true },
-						modifier = Modifier.fillMaxWidth()
+					HorizontalDivider()
+					Row(
+						modifier = Modifier.fillMaxWidth().padding(16.dp),
+						verticalAlignment = Alignment.CenterVertically,
+						horizontalArrangement = Arrangement.SpaceBetween
 					) {
-						Text(stringResource(R.string.infocenter_messages_select_teachers, selectedKeys.size))
-					}
-					Text(
-						text = if (selectedSummary.isBlank())
-							stringResource(R.string.infocenter_messages_selected_teachers_none)
-						else
-							stringResource(R.string.infocenter_messages_selected_teachers_summary, selectedSummary),
-						style = MaterialTheme.typography.bodySmall,
-						color = MaterialTheme.colorScheme.onSurfaceVariant
-					)
-
-					OutlinedTextField(
-						value = subject,
-						onValueChange = { subject = it },
-						label = { Text(stringResource(R.string.infocenter_messages_reply_subject)) },
-						singleLine = true,
-						modifier = Modifier.fillMaxWidth()
-					)
-					OutlinedTextField(
-						value = content,
-						onValueChange = { content = it },
-						label = { Text(stringResource(R.string.infocenter_messages_reply_message)) },
-						minLines = 4,
-						modifier = Modifier.fillMaxWidth()
-					)
-
-					if (selectedOption == MessageRecipientOptions.PARENTS) {
-						Row(verticalAlignment = Alignment.CenterVertically) {
-							Checkbox(
-								checked = copyToStudents,
-								onCheckedChange = { copyToStudents = it }
-							)
-							Text(stringResource(R.string.infocenter_messages_copy_to_students))
+						Text(
+							text = stringResource(R.string.infocenter_messages_select_teachers, selectedKeys.size),
+							style = MaterialTheme.typography.bodyMedium
+						)
+						FilledTonalButton(
+							onClick = { step = 1 },
+							enabled = selectedIds.isNotEmpty()
+						) {
+							Text(stringResource(R.string.infocenter_messages_continue))
 						}
 					}
-					if (permissions.canForbidReplies) {
-						Row(verticalAlignment = Alignment.CenterVertically) {
-							Checkbox(
-								checked = forbidReplies,
-								onCheckedChange = { forbidReplies = it }
-							)
-							Text(stringResource(R.string.infocenter_messages_forbid_replies))
-						}
-					}
-					if (permissions.allowRequestReadConfirmation) {
-						Row(verticalAlignment = Alignment.CenterVertically) {
-							Checkbox(
-								checked = requestReadConfirmation,
-								onCheckedChange = { requestReadConfirmation = it }
-							)
-							Text(stringResource(R.string.infocenter_messages_request_read_confirmation))
-						}
-					}
-					TextButton(
-						onClick = { pickFiles.launch(arrayOf("*/*")) },
-						enabled = attachments.size < permissions.maxFileCount
+				} else {
+					Column(
+						modifier = Modifier
+							.weight(1f)
+							.fillMaxWidth()
+							.verticalScroll(rememberScrollState())
+							.padding(horizontal = 16.dp, vertical = 12.dp),
+						verticalArrangement = Arrangement.spacedBy(12.dp)
 					) {
-						Text(stringResource(R.string.infocenter_messages_attach_files))
-					}
-					attachments.forEachIndexed { index, file ->
 						Row(
-							modifier = Modifier.fillMaxWidth(),
+							modifier = Modifier.fillMaxWidth().clickable { step = 0 }.padding(vertical = 4.dp),
 							verticalAlignment = Alignment.CenterVertically
 						) {
-							Text(file.fileName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-							IconButton(onClick = { attachments = attachments.filterIndexed { i, _ -> i != index } }) {
-								Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.all_delete))
+							Column(modifier = Modifier.weight(1f)) {
+								Text(
+									text = stringResource(R.string.infocenter_messages_to),
+									style = MaterialTheme.typography.labelMedium,
+									color = MaterialTheme.colorScheme.onSurfaceVariant
+								)
+								Text(
+									text = selectedSummary.ifBlank { stringResource(R.string.infocenter_messages_selected_teachers_none) },
+									style = MaterialTheme.typography.bodyMedium,
+									maxLines = 3,
+									overflow = TextOverflow.Ellipsis
+								)
+							}
+							TextButton(onClick = { step = 0 }) {
+								Text(stringResource(R.string.infocenter_messages_change))
+							}
+						}
+						HorizontalDivider()
+						OutlinedTextField(
+							value = subject,
+							onValueChange = { subject = it },
+							label = { Text(stringResource(R.string.infocenter_messages_reply_subject)) },
+							singleLine = true,
+							modifier = Modifier.fillMaxWidth()
+						)
+						OutlinedTextField(
+							value = content,
+							onValueChange = { content = it },
+							label = { Text(stringResource(R.string.infocenter_messages_reply_message)) },
+							minLines = 6,
+							modifier = Modifier.fillMaxWidth()
+						)
+						if (selectedOption == MessageRecipientOptions.PARENTS) {
+							Row(verticalAlignment = Alignment.CenterVertically) {
+								Checkbox(
+									checked = copyToStudents,
+									onCheckedChange = { copyToStudents = it }
+								)
+								Text(stringResource(R.string.infocenter_messages_copy_to_students))
+							}
+						}
+						if (permissions.canForbidReplies) {
+							Row(verticalAlignment = Alignment.CenterVertically) {
+								Checkbox(
+									checked = forbidReplies,
+									onCheckedChange = { forbidReplies = it }
+								)
+								Text(stringResource(R.string.infocenter_messages_forbid_replies))
+							}
+						}
+						if (permissions.allowRequestReadConfirmation) {
+							Row(verticalAlignment = Alignment.CenterVertically) {
+								Checkbox(
+									checked = requestReadConfirmation,
+									onCheckedChange = { requestReadConfirmation = it }
+								)
+								Text(stringResource(R.string.infocenter_messages_request_read_confirmation))
+							}
+						}
+						TextButton(
+							onClick = { pickFiles.launch(arrayOf("*/*")) },
+							enabled = attachments.size < permissions.maxFileCount
+						) {
+							Text(stringResource(R.string.infocenter_messages_attach_files))
+						}
+						attachments.forEachIndexed { index, file ->
+							Row(
+								modifier = Modifier.fillMaxWidth(),
+								verticalAlignment = Alignment.CenterVertically
+							) {
+								Text(file.fileName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+								IconButton(onClick = { attachments = attachments.filterIndexed { i, _ -> i != index } }) {
+									Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.all_delete))
+								}
 							}
 						}
 					}
-				}
-			},
-			confirmButton = {
-				TextButton(
-					onClick = {
-						onSend(
-							subject.trim(),
-							content.trim(),
-							selectedIds,
-							forbidReplies,
-							requestReadConfirmation,
-							attachments,
-							selectedOption,
-							selectedGroupIds,
-							if (selectedOption == MessageRecipientOptions.PARENTS) copyToStudents else null,
-						)
-					},
-					enabled = subject.isNotBlank() && content.isNotBlank() && selectedIds.isNotEmpty()
-				) {
-					Text(stringResource(R.string.infocenter_messages_send))
-				}
-			},
-			dismissButton = {
-				Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-					TextButton(
-						onClick = {
-							onSaveDraft(
-								subject.trim(),
-								content.trim(),
-								selectedIds,
-								forbidReplies,
-								requestReadConfirmation,
-								attachments,
-								selectedOption,
-								selectedGroupIds,
-								if (selectedOption == MessageRecipientOptions.PARENTS) copyToStudents else null,
-							)
-						},
-						enabled = subject.isNotBlank() || content.isNotBlank() || selectedIds.isNotEmpty()
+					HorizontalDivider()
+					Row(
+						modifier = Modifier.fillMaxWidth().padding(16.dp),
+						horizontalArrangement = Arrangement.spacedBy(8.dp),
+						verticalAlignment = Alignment.CenterVertically
 					) {
-						Text(stringResource(R.string.infocenter_messages_save_draft))
-					}
-					TextButton(onClick = onDismiss) {
-						Text(stringResource(R.string.all_cancel))
+						OutlinedButton(
+							onClick = {
+								onSaveDraft(
+									subject.trim(),
+									content.trim(),
+									selectedIds,
+									forbidReplies,
+									requestReadConfirmation,
+									attachments,
+									selectedOption,
+									selectedGroupIds,
+									if (selectedOption == MessageRecipientOptions.PARENTS) copyToStudents else null,
+								)
+							},
+							enabled = subject.isNotBlank() || content.isNotBlank() || selectedIds.isNotEmpty()
+						) {
+							Text(stringResource(R.string.infocenter_messages_save_draft))
+						}
+						FilledTonalButton(
+							onClick = {
+								onSend(
+									subject.trim(),
+									content.trim(),
+									selectedIds,
+									forbidReplies,
+									requestReadConfirmation,
+									attachments,
+									selectedOption,
+									selectedGroupIds,
+									if (selectedOption == MessageRecipientOptions.PARENTS) copyToStudents else null,
+								)
+							},
+							enabled = subject.isNotBlank() && content.isNotBlank() && selectedIds.isNotEmpty(),
+							modifier = Modifier.weight(1f)
+						) {
+							Text(stringResource(R.string.infocenter_messages_send))
+						}
 					}
 				}
 			}
-		)
+		}
 	}
 }
 

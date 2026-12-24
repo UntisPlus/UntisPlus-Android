@@ -251,7 +251,6 @@ fun TimetableDrawer(
 				DrawerItems(
 					disableTypeSelection = displayedElement == null || isBookmarkSelected,
 					displayedElement = displayedElement,
-					showTeacherAbsences = viewModel.teacherAbsencesAvailable,
 					showTeacherAbsencesLocal = true,
 					showClassTools = viewModel.showClassTools,
 					showParentsDay = viewModel.parentsDayAvailable,

@@ -23,7 +23,6 @@ import com.deelabs.untisplus.ui.navigation.AppRoutes
 fun DrawerItems(
 	disableTypeSelection: Boolean = false,
 	displayedElement: PeriodElement? = null,
-	showTeacherAbsences: Boolean = false,
 	showTeacherAbsencesLocal: Boolean = false,
 	showClassTools: Boolean = false,
 	showParentsDay: Boolean = false,
@@ -118,15 +117,6 @@ fun DrawerItems(
 					icon = painterResource(id = R.drawable.all_classes),
 					label = stringResource(id = R.string.activity_title_class_register),
 					route = AppRoutes.ClassRegister
-				)
-			)
-		}
-		if (showTeacherAbsences) {
-			add(
-				NavItemNavigation(
-					icon = painterResource(id = R.drawable.all_absences),
-					label = stringResource(id = R.string.activity_title_teacher_absences),
-					route = AppRoutes.TeacherAbsences
 				)
 			)
 		}

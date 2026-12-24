@@ -14,7 +14,6 @@ import com.deelabs.untisplus.data.repository.ChildSelectionRepository
 import com.deelabs.untisplus.data.repository.CustomLink
 import com.deelabs.untisplus.data.repository.CustomLinksRepository
 import com.deelabs.untisplus.data.repository.MasterDataRepository
-import com.deelabs.untisplus.data.repository.ProxyRepository
 import com.deelabs.untisplus.data.repository.SubstitutionPlanningRepository
 import com.deelabs.untisplus.data.repository.UserRepository
 import com.deelabs.untisplus.data.repository.UserSettingsRepository
@@ -30,7 +29,6 @@ class TimetableDrawerViewModel constructor(
 	private val userSettingsRepository: UserSettingsRepository,
 	private val navigator: AppNavigator,
 	private val masterDataRepository: MasterDataRepository,
-	private val proxyRepository: ProxyRepository,
 	private val customLinksRepository: CustomLinksRepository,
 	private val userRepository: UserRepository,
 	private val childSelectionRepository: ChildSelectionRepository,
@@ -40,9 +38,6 @@ class TimetableDrawerViewModel constructor(
 		private set
 
 	/** Only proxies answering `/me` expose the teacher-absences report tab. */
-	var teacherAbsencesAvailable by mutableStateOf(false)
-		private set
-
 	/**
 	 * Substitution requests are shown only when the school's planning module
 	 * actually returned requests for this account.
@@ -106,11 +101,6 @@ class TimetableDrawerViewModel constructor(
 				it.themeColor
 				_bookmarks.value = it.bookmarksList
 				_showPersonalTimetable.value = !isParent || it.hasTimetablePersonalTimetable()
-			}
-		}
-		viewModelScope.launch {
-			proxyRepository.teacherAbsencesSupported.collect {
-				teacherAbsencesAvailable = !isStudentLike && it && proxyRepository.canUseTeacherAbsences
 			}
 		}
 		viewModelScope.launch {

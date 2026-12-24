@@ -81,7 +81,6 @@ val viewModelModule = module {
 			userSettingsRepository = get(),
 			navigator = get(),
 			masterDataRepository = get(),
-			proxyRepository = get(),
 			customLinksRepository = get(),
 			userRepository = get(),
 			childSelectionRepository = get(),

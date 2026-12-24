@@ -37,18 +37,6 @@ fun SettingsCategoryTimetable(navController: NavController, viewModel: SettingsS
 	)
 
 	Preference(
-		title = { Text(stringResource(R.string.preference_timetable_hidden_subjects)) },
-		summary = { Text(stringResource(R.string.preference_timetable_hidden_subjects_desc)) },
-		onClick = { navController.navigate(AppRoutes.Settings.HiddenSubjects) },
-		leadingContent = {
-			Icon(
-				painter = painterResource(id = R.drawable.all_subject),
-				contentDescription = null
-			)
-		}
-	)
-
-	Preference(
 		title = { Text(stringResource(R.string.preference_timetable_imported_calendars_manage)) },
 		summary = { Text(stringResource(R.string.preference_timetable_imported_calendars_manage_desc)) },
 		onClick = { navController.navigate(AppRoutes.Settings.ImportedCalendars) },

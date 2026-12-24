@@ -424,7 +424,7 @@ private fun AnalyticsOptions.filteredTargets(
 	val term = query.trim()
 	return targets
 		.filter { mode.matches(it) }
-		.filter { allowedClassIds.isEmpty() || it.id == null || it.id in allowedClassIds || mode != AnalyticsReportMode.CLASS }
+		.filter { mode != AnalyticsReportMode.CLASS || allowedClassIds.isEmpty() || it.id in allowedClassIds }
 		.filter {
 			term.isBlank() ||
 				it.name.contains(term, ignoreCase = true) ||

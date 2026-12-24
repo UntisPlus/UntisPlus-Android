@@ -39,7 +39,10 @@ fun TeacherAbsencesLocal(
 ) {
 	val state by viewModel.state.collectAsStateWithLifecycle()
 	val masterDataRepository: MasterDataRepository = koinInject()
-	val allowedClassIds by masterDataRepository.personalClassIds.collectAsStateWithLifecycle()
+	val personalClassIds by masterDataRepository.personalClassIds.collectAsStateWithLifecycle()
+	val allowedClassIds = remember(personalClassIds, masterDataRepository.userData) {
+		personalClassIds + masterDataRepository.userData?.user?.userData?.klassenIds.orEmpty()
+	}
 	var pickingFrom by remember { mutableStateOf(false) }
 	var pickingTo by remember { mutableStateOf(false) }
 

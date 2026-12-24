@@ -104,8 +104,9 @@ fun ElementPickerDialogFullscreen(
 		when (selectedType) {
 			ElementType.CLASS -> {
 				val classes = masterDataRepository.allClasses.value
+				val studentClassIds = personalClassIds + masterDataRepository.userData?.user?.userData?.klassenIds.orEmpty()
 				val allowed = if (isStudentLike)
-					classes.filter { it.id in personalClassIds }
+					classes.filter { it.id in studentClassIds }
 				else classes
 				items.putAll(allowed.associateWith { false })
 			}
@@ -303,8 +304,9 @@ fun ElementPickerDialog(
 		when (selectedType) {
 			ElementType.CLASS -> {
 				val classes = masterDataRepository.allClasses.value
+				val studentClassIds = personalClassIds + masterDataRepository.userData?.user?.userData?.klassenIds.orEmpty()
 				val allowed = if (isStudentLike)
-					classes.filter { it.id in personalClassIds }
+					classes.filter { it.id in studentClassIds }
 				else classes
 				items.putAll(allowed.associateWith { false })
 			}

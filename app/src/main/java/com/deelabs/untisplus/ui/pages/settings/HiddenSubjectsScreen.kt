@@ -45,7 +45,7 @@ fun HiddenSubjectsScreen(
 	val allSubjects by viewModel.masterDataRepository.allSubjects.collectAsStateWithLifecycle()
 	val personalSubjectIds by viewModel.masterDataRepository.personalSubjectIds.collectAsStateWithLifecycle()
 	val subjects = remember(allSubjects, personalSubjectIds) {
-		if (personalSubjectIds.isNotEmpty()) allSubjects.filter { it.id in personalSubjectIds } else allSubjects
+		allSubjects.filter { it.id in personalSubjectIds }
 	}
 	var search by remember { mutableStateOf("") }
 	val visibleSubjects = remember(subjects, search) {

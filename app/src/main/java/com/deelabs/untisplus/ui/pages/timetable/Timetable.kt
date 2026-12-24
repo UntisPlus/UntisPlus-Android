@@ -103,6 +103,12 @@ fun Timetable(
 		viewModel.masterDataRepository.userData?.absenceReasons.orEmpty()
 			.associate { it.id to it.longName.ifBlank { it.name } }
 	}
+	val absenceReasons = remember(absences, absenceReasonNames) {
+		absences.mapNotNull { absence ->
+			val reason = absence.absenceReason.trim().ifBlank { absenceReasonNames[absence.absenceReasonId].orEmpty() }.trim()
+			if (reason.isEmpty()) null else absence.startDateTime.toJavaLocalDateTime().toLocalDate() to reason
+		}.toMap()
+	}
 	val lastRefresh by viewModel.lastRefresh.collectAsStateWithLifecycle()
 	val weekViewColorScheme by viewModel.weekViewColorScheme.collectAsStateWithLifecycle()
 	val weekViewScale by viewModel.weekViewScale.collectAsStateWithLifecycle()
@@ -341,6 +347,7 @@ fun Timetable(
 						WeekViewCompose(
 							events = displayedEvents,
 							holidays = holidays,
+							absenceReasons = absenceReasons,
 							numDays = displayDays,
 							loading = if (viewModel.loading) true else null,
 							weekLogicService = viewModel.weekLogicService,

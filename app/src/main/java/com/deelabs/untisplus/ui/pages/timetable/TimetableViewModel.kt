@@ -513,10 +513,12 @@ class TimetableViewModel constructor(
 	}
 
 	private fun emitEvents(events: Map<LocalDate, List<Event<TimetableItem>>>) {
-		if (requestedElement == null) {
+		if (requestedElement == null || requestedElement == _personalElement.value) {
 			val periodItems = events.values.flatten().mapNotNull { it.data as? PeriodItem }
+			val userData = currentUser.userData
+			val ownClassIds = if (userData.elemType == ElementType.STUDENT) userData.klassenIds.toSet() else emptySet()
 			masterDataRepository.setPersonalTimetableElements(
-				classIds = periodItems.flatMap { it.classes }.map { it.id }.toSet(),
+				classIds = periodItems.flatMap { it.classes }.map { it.id }.toSet() + ownClassIds,
 				subjectIds = periodItems.flatMap { it.subjects }.map { it.id }.toSet(),
 			)
 		}

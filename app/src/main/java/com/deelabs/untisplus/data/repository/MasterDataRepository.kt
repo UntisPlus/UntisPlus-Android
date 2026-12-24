@@ -18,6 +18,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -76,8 +77,8 @@ class UntisMasterDataRepository constructor(
 	override val personalSubjectIds: StateFlow<Set<Long>> = _personalSubjectIds
 
 	override fun setPersonalTimetableElements(classIds: Set<Long>, subjectIds: Set<Long>) {
-		_personalClassIds.value = classIds
-		_personalSubjectIds.value = subjectIds
+		_personalClassIds.update { it + classIds }
+		_personalSubjectIds.update { it + subjectIds }
 	}
 
 	private val _allClasses = MutableStateFlow<Map<Long, KlasseEntity>>(emptyMap())

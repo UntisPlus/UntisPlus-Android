@@ -9,7 +9,7 @@ class UntisRestApiException(
 	override val message: String? = null
 ) : Throwable(message) {
 	constructor(errorResponse: ErrorResponse) : this(
-		errorCode = errorResponse.errorCode?.value,
+		errorCode = errorResponse.errorCode,
 		requestId = errorResponse.requestId?.toString(),
 		traceId = errorResponse.traceId,
 		message = errorResponse.errorMessage

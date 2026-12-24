@@ -319,18 +319,17 @@ class InfoCenterViewModel constructor(
 		viewModelScope.launch {
 			val option = _recipientOption.value
 			val activeFilters = activeRecipientFilters()
-			val items = if (activeFilters.isNotEmpty()) {
+			val isCustomRoles = option == MessageRecipientOptions.CUSTOM || option in MessageRecipientOptions.colleagueOptions
+			val items = if (isCustomRoles) {
+				getMessages.filterAndSearchRecipients(option, activeFilters, searchText)
+			} else if (activeFilters.isNotEmpty()) {
 				getMessages.filterAndSearchRecipients(option, activeFilters, searchText)
 			} else if (searchText.isBlank()) {
 				getMessages.getRecipients(option)
 			} else {
-				getMessages.searchRecipients(option, searchText).ifEmpty {
-					getMessages.filterAndSearchRecipients(option, emptyList(), searchText)
-				}
+				getMessages.searchRecipients(option, searchText)
 			}
-			if (items.isNotEmpty() || searchText.isBlank() || activeFilters.isNotEmpty()) {
-				_recipientItems.value = items
-			}
+			_recipientItems.value = items
 		}
 	}
 

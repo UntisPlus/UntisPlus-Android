@@ -205,7 +205,8 @@ class DefaultMessagesApiFactory constructor(
 				handleResponseExceptionWithRequest { exception, request ->
 					val clientException = exception as? ClientRequestException ?: return@handleResponseExceptionWithRequest
 					val exceptionResponse = clientException.response
-					val errorResponse = exceptionResponse.body<ErrorResponse>()
+					val errorResponse = runCatching { exceptionResponse.body<ErrorResponse>() }
+						.getOrDefault(ErrorResponse(errorMessage = exception.message))
 					throw UntisRestApiException(errorResponse)
 				}
 			}
@@ -249,7 +250,9 @@ class DefaultUserApiFactory constructor(
 			it.HttpResponseValidator {
 				handleResponseExceptionWithRequest { exception, request ->
 					val clientException = exception as? ClientRequestException ?: return@handleResponseExceptionWithRequest
-					throw UntisRestApiException(clientException.response.body<ErrorResponse>())
+					val errorResponse = runCatching { clientException.response.body<ErrorResponse>() }
+						.getOrDefault(ErrorResponse(errorMessage = clientException.message))
+					throw UntisRestApiException(errorResponse)
 				}
 			}
 		}

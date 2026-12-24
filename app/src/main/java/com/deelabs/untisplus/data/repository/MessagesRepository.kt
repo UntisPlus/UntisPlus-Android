@@ -203,6 +203,11 @@ class UntisMessagesRepository constructor(
 	override suspend fun getRecipientOptions(): List<String> = getMessagesPermissions().recipientOptions
 
 	override suspend fun getRecipients(option: String): List<MessageRecipientItem> {
+		// Official CUSTOM/STAFF routes do not support GET view/v1/messages/recipients/{option}
+		// (server returns 403 FORBIDDEN); they use the v2 filter endpoint instead.
+		if (option == MessageRecipientOptions.CUSTOM || option in MessageRecipientOptions.colleagueOptions) {
+			return filterAndSearchRecipients(option, emptyList(), "")
+		}
 		if (option == MessageRecipientOptions.TEACHER) {
 			val groups = runCatching { getRecipientGroups() }.getOrDefault(emptyList())
 			if (groups.isNotEmpty()) {

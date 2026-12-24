@@ -450,7 +450,7 @@ class TimetableViewModel constructor(
 	) {
 		val studentId = absenceStudentId()
 		if (studentId == null) {
-			_absences.value = emptyList()
+			// Keep the previous absences so the overlay doesn't flash away on refresh.
 			return
 		}
 		val endDate = startDate.plusDays((maxOf(numDays.value, 7) - 1).toLong())
@@ -513,15 +513,13 @@ class TimetableViewModel constructor(
 	}
 
 	private fun emitEvents(events: Map<LocalDate, List<Event<TimetableItem>>>) {
-		if (requestedElement == null || requestedElement == _personalElement.value) {
-			val periodItems = events.values.flatten().mapNotNull { it.data as? PeriodItem }
-			val userData = currentUser.userData
-			val ownClassIds = if (userData.elemType == ElementType.STUDENT) userData.klassenIds.toSet() else emptySet()
-			masterDataRepository.setPersonalTimetableElements(
-				classIds = periodItems.flatMap { it.classes }.map { it.id }.toSet() + ownClassIds,
-				subjectIds = periodItems.flatMap { it.subjects }.map { it.id }.toSet(),
-			)
-		}
+		val periodItems = events.values.flatten().mapNotNull { it.data as? PeriodItem }
+		val userData = currentUser.userData
+		val ownClassIds = if (userData.elemType == ElementType.STUDENT) userData.klassenIds.toSet() else emptySet()
+		masterDataRepository.setPersonalTimetableElements(
+			classIds = periodItems.flatMap { it.classes }.map { it.id }.toSet() + ownClassIds,
+			subjectIds = periodItems.flatMap { it.subjects }.map { it.id }.toSet(),
+		)
 		_events.update {
 			val newEvents = it.toMutableMap()
 			events.forEach { (date, events) ->

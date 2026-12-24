@@ -205,6 +205,7 @@ internal fun ReportSetup(
 	onRetryOptions: () -> Unit,
 	showStudentMode: Boolean = false,
 	showDataSource: Boolean = true,
+	allowedClassIds: Set<Long> = emptySet(),
 ) {
 	when {
 		loadingOptions -> {
@@ -228,7 +229,7 @@ internal fun ReportSetup(
 			)
 			Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
 				AnalyticsReportMode.entries
-					.filter { mode -> (showStudentMode || mode != AnalyticsReportMode.STUDENT) && options.filteredTargets(mode, "").isNotEmpty() }
+					.filter { mode -> (showStudentMode || mode != AnalyticsReportMode.STUDENT) && options.filteredTargets(mode, "", allowedClassIds).isNotEmpty() }
 					.forEach { mode ->
 					FilterChip(
 						selected = selectedMode == mode,
@@ -241,7 +242,7 @@ internal fun ReportSetup(
 
 			if (selectedMode == null) return
 
-			val targets = options.filteredTargets(selectedMode, searchQuery)
+			val targets = options.filteredTargets(selectedMode, searchQuery, allowedClassIds)
 			Text(
 				text = stringResource(R.string.teacher_absences_select_target),
 				style = MaterialTheme.typography.titleMedium
@@ -418,10 +419,12 @@ internal fun ReportSetup(
 private fun AnalyticsOptions.filteredTargets(
 	mode: AnalyticsReportMode,
 	query: String,
+	allowedClassIds: Set<Long> = emptySet(),
 ): List<AnalyticsTarget> {
 	val term = query.trim()
 	return targets
 		.filter { mode.matches(it) }
+		.filter { allowedClassIds.isEmpty() || it.id == null || it.id in allowedClassIds || mode != AnalyticsReportMode.CLASS }
 		.filter {
 			term.isBlank() ||
 				it.name.contains(term, ignoreCase = true) ||

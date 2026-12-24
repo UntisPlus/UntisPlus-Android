@@ -27,7 +27,9 @@ import com.deelabs.untisplus.R
 import com.deelabs.untisplus.ui.common.AppScaffold
 import com.deelabs.untisplus.ui.dialogs.DatePickerDialog
 import com.deelabs.untisplus.ui.functional.bottomInsets
+import com.deelabs.untisplus.data.repository.MasterDataRepository
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 /** Local-only teacher absence tracker using official-direct WebUntis data. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -36,6 +38,8 @@ fun TeacherAbsencesLocal(
 	viewModel: LocalTeacherAbsencesViewModel = koinViewModel()
 ) {
 	val state by viewModel.state.collectAsStateWithLifecycle()
+	val masterDataRepository: MasterDataRepository = koinInject()
+	val allowedClassIds by masterDataRepository.personalClassIds.collectAsStateWithLifecycle()
 	var pickingFrom by remember { mutableStateOf(false) }
 	var pickingTo by remember { mutableStateOf(false) }
 
@@ -108,6 +112,7 @@ fun TeacherAbsencesLocal(
 						onPickTo = { pickingTo = true },
 						onRun = viewModel::runReport,
 						onRetryOptions = viewModel::retryOptions,
+						allowedClassIds = allowedClassIds,
 						showStudentMode = true,
 						showDataSource = false,
 					)

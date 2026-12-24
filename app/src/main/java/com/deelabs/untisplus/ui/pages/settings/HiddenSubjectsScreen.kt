@@ -44,8 +44,10 @@ fun HiddenSubjectsScreen(
 ) {
 	val allSubjects by viewModel.masterDataRepository.allSubjects.collectAsStateWithLifecycle()
 	val personalSubjectIds by viewModel.masterDataRepository.personalSubjectIds.collectAsStateWithLifecycle()
-	val subjects = remember(allSubjects, personalSubjectIds) {
-		allSubjects.filter { it.id in personalSubjectIds }
+	val settings by viewModel.userSettingsRepository.getSettings().collectAsStateWithLifecycle(null)
+	val hidden = settings?.hiddenSubjectsList?.toSet().orEmpty()
+	val subjects = remember(allSubjects, personalSubjectIds, hidden) {
+		allSubjects.filter { it.id in personalSubjectIds || it.id in hidden }
 	}
 	var search by remember { mutableStateOf("") }
 	val visibleSubjects = remember(subjects, search) {
@@ -55,8 +57,6 @@ fun HiddenSubjectsScreen(
 				viewModel.masterDataRepository.getShortName(name).contains(q, true)
 		}
 	}
-	val settings by viewModel.userSettingsRepository.getSettings().collectAsStateWithLifecycle(null)
-	val hidden = settings?.hiddenSubjectsList?.toSet().orEmpty()
 	val scope = rememberCoroutineScope()
 
 	fun setHidden(subjectId: Long, hide: Boolean) {

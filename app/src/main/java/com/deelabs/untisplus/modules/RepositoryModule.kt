@@ -72,6 +72,8 @@ val repositoryModule = module {
 
 	single<StudentDirectoryRepository> { StudentDirectoryRepository(get(), get()) }
 
+	factory { com.deelabs.untisplus.data.repository.LocalAbsenceNotesRepository(androidContext()) }
+
 	factory { com.deelabs.untisplus.data.repository.LocalTeacherAbsencesRepository(get(), get()) }
 
 	factory<MasterDataRepository> { UntisMasterDataRepository(get(), get(), get(), getOrNull()) }

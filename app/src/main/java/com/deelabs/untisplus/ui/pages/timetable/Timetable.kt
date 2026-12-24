@@ -99,6 +99,10 @@ fun Timetable(
 	val events by viewModel.events.collectAsStateWithLifecycle()
 	val holidays by viewModel.holidays.collectAsStateWithLifecycle()
 	val absences by viewModel.absences.collectAsStateWithLifecycle()
+	val absenceReasonNames = remember(viewModel.masterDataRepository.userData) {
+		viewModel.masterDataRepository.userData?.absenceReasons.orEmpty()
+			.associate { it.id to it.longName.ifBlank { it.name } }
+	}
 	val lastRefresh by viewModel.lastRefresh.collectAsStateWithLifecycle()
 	val weekViewColorScheme by viewModel.weekViewColorScheme.collectAsStateWithLifecycle()
 	val weekViewScale by viewModel.weekViewScale.collectAsStateWithLifecycle()
@@ -325,7 +329,7 @@ fun Timetable(
 						val displayedEvents = remember(events, absences) {
 							if (absences.isEmpty()) events
 							else events.mapValues { (_, list) ->
-								list.map { event -> event.markAbsence(absences) }
+								list.map { event -> event.markAbsence(absences, absenceReasonNames) }
 							}
 						}
 
@@ -496,12 +500,17 @@ fun Timetable(
 }
 
 /** Marks a lesson as missed when it overlaps one of the given absence intervals. */
-private fun Event<TimetableItem>.markAbsence(absences: List<StudentAbsence>): Event<TimetableItem> {
+private fun Event<TimetableItem>.markAbsence(
+	absences: List<StudentAbsence>,
+	absenceReasonNames: Map<Long, String> = emptyMap(),
+): Event<TimetableItem> {
 	if (absenceReason != null) return this
 	val reason = absences.firstOrNull { absence ->
 		absence.startDateTime.toJavaLocalDateTime() < end &&
 			absence.endDateTime.toJavaLocalDateTime() > start
-	}?.absenceReason?.trim()
+	}?.let { absence ->
+		absence.absenceReason.trim().ifBlank { absenceReasonNames[absence.absenceReasonId] }
+	}?.trim()
 	return if (reason.isNullOrEmpty()) this else copy(absenceReason = reason)
 }
 

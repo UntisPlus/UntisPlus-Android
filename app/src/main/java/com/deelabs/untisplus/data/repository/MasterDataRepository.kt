@@ -70,6 +70,16 @@ class UntisMasterDataRepository constructor(
 		}
 	}
 
+	private val _personalClassIds = MutableStateFlow<Set<Long>>(emptySet())
+	private val _personalSubjectIds = MutableStateFlow<Set<Long>>(emptySet())
+	override val personalClassIds: StateFlow<Set<Long>> = _personalClassIds
+	override val personalSubjectIds: StateFlow<Set<Long>> = _personalSubjectIds
+
+	override fun setPersonalTimetableElements(classIds: Set<Long>, subjectIds: Set<Long>) {
+		_personalClassIds.value = classIds
+		_personalSubjectIds.value = subjectIds
+	}
+
 	private val _allClasses = MutableStateFlow<Map<Long, KlasseEntity>>(emptyMap())
 	override val allClasses: StateFlow<List<PeriodElement>> = _allClasses.mapToPeriodElements(scope, ElementType.CLASS)
 

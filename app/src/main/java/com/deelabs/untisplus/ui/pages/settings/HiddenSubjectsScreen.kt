@@ -17,10 +17,14 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -38,7 +42,19 @@ fun HiddenSubjectsScreen(
 	navController: NavHostController,
 	viewModel: HiddenSubjectsViewModel = koinViewModel(),
 ) {
-	val subjects by viewModel.masterDataRepository.allSubjects.collectAsStateWithLifecycle()
+	val allSubjects by viewModel.masterDataRepository.allSubjects.collectAsStateWithLifecycle()
+	val personalSubjectIds by viewModel.masterDataRepository.personalSubjectIds.collectAsStateWithLifecycle()
+	val subjects = remember(allSubjects, personalSubjectIds) {
+		if (personalSubjectIds.isNotEmpty()) allSubjects.filter { it.id in personalSubjectIds } else allSubjects
+	}
+	var search by remember { mutableStateOf("") }
+	val visibleSubjects = remember(subjects, search) {
+		val q = search.trim()
+		if (q.isBlank()) subjects else subjects.filter { name ->
+			viewModel.masterDataRepository.getLongName(name).contains(q, true) ||
+				viewModel.masterDataRepository.getShortName(name).contains(q, true)
+		}
+	}
 	val settings by viewModel.userSettingsRepository.getSettings().collectAsStateWithLifecycle(null)
 	val hidden = settings?.hiddenSubjectsList?.toSet().orEmpty()
 	val scope = rememberCoroutineScope()
@@ -81,14 +97,21 @@ fun HiddenSubjectsScreen(
 				modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
 				style = MaterialTheme.typography.bodyMedium
 			)
-			if (subjects.isEmpty()) {
+			OutlinedTextField(
+				value = search,
+				onValueChange = { search = it },
+				label = { Text(stringResource(R.string.infocenter_messages_search_recipients)) },
+				singleLine = true,
+				modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+			)
+			if (visibleSubjects.isEmpty()) {
 				Text(
 					stringResource(R.string.preference_timetable_hidden_subjects_empty),
 					modifier = Modifier.padding(16.dp)
 				)
 			} else {
 				LazyColumn {
-					items(subjects, key = { it.id }) { subject ->
+					items(visibleSubjects, key = { it.id }) { subject ->
 						val name = viewModel.masterDataRepository.getLongName(subject)
 						Row(
 							modifier = Modifier

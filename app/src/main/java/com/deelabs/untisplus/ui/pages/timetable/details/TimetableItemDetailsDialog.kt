@@ -667,40 +667,51 @@ private fun TimetableItemDetailsDialogPage(
 				)
 			}
 
-			// Notes for students (teacher) / Notes for staff
-			if (canReadInfo || canWriteNotesAll || canWriteNotesStaff) {
-				val notesAll = restPeriodDetail?.notesAll
-				val notesStaff = restPeriodDetail?.notesStaff
-				@Composable
-				fun noteItem(label: String, value: String?, key: String, canWrite: Boolean) {
-					ListItem(
-						modifier = Modifier.fillMaxWidth().clickable {
-							if (canWrite) {
-								noteEditText = value.orEmpty()
-								noteEditDialog = key
-							}
-						},
-						headlineContent = { Text(label) },
-						supportingContent = {
-							Text(
-								if (value.isNullOrBlank())
-									if (canWrite) stringResource(R.string.all_hint_tap_to_edit)
-									else stringResource(R.string.all_lessontopic_none)
-								else value
-							)
-						},
-						leadingContent = {
-							Icon(
-								painter = painterResource(id = R.drawable.all_lessontopic),
-								contentDescription = label,
-								tint = MaterialTheme.colorScheme.onSurface,
-								modifier = Modifier.padding(horizontal = 8.dp)
-							)
+			// Notes for students (only when populated) / Notes for teachers (teacher accounts only)
+			val elemType = masterDataRepository.userData?.user?.userData?.elemType
+			val isStudentLike = elemType == ElementType.STUDENT ||
+				elemType == ElementType.PARENT ||
+				elemType == ElementType.LEGAL_GUARDIAN ||
+				elemType == ElementType.APPRENTICE_REPRESENTATIVE
+			val notesAll = restPeriodDetail?.notesAll?.takeIf { it.isNotBlank() }
+			val notesStaff = restPeriodDetail?.notesStaff?.takeIf { it.isNotBlank() }
+			@Composable
+			fun noteItem(label: String, value: String?, key: String, canWrite: Boolean) {
+				ListItem(
+					modifier = Modifier.fillMaxWidth().clickable {
+						if (canWrite) {
+							noteEditText = value.orEmpty()
+							noteEditDialog = key
 						}
-					)
+					},
+					headlineContent = { Text(label) },
+					supportingContent = {
+						Text(
+							if (value.isNullOrBlank())
+								if (canWrite) stringResource(R.string.all_hint_tap_to_edit)
+								else stringResource(R.string.all_lessontopic_none)
+							else value
+						)
+					},
+					leadingContent = {
+						Icon(
+							painter = painterResource(id = R.drawable.all_lessontopic),
+							contentDescription = label,
+							tint = MaterialTheme.colorScheme.onSurface,
+							modifier = Modifier.padding(horizontal = 8.dp)
+						)
+					}
+				)
+			}
+
+
+			if (notesAll != null || (!isStudentLike && (canReadInfo || canWriteNotesAll || canWriteNotesStaff))) {
+				if (notesAll != null) {
+					noteItem(stringResource(R.string.period_notes_students), notesAll, "notesAll", canWriteNotesAll)
 				}
-				noteItem(stringResource(R.string.period_notes_students), notesAll, "notesAll", canWriteNotesAll)
-				noteItem(stringResource(R.string.period_notes_staff), notesStaff, "notesStaff", canWriteNotesStaff)
+				if (!isStudentLike && (notesStaff != null || (canWriteNotesStaff && canReadInfo))) {
+					noteItem(stringResource(R.string.period_notes_for_teacher), notesStaff, "notesStaff", canWriteNotesStaff)
+				}
 			}
 
 			// School-configured platform integrations (e.g. Microsoft Teams)

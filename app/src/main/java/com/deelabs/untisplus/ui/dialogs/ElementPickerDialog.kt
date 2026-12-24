@@ -87,6 +87,12 @@ fun ElementPickerDialogFullscreen(
 	var search by remember { mutableStateOf("") }
 	var studentsLoading by remember { mutableStateOf(false) }
 	val studentElements by masterDataRepository.allStudents.collectAsStateWithLifecycle()
+	val personalClassIds by masterDataRepository.personalClassIds.collectAsStateWithLifecycle()
+	val isStudentLike = masterDataRepository.userData?.user?.userData?.elemType?.let {
+		it == com.deelabs.untisplus.api.model.untis.enumeration.ElementType.STUDENT ||
+			it == com.deelabs.untisplus.api.model.untis.enumeration.ElementType.PARENT ||
+			it == com.deelabs.untisplus.api.model.untis.enumeration.ElementType.LEGAL_GUARDIAN
+	} == true
 	val userSettingsRepository: UserSettingsRepository = koinInject()
 	val userSettings by remember(userSettingsRepository) { userSettingsRepository.getSettings() }
 		.collectAsStateWithLifecycle(com.deelabs.untisplus.data.settings.model.UserSettings.getDefaultInstance())
@@ -96,7 +102,13 @@ fun ElementPickerDialogFullscreen(
 	LaunchedEffect(selectedType) {
 		items.clear()
 		when (selectedType) {
-			ElementType.CLASS -> masterDataRepository.allClasses.value.associateWith { false }.let { items.putAll(it) }
+			ElementType.CLASS -> {
+				val classes = masterDataRepository.allClasses.value
+				val allowed = if (isStudentLike && personalClassIds.isNotEmpty())
+					classes.filter { it.id in personalClassIds }
+				else classes
+				items.putAll(allowed.associateWith { false })
+			}
 			ElementType.TEACHER -> masterDataRepository.allTeachers.value.associateWith { false }.let { items.putAll(it) }
 			ElementType.SUBJECT -> masterDataRepository.allSubjects.value.associateWith { false }.let { items.putAll(it) }
 			ElementType.ROOM -> masterDataRepository.allRooms.value.associateWith { false }.let { items.putAll(it) }
@@ -274,6 +286,12 @@ fun ElementPickerDialog(
 	var selectedType by remember { mutableStateOf(initialType) }
 	var studentsLoading by remember { mutableStateOf(false) }
 	val studentElements by masterDataRepository.allStudents.collectAsStateWithLifecycle()
+	val personalClassIds by masterDataRepository.personalClassIds.collectAsStateWithLifecycle()
+	val isStudentLike = masterDataRepository.userData?.user?.userData?.elemType?.let {
+		it == com.deelabs.untisplus.api.model.untis.enumeration.ElementType.STUDENT ||
+			it == com.deelabs.untisplus.api.model.untis.enumeration.ElementType.PARENT ||
+			it == com.deelabs.untisplus.api.model.untis.enumeration.ElementType.LEGAL_GUARDIAN
+	} == true
 	val userSettingsRepository: UserSettingsRepository = koinInject()
 	val userSettings by remember(userSettingsRepository) { userSettingsRepository.getSettings() }
 		.collectAsStateWithLifecycle(com.deelabs.untisplus.data.settings.model.UserSettings.getDefaultInstance())
@@ -283,7 +301,13 @@ fun ElementPickerDialog(
 	LaunchedEffect(selectedType) {
 		items.clear()
 		when (selectedType) {
-			ElementType.CLASS -> masterDataRepository.allClasses.value.associateWith { false }.let { items.putAll(it) }
+			ElementType.CLASS -> {
+				val classes = masterDataRepository.allClasses.value
+				val allowed = if (isStudentLike && personalClassIds.isNotEmpty())
+					classes.filter { it.id in personalClassIds }
+				else classes
+				items.putAll(allowed.associateWith { false })
+			}
 			ElementType.TEACHER -> masterDataRepository.allTeachers.value.associateWith { false }.let { items.putAll(it) }
 			ElementType.SUBJECT -> masterDataRepository.allSubjects.value.associateWith { false }.let { items.putAll(it) }
 			ElementType.ROOM -> masterDataRepository.allRooms.value.associateWith { false }.let { items.putAll(it) }

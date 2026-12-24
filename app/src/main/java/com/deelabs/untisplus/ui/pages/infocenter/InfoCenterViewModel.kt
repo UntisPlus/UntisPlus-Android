@@ -17,6 +17,7 @@ import com.deelabs.untisplus.data.repository.MessageRecipientFilter
 import com.deelabs.untisplus.data.repository.MessageRecipientFilterItem
 import com.deelabs.untisplus.data.repository.MessageRecipientItem
 import com.deelabs.untisplus.data.repository.MessageRecipientOptions
+import com.deelabs.untisplus.data.repository.LocalAbsenceNotesRepository
 import com.deelabs.untisplus.data.repository.MasterDataRepository
 import com.deelabs.untisplus.data.repository.ProxyRepository
 import com.deelabs.untisplus.data.repository.StudentDirectoryRepository
@@ -79,6 +80,7 @@ class InfoCenterViewModel constructor(
 	getOfficeHourRegistrations: GetOfficeHourRegistrationsUseCase,
 	private val proxyRepository: ProxyRepository,
 	private val studentDirectoryRepository: StudentDirectoryRepository,
+	private val localAbsenceNotesRepository: LocalAbsenceNotesRepository,
 	private val childSelectionRepository: ChildSelectionRepository,
 	private val timetableRepository: TimetableRepository,
 	private val infoCenterNotificationController: InfoCenterNotificationController,
@@ -117,8 +119,9 @@ class InfoCenterViewModel constructor(
 	val canUseHomeworkFlags: Boolean
 		get() = proxyRepository.canUseHomeworkFlags
 
+	/** Absence notes are always available locally; proxy adds optional server sync. */
 	val canUseAbsenceNotes: Boolean
-		get() = proxyRepository.canUseAbsenceNotes
+		get() = true
 
 	/**
 	 * Optimistic local overlay of homework "done" flags so the checkbox flips
@@ -135,12 +138,16 @@ class InfoCenterViewModel constructor(
 	/** Server-side values from the proxy, used when there is no local override. */
 	private val proxyHomeworkFlags = MutableStateFlow<Map<Long, Boolean>>(emptyMap())
 	private val proxyAbsenceNotes = MutableStateFlow<Map<Long, String?>>(emptyMap())
+	private val localAbsenceNotes = MutableStateFlow<Map<Long, String>>(emptyMap())
 
 	init {
 		if (isParent && childSelectionRepository.selectedChildId.value !in children.map { it.id })
 			childSelectionRepository.selectChild(children.first().id)
 
-		if (canUseHomeworkFlags || canUseAbsenceNotes) {
+		userRepository.currentUser?.id?.let { userId ->
+			localAbsenceNotes.value = localAbsenceNotesRepository.load(userId)
+		}
+		if (canUseHomeworkFlags || proxyRepository.canUseAbsenceNotes) {
 			viewModelScope.launch { loadProxyState() }
 		}
 	}
@@ -166,7 +173,7 @@ class InfoCenterViewModel constructor(
 
 	private suspend fun loadProxyState() {
 		if (canUseHomeworkFlags) loadHomeworkFlags()
-		if (canUseAbsenceNotes) loadAbsenceNotes()
+		if (proxyRepository.canUseAbsenceNotes) loadAbsenceNotes()
 	}
 
 	private suspend fun loadHomeworkFlags() {
@@ -657,8 +664,9 @@ class InfoCenterViewModel constructor(
 		if (!shouldShowAbsences) emptyFlow() else getAbsences(),
 		absenceNoteOverrides,
 		proxyAbsenceNotes,
+		localAbsenceNotes,
 		absenceUpdates
-	) { result, noteOverrides, remoteNotes, updates ->
+	) { result, noteOverrides, remoteNotes, storedLocalNotes, updates ->
 		AbsencesUiState.Success(
 			result.map { list ->
 				val merged = list
@@ -672,6 +680,8 @@ class InfoCenterViewModel constructor(
 								absence.copy(note = noteOverrides[absence.id])
 							remoteNotes.containsKey(absence.id) ->
 								absence.copy(note = remoteNotes[absence.id])
+							storedLocalNotes.containsKey(absence.id) ->
+								absence.copy(note = storedLocalNotes[absence.id])
 							else -> absence
 						}
 					}
@@ -736,11 +746,17 @@ class InfoCenterViewModel constructor(
 		}
 	}
 
-	/** Saves (or clears, when blank) an absence note via the proxy, optimistically. */
+	/** Saves (or clears, when blank) an absence note locally, and to the proxy if enabled. */
 	fun setAbsenceNote(item: StudentAbsence, note: String) {
-		if (!proxyRepository.canUseAbsenceNotes) return
 		val trimmed = note.trim()
 		absenceNoteOverrides.update { it + (item.id to trimmed.ifEmpty { null }) }
+		userRepository.currentUser?.id?.let { userId ->
+			localAbsenceNotesRepository.save(userId, item.id, trimmed)
+			localAbsenceNotes.update { current ->
+				if (trimmed.isEmpty()) current - item.id else current + (item.id to trimmed)
+			}
+		}
+		if (!proxyRepository.canUseAbsenceNotes) return
 		viewModelScope.launch {
 			runCatching { proxyRepository.setAbsenceNote(item.id, trimmed) }
 				.onSuccess { loadAbsenceNotes() }

@@ -35,6 +35,11 @@ interface MasterDataRepository {
 	val studentNames: StateFlow<Map<Long, String>>
 		get() = MutableStateFlow(emptyMap())
 
+	/** Class and subject ids observed in the user's personal timetable. */
+	val personalClassIds: StateFlow<Set<Long>> get() = MutableStateFlow(emptySet())
+	val personalSubjectIds: StateFlow<Set<Long>> get() = MutableStateFlow(emptySet())
+	fun setPersonalTimetableElements(classIds: Set<Long>, subjectIds: Set<Long>) = Unit
+
 	/** Responsible class teacher names by class id, from official `view/v1/timetable/filter`. */
 	val classTeachers: StateFlow<Map<Long, List<ClassTeacherRef>>>
 		get() = MutableStateFlow(emptyMap())

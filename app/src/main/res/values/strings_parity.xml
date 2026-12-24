@@ -75,6 +75,9 @@
 	<string name="infocenter_messages_continue">Continue</string>
 	<string name="infocenter_messages_to">To</string>
 	<string name="infocenter_messages_change">Change</string>
+	<string name="infocenter_messages_discard_title">Discard message?</string>
+	<string name="infocenter_messages_discard_message">Save this message as a draft or discard it?</string>
+	<string name="infocenter_messages_discard">Discard</string>
 	<string name="all_all">All</string>
 	<string name="period_class_register_entries">Class-register entries</string>
 	<string name="period_class_register_entries_count">%1$d entries</string>

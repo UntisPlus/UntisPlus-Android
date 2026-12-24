@@ -492,6 +492,7 @@ private fun ComposeMessageDialog(
 	var recipientSearch by remember(draftKey, selectedOption) { mutableStateOf("") }
 	var step by remember(draftKey) { mutableStateOf(if (selectedKeys.isEmpty()) 0 else 1) }
 	var showOptionChooser by remember(draftKey) { mutableStateOf(initialDraft == null) }
+	var showDiscardDialog by remember(draftKey) { mutableStateOf(false) }
 	LaunchedEffect(step, recipientSearch, selectedOption) {
 		if (step == 0) {
 			kotlinx.coroutines.delay(300)
@@ -526,8 +527,14 @@ private fun ComposeMessageDialog(
 		}
 	}
 
+	fun requestDismiss() {
+		val hasUnsentContent = subject.isNotBlank() || content.isNotBlank() ||
+			selectedIds.isNotEmpty() || attachments.isNotEmpty()
+		if (hasUnsentContent) showDiscardDialog = true else onDismiss()
+	}
+
 	androidx.compose.ui.window.Dialog(
-		onDismissRequest = onDismiss,
+		onDismissRequest = { requestDismiss() },
 		properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
 	) {
 		Surface(
@@ -540,7 +547,7 @@ private fun ComposeMessageDialog(
 					modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
 					verticalAlignment = Alignment.CenterVertically
 				) {
-					IconButton(onClick = { if (step == 1) step = 0 else onDismiss() }) {
+					IconButton(onClick = { if (step == 1) step = 0 else requestDismiss() }) {
 						if (step == 1)
 							Text("←", style = MaterialTheme.typography.titleLarge)
 						else
@@ -571,7 +578,7 @@ private fun ComposeMessageDialog(
 								Text(stringResource(R.string.infocenter_messages_change))
 							}
 						} else {
-							TextButton(onClick = onDismiss) {
+							TextButton(onClick = { showOptionChooser = false }) {
 								Text(stringResource(R.string.all_cancel))
 							}
 						}
@@ -885,7 +892,7 @@ private fun ComposeMessageDialog(
 								}
 								HorizontalDivider()
 							}
-							TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+							TextButton(onClick = { requestDismiss() }, modifier = Modifier.align(Alignment.End)) {
 								Text(stringResource(R.string.all_cancel))
 							}
 						}
@@ -893,6 +900,49 @@ private fun ComposeMessageDialog(
 				}
 			}
 		}
+	}
+
+	if (showDiscardDialog) {
+		AlertDialog(
+			onDismissRequest = { showDiscardDialog = false },
+			title = { Text(stringResource(R.string.infocenter_messages_discard_title)) },
+			text = { Text(stringResource(R.string.infocenter_messages_discard_message)) },
+			confirmButton = {
+				TextButton(
+					onClick = {
+						showDiscardDialog = false
+						onSaveDraft(
+							subject.trim(),
+							content.trim(),
+							selectedIds,
+							forbidReplies,
+							requestReadConfirmation,
+							attachments,
+							selectedOption,
+							selectedGroupIds,
+							if (selectedOption == MessageRecipientOptions.PARENTS) copyToStudents else null,
+						)
+					}
+				) {
+					Text(stringResource(R.string.infocenter_messages_save_draft))
+				}
+			},
+			dismissButton = {
+				Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+					TextButton(onClick = { showDiscardDialog = false }) {
+						Text(stringResource(R.string.all_cancel))
+					}
+					TextButton(
+						onClick = {
+							showDiscardDialog = false
+							onDismiss()
+						}
+					) {
+						Text(stringResource(R.string.infocenter_messages_discard))
+					}
+				}
+			}
+		)
 	}
 }
 

@@ -81,18 +81,13 @@ class StudentDirectoryRepository(
 					!isPlaceholder(full) -> full!!
 					else -> existing?.fullName ?: short ?: id.toString()
 				}
-				val hasDistinctShort = !isPlaceholder(short) && !short.equals(full, ignoreCase = true)
-				val hasDistinctExistingShort = existing?.shortName?.let {
-					!isPlaceholder(it) && !it.equals(existing.fullName, ignoreCase = true)
-				} == true
+				val hasShort = !isPlaceholder(short)
+				val hasExistingShort = !isPlaceholder(existing?.shortName)
 				val resolvedShort = when {
-					overwriteNames && hasDistinctShort -> short!!
-					hasDistinctExistingShort -> existing!!.shortName
-					hasDistinctShort -> short!!
-					else -> {
-						val derived = deriveShortName(resolvedFull)
-						if (derived.length >= 3) derived else resolvedFull
-					}
+					overwriteNames && hasShort -> short!!
+					hasExistingShort -> existing!!.shortName
+					hasShort -> short!!
+					else -> resolvedFull
 				}
 				names[id] = StudentDirectoryInfo(
 					id = id,
@@ -116,14 +111,16 @@ class StudentDirectoryRepository(
 			runCatching { api.getStudents2017(user.jsonRpcApiUrlString, user.user, user.key) }
 				.onSuccess { response ->
 					response.result?.students.orEmpty().forEach { student ->
-						val full = listOfNotNull(student.firstName, student.lastName)
+						// Official Student.getDisplayTitleInverted(): lastName + " " + firstName.
+						val full = listOfNotNull(student.lastName, student.firstName)
 							.filter { it.isNotBlank() }.joinToString(" ")
-						val short = student.name?.takeIf { it.isNotBlank() }
-							?.takeUnless { it.equals(full, ignoreCase = true) }
-							?: deriveShortName(full)
+						val short = student.name?.takeIf { it.isNotBlank() } ?: full
 						val className = student.klassenIds.firstNotNullOfOrNull { classNames[it] }
 						putInfo(student.id, short, full, className, overwriteNames = true)
 					}
+					// Publish authoritative names immediately so on-demand short-name
+					// search works even while the remaining REST enrichment is running.
+					_students.value = names.toSortedMap().toMap()
 					android.util.Log.i("StudentDirectory", "getStudents2017 -> ${response.result?.students?.size ?: 0} students")
 				}
 				.onFailure {
@@ -205,7 +202,7 @@ class StudentDirectoryRepository(
 			val className = recipient.className?.takeIf { it.isNotBlank() }
 				?: recipient.subtitle?.takeIf { it.isNotBlank() }
 			found[id] = _students.value[id]?.copy(className = className ?: _students.value[id]?.className)
-				?: StudentDirectoryInfo(id, deriveShortName(name), name, className)
+				?: StudentDirectoryInfo(id, name, name, className)
 		}
 
 		val first = runCatching { api.searchStudents(restBase, token, q) }.getOrDefault(emptyList())
@@ -236,17 +233,7 @@ class StudentDirectoryRepository(
 		found.values.toList()
 	}
 
-	/** Official Untis short-name convention: first 3 chars of first + last name (e.g. Eskil Stockman -> ESKSTO). */
-	private fun deriveShortName(fullName: String): String {
-		val parts = fullName.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-		return when (parts.size) {
-			0 -> fullName
-			1 -> parts[0].take(3).uppercase()
-			else -> (parts.first().take(3) + parts.last().take(3)).uppercase()
-		}
-	}
-
-	/** Local case- and space-insensitive matching over the loaded directory (short + full + class). */
+	/** Local case- and whitespace-insensitive matching over official short/full names and class. */
 	fun localMatches(query: String): List<StudentDirectoryInfo> {
 		val q = query.trim().lowercase()
 		if (q.isBlank()) return emptyList()
@@ -255,7 +242,6 @@ class StudentDirectoryRepository(
 			info.shortName.lowercase().contains(q) || info.fullName.lowercase().contains(q) ||
 				info.shortName.lowercase().replace(" ", "").contains(compact) ||
 				info.fullName.lowercase().replace(" ", "").contains(compact) ||
-				deriveShortName(info.fullName).lowercase().contains(compact) ||
 				info.className?.lowercase()?.contains(q) == true
 		}
 	}

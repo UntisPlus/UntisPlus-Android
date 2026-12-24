@@ -121,6 +121,7 @@ fun ElementPickerDialogFullscreen(
 		if (selectedType == ElementType.STUDENT && showStudentTimetableOptions && search.isNotBlank()) {
 			kotlinx.coroutines.delay(250)
 			studentsLoading = true
+			runCatching { masterDataRepository.loadStudents() }
 			val found = runCatching { masterDataRepository.searchStudents(search.trim()) }.getOrDefault(emptyMap())
 			studentsLoading = false
 			found.keys.forEach { id ->

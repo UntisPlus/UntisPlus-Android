@@ -195,6 +195,22 @@ fun SettingsCategoryAbout(navController: NavController, viewModel: SettingsScree
 		)
 
 		Preference(
+			title = { Text(stringResource(R.string.preference_info_report_issue)) },
+			summary = { Text(stringResource(R.string.preference_info_report_issue_desc)) },
+			onClick = {
+				runCatching {
+					uriHandler.openUri(com.deelabs.untisplus.helpers.LogExport.buildIssueUrl(context))
+				}
+			},
+			leadingContent = {
+				Icon(
+					painterResource(R.drawable.all_feedback),
+					contentDescription = null
+				)
+			}
+		)
+
+		Preference(
 			title = { Text(stringResource(R.string.preference_info_export_logs)) },
 			summary = { Text(stringResource(R.string.preference_info_export_logs_desc)) },
 			onClick = {

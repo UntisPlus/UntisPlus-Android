@@ -428,6 +428,8 @@
 	<string name="update_check_open_fdroid">F-Droid</string>
 	<string name="update_available_banner">Update available: %1$s (you have %2$s)</string>
 	<string name="update_check_release_notes">Release notes</string>
+    <string name="preference_info_report_issue">Report a bug on GitHub</string>
+    <string name="preference_info_report_issue_desc">Open a prefilled GitHub issue with redacted app logs</string>
     <string name="preference_info_export_logs">Export logs</string>
     <string name="preference_info_export_logs_desc">Save recent app logs to share for debugging</string>
     <string name="preference_info_contributors">Contributors</string>

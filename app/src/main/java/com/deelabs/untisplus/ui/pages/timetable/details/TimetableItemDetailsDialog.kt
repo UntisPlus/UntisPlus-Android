@@ -305,6 +305,26 @@ private fun TimetableItemDetailsDialogPage(
 	}
 
 	var lessonTopicEditDialog by rememberSaveable { mutableStateOf<Long?>(null) }
+	var videoLinkDialog by remember { mutableStateOf(false) }
+	var videoLinkText by remember(periodItem.originalPeriod.id) {
+		mutableStateOf(periodItem.originalPeriod.onlinePeriodLink.orEmpty())
+	}
+	var periodEditError by remember { mutableStateOf<String?>(null) }
+
+	fun updatePeriod(update: com.deelabs.untisplus.api.client.CalendarPeriodUpdate) {
+		periodEditError = null
+		scope.launch {
+			runCatching {
+				val api = lessonContentApiFactory.create()
+				api.updateCalendarEntry(
+					lessonContentApiFactory.restApiUrl(),
+					lessonContentApiFactory.bearerToken(),
+					periodItem.originalPeriod.id,
+					update,
+				)
+			}.onFailure { periodEditError = it.message ?: it::class.simpleName }
+		}
+	}
 
 	var lessonTopicNew by rememberSaveable { mutableStateOf<String?>(periodData?.topic?.text) }
 	var restTeachingContent by remember { mutableStateOf<String?>(null) }
@@ -517,6 +537,34 @@ private fun TimetableItemDetailsDialogPage(
 				)
 			}
 
+			// Period mutations (official CalendarPeriodUpdate)
+			val canEditPeriod = periodItem.originalPeriod.can(PeriodRight.WRITE_LESSONTOPIC) ||
+				periodItem.originalPeriod.can(PeriodRight.WRITE_PERIODINFO) ||
+				periodItem.originalPeriod.can(PeriodRight.WRITE_CLASSREGEVENT)
+			if (canEditPeriod) {
+				Row(
+					modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+					horizontalArrangement = Arrangement.spacedBy(8.dp)
+				) {
+					androidx.compose.material3.OutlinedButton(
+						onClick = {
+							updatePeriod(
+								com.deelabs.untisplus.api.client.CalendarPeriodUpdate(
+									isCancelled = com.deelabs.untisplus.api.client.CalendarPeriodUpdateValue(
+										if (periodItem.isCancelled()) "UNCANCEL" else "CANCEL"
+									)
+								)
+							)
+						}
+					) {
+						Text(stringResource(if (periodItem.isCancelled()) R.string.period_uncancel else R.string.period_cancel))
+					}
+					androidx.compose.material3.OutlinedButton(onClick = { videoLinkDialog = true }) {
+						Text(stringResource(R.string.period_edit_video_link))
+					}
+				}
+			}
+
 			// Lesson absence check
 			if (periodItem.originalPeriod.can(PeriodRight.READ_STUD_ABSENCE))
 				ListItemWithPeriodData(
@@ -597,6 +645,56 @@ private fun TimetableItemDetailsDialogPage(
 						}
 					}
 				)
+		}
+
+		if (videoLinkDialog) {
+			AlertDialog(
+				onDismissRequest = { videoLinkDialog = false },
+				title = { Text(stringResource(R.string.period_edit_video_link)) },
+				text = {
+					OutlinedTextField(
+						value = videoLinkText,
+						onValueChange = { videoLinkText = it },
+						label = { Text(stringResource(R.string.period_video_link_label)) },
+						singleLine = true,
+						modifier = Modifier.fillMaxWidth()
+					)
+				},
+				confirmButton = {
+					TextButton(onClick = {
+						val url = videoLinkText.trim()
+						updatePeriod(
+							com.deelabs.untisplus.api.client.CalendarPeriodUpdate(
+								videoCall = com.deelabs.untisplus.api.client.CalendarPeriodUpdateVideoCall(
+									com.deelabs.untisplus.api.client.CalendarPeriodVideoCall(
+										isActive = url.isNotBlank(),
+										videoCallUrl = url.ifBlank { null },
+									)
+								)
+							)
+						)
+						videoLinkDialog = false
+					}) { Text(stringResource(R.string.all_save)) }
+				},
+				dismissButton = {
+					TextButton(onClick = { videoLinkDialog = false }) {
+						Text(stringResource(R.string.all_cancel))
+					}
+				}
+			)
+		}
+
+		periodEditError?.let { message ->
+			AlertDialog(
+				onDismissRequest = { periodEditError = null },
+				title = { Text(stringResource(R.string.all_error)) },
+				text = { Text(message) },
+				confirmButton = {
+					TextButton(onClick = { periodEditError = null }) {
+						Text(stringResource(R.string.all_ok))
+					}
+				}
+			)
 		}
 
 		errorDialog?.let { error ->

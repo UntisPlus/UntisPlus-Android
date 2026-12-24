@@ -5,6 +5,7 @@ import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -43,8 +44,29 @@ data class CalendarPeriodUpdateTeachingContent(
 )
 
 @Serializable
+data class CalendarPeriodUpdateValue(
+	val value: String,
+)
+
+@Serializable
+data class CalendarPeriodUpdateVideoCall(
+	val value: CalendarPeriodVideoCall,
+)
+
+@Serializable
+data class CalendarPeriodVideoCall(
+	val isActive: Boolean = true,
+	val videoCallUrl: String? = null,
+)
+
+/** Official `CalendarPeriodUpdate` (Gson field names from Untis Mobile 6.9.0). */
+@Serializable
 data class CalendarPeriodUpdate(
-	val teachingContent: CalendarPeriodUpdateTeachingContent,
+	val teachingContent: CalendarPeriodUpdateTeachingContent? = null,
+	@SerialName("isCancelled") val isCancelled: CalendarPeriodUpdateValue? = null,
+	@SerialName("videoCall") val videoCall: CalendarPeriodUpdateVideoCall? = null,
+	val notesAll: CalendarPeriodUpdateTeachingContent? = null,
+	val notesStaff: CalendarPeriodUpdateTeachingContent? = null,
 )
 
 /**
@@ -102,11 +124,21 @@ open class LessonContentApi(
 		bearerToken: String,
 		entryId: Long,
 		value: String,
+	) = updateCalendarEntry(
+		restApiUrl, bearerToken, entryId,
+		CalendarPeriodUpdate(teachingContent = CalendarPeriodUpdateTeachingContent(value)),
+	)
+
+	open suspend fun updateCalendarEntry(
+		restApiUrl: String,
+		bearerToken: String,
+		entryId: Long,
+		update: CalendarPeriodUpdate,
 	) {
 		post(
 			path = "$restApiUrl/view/v1/calendar-entry/$entryId",
 			headers = mapOf("Authorization" to "Bearer $bearerToken"),
-			body = CalendarPeriodUpdate(CalendarPeriodUpdateTeachingContent(value)),
+			body = update,
 		)
 	}
 }

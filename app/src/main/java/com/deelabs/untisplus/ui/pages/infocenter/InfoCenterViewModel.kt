@@ -354,6 +354,18 @@ class InfoCenterViewModel constructor(
 			val isCustomRoles = option == MessageRecipientOptions.CUSTOM || option in MessageRecipientOptions.colleagueOptions
 			val query = searchText.trim()
 			val base = _recipientBaseItems.value
+			val directoryMatches = if (option == MessageRecipientOptions.STUDENTS && query.isNotBlank()) {
+				runCatching { studentDirectoryRepository.searchStudents(query) }
+					.getOrDefault(emptyList())
+					.map { info ->
+						MessageRecipientItem(
+							key = "student:${info.id}",
+							displayName = info.name,
+							subtitle = info.className,
+							userIds = listOf(info.id),
+						)
+					}
+			} else emptyList()
 			val localMatches = (if (option == MessageRecipientOptions.STUDENTS && query.isNotBlank())
 				base + directoryStudentItems(base)
 			else base).filter { it.matches(query) }
@@ -367,7 +379,7 @@ class InfoCenterViewModel constructor(
 			}.getOrDefault(emptyList())
 			// Always keep local matches: server search may fail (403/empty) even when
 			// the person is present in the loaded recipient list.
-			_recipientItems.value = (remote + localMatches).distinctBy { it.key }
+			_recipientItems.value = (remote + localMatches + directoryMatches).distinctBy { it.key }
 			if (query.isBlank() && remote.isNotEmpty()) {
 				_recipientBaseItems.value = if (option == MessageRecipientOptions.STUDENTS)
 					remote + directoryStudentItems(remote)

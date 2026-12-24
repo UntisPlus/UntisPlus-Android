@@ -1,5 +1,6 @@
 package com.deelabs.untisplus.data.repository
 
+import com.deelabs.untisplus.api.client.StudentDirectoryRecipient
 import com.deelabs.untisplus.api.model.untis.enumeration.ElementType
 import com.deelabs.untisplus.api.model.untis.timetable.PeriodElement
 import com.deelabs.untisplus.modules.StudentDirectoryApiFactory
@@ -14,10 +15,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /** A student known from official WebUntis endpoints, with class name when provided. */
 data class StudentDirectoryInfo(
+	val id: Long,
 	val name: String,
 	val className: String? = null,
 )
@@ -25,10 +28,10 @@ data class StudentDirectoryInfo(
 /**
  * Official-direct student directory for timetable element search and messenger recipients.
  *
- * Merges the official WebUntis messenger recipient sections/groups (which include class
- * names), `view/v2/messages/users`, and paged `recipients/STUDENTS/search` queries so every
- * student is found even when the sections response is capped. Guardian accounts also include
- * their own children from `getUserData`. No proxy or third-party service is used.
+ * Bootstrap is intentionally cheap (3 official requests) so pickers never hang on slow
+ * mobile connections. When the user types a query, [searchStudents] calls the official
+ * `GET view/v1/messages/recipients/STUDENTS/search` endpoint on demand and only expands
+ * into progressive two-letter prefixes if the server caps the result count.
  */
 class StudentDirectoryRepository(
 	private val userRepository: UserRepository,
@@ -50,6 +53,7 @@ class StudentDirectoryRepository(
 	private var cachedUserId: Long? = null
 	private var cachedAtMillis: Long = 0L
 
+	/** Fast bootstrap (no bulk crawling) so UI never shows endless loading. */
 	suspend fun loadStudents(force: Boolean = false): Result<Unit> = withContext(Dispatchers.IO) {
 		runCatching {
 			val user = userRepository.currentUser ?: return@runCatching
@@ -61,14 +65,14 @@ class StudentDirectoryRepository(
 			val names = linkedMapOf<Long, StudentDirectoryInfo>()
 			user.userData.children.filterNotNull().forEach { child ->
 				val name = listOfNotNull(child.firstName, child.lastName).filter { it.isNotBlank() }.joinToString(" ")
-				if (child.id > 0 && name.isNotBlank()) names[child.id] = StudentDirectoryInfo(name)
+				if (child.id > 0 && name.isNotBlank()) names[child.id] = StudentDirectoryInfo(child.id, name)
 			}
 
 			val api = studentDirectoryApiFactory.create()
 			val restBase = studentDirectoryApiFactory.restApiUrl()
 			val token = studentDirectoryApiFactory.bearerToken()
 
-			fun addRecipient(recipient: com.deelabs.untisplus.api.client.StudentDirectoryRecipient, groupClass: String? = null) {
+			fun addRecipient(recipient: StudentDirectoryRecipient, groupClass: String? = null) {
 				val personId = recipient.personId?.takeIf { it > 0 }
 				val recipientId = recipient.id?.takeIf { it > 0 }
 				val id = personId ?: recipientId ?: return
@@ -78,7 +82,7 @@ class StudentDirectoryRepository(
 				val className = recipient.className?.takeIf { it.isNotBlank() }
 					?: recipient.subtitle?.takeIf { it.isNotBlank() }
 					?: groupClass
-				val info = StudentDirectoryInfo(name, className)
+				val info = StudentDirectoryInfo(id, name, className)
 				names.putIfAbsent(id, info)
 				if (recipientId != null && recipientId != id) names.putIfAbsent(recipientId, info)
 			}
@@ -90,7 +94,7 @@ class StudentDirectoryRepository(
 						section.groups.forEach { group ->
 							val groupClass = group.title?.takeIf { it.isNotBlank() }
 							group.personIds.filter { it > 0 }.forEach { id ->
-								names.putIfAbsent(id, StudentDirectoryInfo("Student $id", groupClass))
+								names.putIfAbsent(id, StudentDirectoryInfo(id, "Student $id", groupClass))
 							}
 							group.recipients.forEach { addRecipient(it, groupClass) }
 						}
@@ -112,7 +116,7 @@ class StudentDirectoryRepository(
 						if (u.type.equals("TEACHER", ignoreCase = true) || u.role.equals("TEACHER", ignoreCase = true)) return@forEach
 						val name = u.displayName?.takeIf { it.isNotBlank() }
 							?: listOfNotNull(u.firstName, u.lastName).filter { it.isNotBlank() }.joinToString(" ")
-						names.putIfAbsent(id, StudentDirectoryInfo(name.ifBlank { id.toString() }))
+						names.putIfAbsent(id, StudentDirectoryInfo(id, name.ifBlank { id.toString() }))
 					}
 					android.util.Log.i("StudentDirectory", "view/v2/messages/users -> ${users.size} users")
 				}
@@ -120,37 +124,10 @@ class StudentDirectoryRepository(
 					android.util.Log.w("StudentDirectory", "view/v2/messages/users failed: ${it.message}")
 				}
 
-			// Search endpoint is capped per query (recipientSearchMaxResult), so use
-			// progressively longer prefixes to cover the whole school directory.
-			val queries = buildList {
-				add("")
-				addAll(('a'..'z').map { it.toString() })
-				addAll(('0'..'9').map { it.toString() })
-				for (first in 'a'..'z') {
-					for (second in 'a'..'z') add("$first$second")
-				}
-			}
-			var requests = 0
-			var emptyStreak = 0
-			queries.chunked(BATCH_SIZE).forEach { batch ->
-				if (requests >= MAX_SEARCH_REQUESTS || emptyStreak >= STOP_AFTER_EMPTY) return@forEach
-				val newInBatch = coroutineScope {
-					batch.map { query ->
-						async {
-							requests++
-							runCatching { api.searchStudents(restBase, token, query) }
-								.getOrElse { emptyList() }
-						}
-					}.awaitAll().sumOf { results ->
-						val before = names.size
-						results.forEach { addRecipient(it) }
-						names.size - before
-					}
-				}
-				emptyStreak = if (newInBatch == 0) emptyStreak + batch.size else 0
-			}
+			runCatching { api.searchStudents(restBase, token, "") }
+				.onSuccess { results -> results.forEach { addRecipient(it) } }
 
-			android.util.Log.i("StudentDirectory", "Loaded ${names.size} students total from official endpoints ($requests search requests)")
+			android.util.Log.i("StudentDirectory", "Bootstrap loaded ${names.size} students")
 			if (cachedUserId != user.id) _students.value = emptyMap()
 			_students.value = names.toSortedMap().toMap()
 			cachedUserId = user.id
@@ -158,11 +135,53 @@ class StudentDirectoryRepository(
 		}
 	}
 
+	/**
+	 * On-demand search using the official endpoint. If the response hits the server cap,
+	 * progressively refines with appended letters so no students are hidden behind the cap.
+	 */
+	suspend fun searchStudents(query: String): List<StudentDirectoryInfo> = withContext(Dispatchers.IO) {
+		val user = userRepository.currentUser ?: return@withContext emptyList()
+		val api = studentDirectoryApiFactory.create()
+		val restBase = studentDirectoryApiFactory.restApiUrl()
+		val token = studentDirectoryApiFactory.bearerToken()
+		val q = query.trim()
+		val found = linkedMapOf<Long, StudentDirectoryInfo>()
+
+		fun add(recipient: StudentDirectoryRecipient) {
+			val id = recipient.personId?.takeIf { it > 0 }
+				?: recipient.id?.takeIf { it > 0 }
+				?: return
+			val name = recipient.displayName?.takeIf { it.isNotBlank() } ?: id.toString()
+			val className = recipient.className?.takeIf { it.isNotBlank() }
+				?: recipient.subtitle?.takeIf { it.isNotBlank() }
+			found[id] = StudentDirectoryInfo(id, name, className)
+		}
+
+		val first = runCatching { api.searchStudents(restBase, token, q) }.getOrDefault(emptyList())
+		first.forEach(::add)
+
+		// Only refine when a short query is capped (recipientSearchMaxResult, typically 100).
+		if (first.size >= SEARCH_CAP && q.length < 3) {
+			val prefixes = ('a'..'z').map { "$q$it" } + ('0'..'9').map { "$q$it" }
+			prefixes.chunked(BATCH_SIZE).forEach { batch ->
+				coroutineScope {
+					batch.map { prefix -> async { runCatching { api.searchStudents(restBase, token, prefix) }.getOrDefault(emptyList()) } }
+						.awaitAll()
+				}.flatten().forEach(::add)
+			}
+		}
+
+		// Cache discovered names/classes for other screens (timetable titles, absences, ...).
+		_students.update { current -> current + found }
+		cachedUserId = user.id
+		cachedAtMillis = System.currentTimeMillis()
+		android.util.Log.i("StudentDirectory", "search '$q' -> ${found.size} students (total cached ${_students.value.size})")
+		found.values.toList()
+	}
+
 	private companion object {
 		const val CACHE_TTL_MILLIS = 10 * 60 * 1000L
-		const val MAX_STUDENTS = 5000
-		const val MAX_SEARCH_REQUESTS = 750
-		const val STOP_AFTER_EMPTY = 120
+		const val SEARCH_CAP = 100
 		const val BATCH_SIZE = 6
 	}
 }

@@ -110,6 +110,17 @@ fun ElementPickerDialogFullscreen(
 			studentElements.forEach { items.putIfAbsent(it, false) }
 		}
 	}
+	LaunchedEffect(selectedType, search, showStudentTimetableOptions) {
+		if (selectedType == ElementType.STUDENT && showStudentTimetableOptions && search.isNotBlank()) {
+			kotlinx.coroutines.delay(250)
+			studentsLoading = true
+			val found = runCatching { masterDataRepository.searchStudents(search.trim()) }.getOrDefault(emptyMap())
+			studentsLoading = false
+			found.keys.forEach { id ->
+				items.putIfAbsent(PeriodElement(ElementType.STUDENT, id), false)
+			}
+		}
+	}
 
 	BackHandler {
 		onDismiss(false)

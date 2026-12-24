@@ -102,6 +102,12 @@ class UntisMasterDataRepository constructor(
 		if (isStudentLike) Result.success(Unit)
 		else studentDirectoryRepository?.loadStudents() ?: Result.success(Unit)
 
+	override suspend fun searchStudents(query: String): Map<Long, Pair<String, String?>> {
+		if (isStudentLike || query.isBlank()) return emptyMap()
+		val repo = studentDirectoryRepository ?: return emptyMap()
+		return repo.searchStudents(query).associate { it.id to (it.name to it.className) }
+	}
+
 	override suspend fun loadClassTeachers(): Result<Unit> {
 		val factory = timetableFilterApiFactory ?: return Result.success(Unit)
 		val currentUserId = user?.id ?: return Result.success(Unit)

@@ -45,6 +45,9 @@ interface MasterDataRepository {
 	/** Loads official-direct student names for element search (no proxy data). */
 	suspend fun loadStudents(): Result<Unit> = Result.success(Unit)
 
+	/** On-demand official student search: id -> (name, className?). */
+	suspend fun searchStudents(query: String): Map<Long, Pair<String, String?>> = emptyMap()
+
 	/** Loads responsible class teachers from official `view/v1/timetable/filter`. */
 	suspend fun loadClassTeachers(): Result<Unit> = Result.success(Unit)
 

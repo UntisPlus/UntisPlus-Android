@@ -71,8 +71,6 @@
 	<string name="infocenter_messages_attach_files">Attach files</string>
 	<string name="infocenter_messages_search_recipients">Search recipients</string>
 	<string name="all_all">All</string>
-	<string name="period_students">Students</string>
-	<string name="period_students_count">%1$d students</string>
 	<string name="period_class_register_entry">Class register entry</string>
 	<string name="period_notes_students">Notes for students</string>
 	<string name="period_notes_staff">Notes for teachers</string>

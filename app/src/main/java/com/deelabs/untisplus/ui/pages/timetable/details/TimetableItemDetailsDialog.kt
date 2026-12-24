@@ -666,8 +666,6 @@ private fun TimetableItemDetailsDialogPage(
 			val period = periodItem.originalPeriod
 			val perms = restPeriodDetail?.permissions.orEmpty()
 			fun has(vararg keys: String) = keys.any { it in perms }
-			val canReadStudents = has("READ_STUD_ABSENCE", "READ_CLASSREGEVENT", "ACCESS_CLASS_REGISTER") ||
-				period.can(PeriodRight.READ_STUD_ABSENCE) || period.can(PeriodRight.READ_CLASSREGEVENT)
 			val canReadClassReg = has("ACCESS_CLASS_REGISTER", "READ_CLASSREGEVENT") ||
 				period.can(PeriodRight.READ_CLASSREGEVENT)
 			val canWriteClassReg = has("WRITE_CLASS_REGISTER_ENTRIES") ||
@@ -677,40 +675,6 @@ private fun TimetableItemDetailsDialogPage(
 			val canWriteNotesAll = has("WRITE_NOTES_ALL") || period.can(PeriodRight.WRITE_PERIODINFO)
 			val canWriteNotesStaff = has("WRITE_NOTES_STAFF") || period.can(PeriodRight.WRITE_PERIODINFO)
 			val eventReasons = masterDataRepository.userData?.eventReasons.orEmpty()
-
-			// Students
-			if (canReadStudents) {
-				val studentsFromRest = restPeriodDetail?.students.orEmpty()
-				val studentNames = studentsFromRest.mapNotNull { it.displayName?.takeIf { name -> name.isNotBlank() } }
-					.ifEmpty {
-						periodData?.studentIds.orEmpty().mapNotNull { id ->
-							studentData.firstOrNull { it.id == id }?.fullName() ?: id.toString()
-						}
-					}
-				if (studentNames.isNotEmpty()) {
-					var studentsExpanded by remember { mutableStateOf(false) }
-					ListItem(
-						modifier = Modifier.fillMaxWidth().clickable { studentsExpanded = !studentsExpanded },
-						headlineContent = { Text(stringResource(R.string.period_students)) },
-						supportingContent = {
-							Text(
-								if (studentsExpanded)
-									studentNames.joinToString(", ")
-								else
-									stringResource(R.string.period_students_count, studentNames.size)
-							)
-						},
-						leadingContent = {
-							Icon(
-								painter = painterResource(id = R.drawable.all_teachers),
-								contentDescription = stringResource(R.string.period_students),
-								tint = MaterialTheme.colorScheme.onSurface,
-								modifier = Modifier.padding(horizontal = 8.dp)
-							)
-						}
-					)
-				}
-			}
 
 			// Class register entries
 			if (canReadClassReg || canWriteClassReg) {

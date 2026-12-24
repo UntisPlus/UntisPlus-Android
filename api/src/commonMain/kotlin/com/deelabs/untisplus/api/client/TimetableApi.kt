@@ -126,8 +126,10 @@ open class TimetableApi(
 	open suspend fun postHomework(
 		apiUrl: String,
 		periodId: Long,
+		lessonId: Long,
 		text: String,
 		remark: String,
+		startDate: String?,
 		endDate: String?,
 		user: String?,
 		key: String?,
@@ -137,7 +139,13 @@ open class TimetableApi(
 			params = listOf(
 				SubmitHomeWorkParams(
 					ttId = periodId,
-					homeWork = JsonHomeWork(text = text, remark = remark, endDate = endDate),
+					homeWork = JsonHomeWork(
+						lessonId = lessonId,
+						text = text,
+						remark = remark,
+						startDate = startDate,
+						endDate = endDate,
+					),
 					auth = Auth(user, key)
 				)
 			)

@@ -61,6 +61,11 @@ data class CalendarEntryDetailResponse(
 )
 
 @Serializable
+data class CalendarHomeworkFormDto(
+	val homeworkDueDate: String? = null,
+)
+
+@Serializable
 data class CalendarTeachingContentDto(
 	val text: String? = null,
 )
@@ -135,6 +140,18 @@ open class LessonContentApi(
 	): CalendarEntryDetailPeriod {
 		return get(
 			path = "$restApiUrl/view/v2/calendar-entry/$entryId/detail",
+			headers = mapOf("Authorization" to "Bearer $bearerToken")
+		).body()
+	}
+
+	/** Official `GET view/v4/calendar-entry/new/homework/form?periodId=...` default due date. */
+	open suspend fun getNewHomeworkForm(
+		restApiUrl: String,
+		bearerToken: String,
+		periodId: Long,
+	): CalendarHomeworkFormDto {
+		return get(
+			path = "$restApiUrl/view/v4/calendar-entry/new/homework/form?periodId=$periodId",
 			headers = mapOf("Authorization" to "Bearer $bearerToken")
 		).body()
 	}

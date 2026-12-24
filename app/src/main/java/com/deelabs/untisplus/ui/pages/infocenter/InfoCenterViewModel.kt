@@ -12,6 +12,7 @@ import com.deelabs.untisplus.api.model.untis.enumeration.Right
 import com.deelabs.untisplus.api.model.untis.timetable.OfficeHour
 import com.deelabs.untisplus.api.model.untis.timetable.Period
 import com.deelabs.untisplus.data.repository.ChildSelectionRepository
+import com.deelabs.untisplus.data.repository.MessagePermissions
 import com.deelabs.untisplus.data.repository.MessageRecipientFilter
 import com.deelabs.untisplus.data.repository.MessageRecipientFilterItem
 import com.deelabs.untisplus.data.repository.MessageRecipientItem
@@ -251,6 +252,9 @@ class InfoCenterViewModel constructor(
 	private val _selectedRecipientFilters = MutableStateFlow<Map<String, MessageRecipientFilterItem>>(emptyMap())
 	val selectedRecipientFilters: StateFlow<Map<String, MessageRecipientFilterItem>> = _selectedRecipientFilters.asStateFlow()
 
+	private val _messagePermissions = MutableStateFlow(MessagePermissions())
+	val messagePermissions: StateFlow<MessagePermissions> = _messagePermissions.asStateFlow()
+
 	fun onMessageActionErrorDismiss() {
 		_messageActionError.value = null
 	}
@@ -273,8 +277,9 @@ class InfoCenterViewModel constructor(
 		_composeDraft.value = draft
 		_composeVisible.value = true
 		viewModelScope.launch {
-			val options = runCatching { getMessages.getRecipientOptions() }
-				.getOrDefault(listOf(MessageRecipientOptions.PARENTS, MessageRecipientOptions.TEACHER, MessageRecipientOptions.CUSTOM))
+			val permissions = runCatching { getMessages.getMessagesPermissions() }.getOrDefault(MessagePermissions())
+			_messagePermissions.value = permissions
+			val options = permissions.recipientOptions
 			_recipientOptions.value = options
 			val option = draft?.recipientOption?.takeIf { it in options }
 				?: options.firstOrNull { it == MessageRecipientOptions.PARENTS }
@@ -364,6 +369,7 @@ class InfoCenterViewModel constructor(
 		attachments: List<com.deelabs.untisplus.data.repository.MessageAttachmentFile> = emptyList(),
 		recipientOption: String = MessageRecipientOptions.CUSTOM,
 		recipientGroupIds: List<String> = emptyList(),
+		copyToStudent: Boolean? = null,
 	) {
 		val draftId = _composeDraft.value?.id
 		viewModelScope.launch {
@@ -378,6 +384,7 @@ class InfoCenterViewModel constructor(
 					attachments = attachments,
 					recipientOption = recipientOption,
 					recipientGroupIds = recipientGroupIds,
+					copyToStudent = copyToStudent,
 				)
 			}.onSuccess {
 				_composeVisible.value = false
@@ -395,6 +402,7 @@ class InfoCenterViewModel constructor(
 		attachments: List<com.deelabs.untisplus.data.repository.MessageAttachmentFile> = emptyList(),
 		recipientOption: String = MessageRecipientOptions.CUSTOM,
 		recipientGroupIds: List<String> = emptyList(),
+		copyToStudent: Boolean? = null,
 	) {
 		val draftId = _composeDraft.value?.id
 		viewModelScope.launch {
@@ -409,6 +417,7 @@ class InfoCenterViewModel constructor(
 					attachments = attachments,
 					recipientOption = recipientOption,
 					recipientGroupIds = recipientGroupIds,
+					copyToStudent = copyToStudent,
 				)
 			}.onSuccess {
 				_composeVisible.value = false

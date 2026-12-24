@@ -122,6 +122,7 @@ private class FakeMessagesRepository(
 	override suspend fun revokeMessage(id: Long) = throw UnsupportedOperationException()
 	override suspend fun replyToMessage(id: Long, request: com.deelabs.untisplus.model.rest.MessageReplyRequest, attachments: List<com.deelabs.untisplus.data.repository.MessageAttachmentFile>): Message? = throw UnsupportedOperationException()
 	override suspend fun getRecipientGroups(): List<com.deelabs.untisplus.model.rest.RecipientsPersonGroup> = throw UnsupportedOperationException()
+	override suspend fun getMessagesPermissions(): com.deelabs.untisplus.data.repository.MessagePermissions = throw UnsupportedOperationException()
 	override suspend fun getRecipientOptions(): List<String> = throw UnsupportedOperationException()
 	override suspend fun getRecipients(option: String): List<com.deelabs.untisplus.data.repository.MessageRecipientItem> = throw UnsupportedOperationException()
 	override suspend fun getRecipientFilters(option: String): List<com.deelabs.untisplus.data.repository.MessageRecipientFilter> = throw UnsupportedOperationException()

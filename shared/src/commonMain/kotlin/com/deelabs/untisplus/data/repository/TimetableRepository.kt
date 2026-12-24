@@ -25,7 +25,14 @@ interface TimetableRepository {
 
 	suspend fun postLessonTopic(periodId: Long, lessonTopic: String): Result<Boolean>
 
-	suspend fun postHomework(periodId: Long, text: String, remark: String, endDate: String?): Result<Unit>
+	suspend fun postHomework(
+		periodId: Long,
+		lessonId: Long,
+		text: String,
+		remark: String,
+		startDate: String?,
+		endDate: String?,
+	): Result<Unit>
 
 	suspend fun postClassRegEvent(
 		periodId: Long,
@@ -111,13 +118,22 @@ class UntisTimetableRepository constructor(
 		}
 	}
 
-	override suspend fun postHomework(periodId: Long, text: String, remark: String, endDate: String?): Result<Unit> {
+	override suspend fun postHomework(
+		periodId: Long,
+		lessonId: Long,
+		text: String,
+		remark: String,
+		startDate: String?,
+		endDate: String?,
+	): Result<Unit> {
 		val user = currentUserProvider.currentUser!!
 		return runCatching {
 			api.postHomework(
 				periodId = periodId,
+				lessonId = lessonId,
 				text = text,
 				remark = remark,
+				startDate = startDate,
 				endDate = endDate,
 				apiUrl = user.jsonRpcApiUrlString,
 				user = user.user,

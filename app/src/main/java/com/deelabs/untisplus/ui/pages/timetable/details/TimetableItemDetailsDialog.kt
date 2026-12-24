@@ -316,7 +316,19 @@ private fun TimetableItemDetailsDialogPage(
 	var homeworkDialog by remember { mutableStateOf(false) }
 	var homeworkText by remember { mutableStateOf("") }
 	var homeworkRemark by remember { mutableStateOf("") }
+	var homeworkAssignedDate by remember { mutableStateOf("") }
 	var homeworkDueDate by remember { mutableStateOf("") }
+	LaunchedEffect(homeworkDialog, periodItem.originalPeriod.id) {
+		if (homeworkDialog) {
+			runCatching {
+				lessonContentApiFactory.create().getNewHomeworkForm(
+					lessonContentApiFactory.restApiUrl(),
+					lessonContentApiFactory.bearerToken(),
+					periodItem.originalPeriod.id,
+				)
+			}.getOrNull()?.homeworkDueDate?.takeIf { it.isNotBlank() }?.let { homeworkDueDate = it }
+		}
+	}
 	var classRegDialog by remember { mutableStateOf(false) }
 	var classRegReasonId by remember { mutableStateOf<Long?>(null) }
 	var classRegText by remember { mutableStateOf("") }
@@ -620,20 +632,24 @@ private fun TimetableItemDetailsDialogPage(
 					}
 				)
 
-			// Lesson topic
-			if (periodItem.originalPeriod.can(PeriodRight.READ_LESSONTOPIC) || !restTeachingContent.isNullOrBlank())
+			// Teaching content (official Lesson topic)
+			if (periodItem.originalPeriod.can(PeriodRight.READ_LESSONTOPIC) ||
+				restPeriodDetail?.permissions.orEmpty().contains("WRITE_TEACHING_CONTENT") ||
+				!restTeachingContent.isNullOrBlank()
+			)
 				ListItemWithPeriodData(
 					periodData = periodData,
 					error = error,
 					headlineContent = {
-						Text(stringResource(id = R.string.all_lessontopic))
+						Text(stringResource(id = R.string.period_teaching_content))
 					},
 					supportingContent = {
 						val topic = lessonTopicNew ?: restTeachingContent ?: it.topic?.text
 
 						Text(
 							if (topic.isNullOrBlank())
-								if (periodItem.originalPeriod.can(PeriodRight.WRITE_LESSONTOPIC)
+								if (periodItem.originalPeriod.can(PeriodRight.WRITE_LESSONTOPIC) ||
+									restPeriodDetail?.permissions.orEmpty().contains("WRITE_TEACHING_CONTENT")
 								)
 									stringResource(R.string.all_hint_tap_to_edit)
 								else
@@ -654,7 +670,9 @@ private fun TimetableItemDetailsDialogPage(
 						errorMessage?.let {
 							errorDialog = it
 						} ?: run {
-							if (periodItem.originalPeriod.can(PeriodRight.WRITE_LESSONTOPIC)) {
+							if (periodItem.originalPeriod.can(PeriodRight.WRITE_LESSONTOPIC) ||
+								restPeriodDetail?.permissions.orEmpty().contains("WRITE_TEACHING_CONTENT")
+							) {
 								lessonTopicEditDialog = periodItem.originalPeriod.id
 							}
 						}
@@ -714,6 +732,7 @@ private fun TimetableItemDetailsDialogPage(
 					onClick = {
 						homeworkText = ""
 						homeworkRemark = ""
+						homeworkAssignedDate = ""
 						homeworkDueDate = ""
 						homeworkDialog = true
 					},
@@ -835,6 +854,14 @@ private fun TimetableItemDetailsDialogPage(
 							value = homeworkRemark,
 							onValueChange = { homeworkRemark = it },
 							label = { Text(stringResource(R.string.period_homework_remark)) },
+							supportingText = { Text(stringResource(R.string.period_homework_remark_not_visible)) },
+							modifier = Modifier.fillMaxWidth()
+						)
+						OutlinedTextField(
+							value = homeworkAssignedDate,
+							onValueChange = { homeworkAssignedDate = it },
+							label = { Text(stringResource(R.string.period_homework_assigned_date)) },
+							singleLine = true,
 							modifier = Modifier.fillMaxWidth()
 						)
 						OutlinedTextField(
@@ -854,8 +881,10 @@ private fun TimetableItemDetailsDialogPage(
 							scope.launch {
 								timetableRepository.postHomework(
 									periodId = periodItem.originalPeriod.id,
+									lessonId = periodItem.originalPeriod.lessonId,
 									text = homeworkText.trim(),
 									remark = homeworkRemark.trim(),
+									startDate = homeworkAssignedDate.trim().ifBlank { null },
 									endDate = homeworkDueDate.trim().ifBlank { null },
 								).onSuccess {
 									homeworkDialog = false

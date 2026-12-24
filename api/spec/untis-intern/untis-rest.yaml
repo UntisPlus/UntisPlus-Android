@@ -1162,6 +1162,10 @@ components:
           type: boolean
           description: Official SendMessageBody field for read confirmation.
           default: false
+        copyToStudent:
+          type: boolean
+          nullable: true
+          description: Official SendMessageBody field (only set when sending to parents).
         recipientPersons:
           type: array
           description: Person references for the recipients.

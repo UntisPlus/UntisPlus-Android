@@ -122,11 +122,20 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 	val recipientItems by viewModel.recipientItems.collectAsStateWithLifecycle()
 	val recipientFilters by viewModel.recipientFilters.collectAsStateWithLifecycle()
 	val selectedRecipientFilters by viewModel.selectedRecipientFilters.collectAsStateWithLifecycle()
+	val messagePermissions by viewModel.messagePermissions.collectAsStateWithLifecycle()
+	val folders = buildList {
+		add(0 to "Inbox")
+		if (messagePermissions.showSentTab) add(1 to "Sent")
+		if (messagePermissions.showDraftsTab) add(2 to "Drafts")
+	}
 
 	var attachmentsDialog by remember { mutableStateOf<List<Attachment>?>(null) }
 	var messageAttachmentsDialog by remember { mutableStateOf<List<MessageAttachment>?>(null) }
 	var actionDialog by remember { mutableStateOf<MessageActionDialog?>(null) }
 	var selectedFolder by rememberSaveable { mutableStateOf(0) } // 0 inbox,1 sent,2 drafts
+	LaunchedEffect(folders) {
+		if (selectedFolder !in folders.map { it.first }) selectedFolder = 0
+	}
 
 	Box(modifier = Modifier.fillMaxSize()) {
 		Crossfade(targetState = uiState, label = "InfoCenter Messages Content") { state ->
@@ -143,7 +152,7 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 								modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
 								horizontalArrangement = Arrangement.spacedBy(8.dp)
 							) {
-								listOf("Inbox", "Sent", "Drafts").forEachIndexed { index, label ->
+								folders.forEach { (index, label) ->
 									FilledTonalButton(
 										onClick = { selectedFolder = index },
 										colors = if (selectedFolder == index) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.filledTonalButtonColors(
@@ -378,12 +387,13 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 			recipientItems = recipientItems,
 			recipientFilters = recipientFilters,
 			selectedRecipientFilters = selectedRecipientFilters,
+			permissions = messagePermissions,
 			onOptionSelected = viewModel::onRecipientOptionSelected,
 			onRecipientSearch = viewModel::onRecipientSearch,
 			onRecipientFilterSelected = viewModel::onRecipientFilterSelected,
 			initialDraft = composeDraft,
 			onDismiss = viewModel::onComposeDismiss,
-			onSend = { subject, content, recipientIds, forbidReply, requestReadConfirmation, attachments, option, groupIds ->
+			onSend = { subject, content, recipientIds, forbidReply, requestReadConfirmation, attachments, option, groupIds, copyToStudent ->
 				viewModel.onSendMessage(
 					subject = subject,
 					content = content,
@@ -393,9 +403,10 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 					attachments = attachments,
 					recipientOption = option,
 					recipientGroupIds = groupIds,
+					copyToStudent = copyToStudent,
 				)
 			},
-			onSaveDraft = { subject, content, recipientIds, forbidReply, requestReadConfirmation, attachments, option, groupIds ->
+			onSaveDraft = { subject, content, recipientIds, forbidReply, requestReadConfirmation, attachments, option, groupIds, copyToStudent ->
 				viewModel.onSaveDraft(
 					subject = subject,
 					content = content,
@@ -405,6 +416,7 @@ fun InfoCenterMessages(viewModel: InfoCenterViewModel = koinViewModel()) {
 					attachments = attachments,
 					recipientOption = option,
 					recipientGroupIds = groupIds,
+					copyToStudent = copyToStudent,
 				)
 			}
 		)
@@ -439,13 +451,14 @@ private fun ComposeMessageDialog(
 	recipientItems: List<MessageRecipientItem>,
 	recipientFilters: List<MessageRecipientFilter>,
 	selectedRecipientFilters: Map<String, MessageRecipientFilterItem>,
+	permissions: com.deelabs.untisplus.data.repository.MessagePermissions,
 	onOptionSelected: (String) -> Unit,
 	onRecipientSearch: (String) -> Unit,
 	onRecipientFilterSelected: (String, MessageRecipientFilterItem?) -> Unit,
 	initialDraft: DraftMessage?,
 	onDismiss: () -> Unit,
-	onSend: (String, String, List<Long>, Boolean, Boolean, List<com.deelabs.untisplus.data.repository.MessageAttachmentFile>, String, List<String>) -> Unit,
-	onSaveDraft: (String, String, List<Long>, Boolean, Boolean, List<com.deelabs.untisplus.data.repository.MessageAttachmentFile>, String, List<String>) -> Unit,
+	onSend: (String, String, List<Long>, Boolean, Boolean, List<com.deelabs.untisplus.data.repository.MessageAttachmentFile>, String, List<String>, Boolean?) -> Unit,
+	onSaveDraft: (String, String, List<Long>, Boolean, Boolean, List<com.deelabs.untisplus.data.repository.MessageAttachmentFile>, String, List<String>, Boolean?) -> Unit,
 ) {
 	val draftKey = initialDraft?.id
 	val context = androidx.compose.ui.platform.LocalContext.current
@@ -454,6 +467,8 @@ private fun ComposeMessageDialog(
 	}
 	val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
 		attachments = attachments + uris.mapNotNull { uri -> readAttachment(context, uri) }
+			.filter { it.bytes.size <= permissions.maxFileSize }
+			.take(permissions.maxFileCount - attachments.size)
 	}
 	var subject by remember(draftKey) { mutableStateOf(initialDraft?.subject.orEmpty()) }
 	var content by remember(draftKey) {
@@ -473,6 +488,7 @@ private fun ComposeMessageDialog(
 	}
 	var forbidReplies by remember(draftKey) { mutableStateOf(initialDraft?.forbidReply == true) }
 	var requestReadConfirmation by remember(draftKey) { mutableStateOf(initialDraft?.requestConfirmation == true) }
+	var copyToStudents by remember(draftKey) { mutableStateOf(initialDraft?.copyToStudents == true) }
 	var showRecipientPicker by remember(draftKey) { mutableStateOf(false) }
 	var recipientSearch by remember(draftKey, selectedOption) { mutableStateOf("") }
 	LaunchedEffect(showRecipientPicker, recipientSearch, selectedOption) {
@@ -494,6 +510,19 @@ private fun ComposeMessageDialog(
 
 	val selectedSummary = remember(selectedItems) {
 		selectedItems.joinToString(", ") { it.displayName }
+	}
+
+	val recipientRows = remember(recipientItems) {
+		buildList<Pair<String?, MessageRecipientItem?>> {
+			var currentSection: String? = null
+			recipientItems.forEach { item ->
+				if (item.sectionType != currentSection) {
+					currentSection = item.sectionType
+					add(currentSection to null)
+				}
+				add(currentSection to item)
+			}
+		}
 	}
 
 	if (showRecipientPicker) {
@@ -563,30 +592,43 @@ private fun ComposeMessageDialog(
 						)
 					} else {
 						LazyColumn(modifier = Modifier.heightIn(max = 300.dp)) {
-							items(recipientItems, key = { it.key }) { item ->
-								Row(
-									modifier = Modifier
-										.fillMaxWidth()
-										.clickable {
-											selectedKeys = if (item.key in selectedKeys) selectedKeys - item.key else selectedKeys + item.key
-										},
-									verticalAlignment = Alignment.CenterVertically
-								) {
-									Checkbox(
-										checked = item.key in selectedKeys,
-										onCheckedChange = null
+							items(recipientRows, key = { (section, item) -> item?.key ?: "section:$section" }) { (section, item) ->
+								if (item == null) {
+									Text(
+										text = MessageRecipientOptions.SectionTypes.label(section.orEmpty()),
+										style = MaterialTheme.typography.labelLarge,
+										color = MaterialTheme.colorScheme.primary,
+										modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
 									)
-									Column(modifier = Modifier.padding(vertical = 4.dp)) {
-										Text(
-											text = item.displayName,
-											style = MaterialTheme.typography.bodyMedium
+								} else {
+									Row(
+										modifier = Modifier
+											.fillMaxWidth()
+											.clickable {
+												selectedKeys = if (item.key in selectedKeys) selectedKeys - item.key else selectedKeys + item.key
+											},
+										verticalAlignment = Alignment.CenterVertically
+									) {
+										Checkbox(
+											checked = item.key in selectedKeys,
+											onCheckedChange = null
 										)
-										if (!item.subtitle.isNullOrBlank()) {
+										Column(modifier = Modifier.padding(vertical = 4.dp)) {
 											Text(
-												text = item.subtitle,
-												style = MaterialTheme.typography.bodySmall,
-												color = MaterialTheme.colorScheme.onSurfaceVariant
+												text = item.displayName,
+												style = MaterialTheme.typography.bodyMedium
 											)
+											val details = listOfNotNull(
+												item.subtitle?.takeIf { it.isNotBlank() },
+												item.tags.joinToString(", ").ifBlank { null }
+											).joinToString(" · ")
+											if (details.isNotBlank()) {
+												Text(
+													text = details,
+													style = MaterialTheme.typography.bodySmall,
+													color = MaterialTheme.colorScheme.onSurfaceVariant
+												)
+											}
 										}
 									}
 								}
@@ -651,21 +693,37 @@ private fun ComposeMessageDialog(
 						modifier = Modifier.fillMaxWidth()
 					)
 
-					Row(verticalAlignment = Alignment.CenterVertically) {
-						Checkbox(
-							checked = forbidReplies,
-							onCheckedChange = { forbidReplies = it }
-						)
-						Text(stringResource(R.string.infocenter_messages_forbid_replies))
+					if (selectedOption == MessageRecipientOptions.PARENTS) {
+						Row(verticalAlignment = Alignment.CenterVertically) {
+							Checkbox(
+								checked = copyToStudents,
+								onCheckedChange = { copyToStudents = it }
+							)
+							Text(stringResource(R.string.infocenter_messages_copy_to_students))
+						}
 					}
-					Row(verticalAlignment = Alignment.CenterVertically) {
-						Checkbox(
-							checked = requestReadConfirmation,
-							onCheckedChange = { requestReadConfirmation = it }
-						)
-						Text(stringResource(R.string.infocenter_messages_request_read_confirmation))
+					if (permissions.canForbidReplies) {
+						Row(verticalAlignment = Alignment.CenterVertically) {
+							Checkbox(
+								checked = forbidReplies,
+								onCheckedChange = { forbidReplies = it }
+							)
+							Text(stringResource(R.string.infocenter_messages_forbid_replies))
+						}
 					}
-					TextButton(onClick = { pickFiles.launch(arrayOf("*/*")) }) {
+					if (permissions.allowRequestReadConfirmation) {
+						Row(verticalAlignment = Alignment.CenterVertically) {
+							Checkbox(
+								checked = requestReadConfirmation,
+								onCheckedChange = { requestReadConfirmation = it }
+							)
+							Text(stringResource(R.string.infocenter_messages_request_read_confirmation))
+						}
+					}
+					TextButton(
+						onClick = { pickFiles.launch(arrayOf("*/*")) },
+						enabled = attachments.size < permissions.maxFileCount
+					) {
 						Text(stringResource(R.string.infocenter_messages_attach_files))
 					}
 					attachments.forEachIndexed { index, file ->
@@ -693,6 +751,7 @@ private fun ComposeMessageDialog(
 							attachments,
 							selectedOption,
 							selectedGroupIds,
+							if (selectedOption == MessageRecipientOptions.PARENTS) copyToStudents else null,
 						)
 					},
 					enabled = subject.isNotBlank() && content.isNotBlank() && selectedIds.isNotEmpty()
@@ -713,6 +772,7 @@ private fun ComposeMessageDialog(
 								attachments,
 								selectedOption,
 								selectedGroupIds,
+								if (selectedOption == MessageRecipientOptions.PARENTS) copyToStudents else null,
 							)
 						},
 						enabled = subject.isNotBlank() || content.isNotBlank() || selectedIds.isNotEmpty()

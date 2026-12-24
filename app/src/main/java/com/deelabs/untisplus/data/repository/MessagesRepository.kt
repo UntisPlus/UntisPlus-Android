@@ -53,6 +53,9 @@ interface MessagesRepository {
 
 	suspend fun getRecipientGroups(): List<RecipientsPersonGroup>
 
+	/** Official `GET view/v1/messages/permissions` capabilities. */
+	suspend fun getMessagesPermissions(): MessagePermissions
+
 	/** Official `recipientOptions` enabled for this school (STUDENTS, PARENTS, CUSTOM, TEACHER, STAFF, REPLY). */
 	suspend fun getRecipientOptions(): List<String>
 
@@ -180,12 +183,37 @@ class UntisMessagesRepository constructor(
 		return runCatching { response.body() }.getOrNull()
 	}
 
-	override suspend fun getRecipientOptions(): List<String> =
-		messagesApiFactory.create().getMessagesPermissions().body().recipientOptions
-			.orEmpty()
-			.ifEmpty { listOf(MessageRecipientOptions.PARENTS, MessageRecipientOptions.TEACHER, MessageRecipientOptions.CUSTOM) }
+	override suspend fun getMessagesPermissions(): MessagePermissions {
+		val body = runCatching { messagesApiFactory.create().getMessagesPermissions().body() }.getOrNull()
+		val options = body?.recipientOptions.orEmpty()
+		return MessagePermissions(
+			recipientOptions = options.ifEmpty {
+				listOf(MessageRecipientOptions.PARENTS, MessageRecipientOptions.TEACHER, MessageRecipientOptions.CUSTOM)
+			},
+			allowRequestReadConfirmation = body?.allowRequestReadConfirmation == true,
+			canForbidReplies = body?.canForbidReplies == true,
+			showSentTab = body?.showSentTab != false,
+			showDraftsTab = body?.showDraftsTab != false,
+			maxFileCount = (body?.maxFileCount ?: 1.0).toInt().coerceAtLeast(1),
+			maxFileSize = (body?.maxFileSize ?: 100_000.0).toLong().coerceAtLeast(1L),
+			recipientSearchMaxResult = (body?.recipientSearchMaxResult ?: 100.0).toInt().coerceAtLeast(1),
+		)
+	}
+
+	override suspend fun getRecipientOptions(): List<String> = getMessagesPermissions().recipientOptions
 
 	override suspend fun getRecipients(option: String): List<MessageRecipientItem> {
+		if (option == MessageRecipientOptions.TEACHER) {
+			val groups = runCatching { getRecipientGroups() }.getOrDefault(emptyList())
+			if (groups.isNotEmpty()) {
+				return groups.flatMap { group ->
+					val section = group.type?.name
+					group.persons.orEmpty().map { recipient ->
+						recipient.toRecipientItem().copy(sectionType = section)
+					}
+				}.distinctBy { it.key }
+			}
+		}
 		val response = runCatching { messagesApiFactory.create().getMessagesRecipients(option).body() }.getOrNull()
 			?: return getRecipientGroups().flatMap { group ->
 				group.persons.orEmpty().map { it.toRecipientItem() }
@@ -194,6 +222,7 @@ class UntisMessagesRepository constructor(
 		val items = mutableListOf<MessageRecipientItem>()
 		response.persons.orEmpty().map { it.toRecipientItem() }.let(items::addAll)
 		response.sections.orEmpty().forEach { section ->
+			val sectionType = section.sectionType
 			section.groups.orEmpty().forEach { group ->
 				val ids = group.personIds.orEmpty()
 				if (ids.isNotEmpty()) {
@@ -205,10 +234,12 @@ class UntisMessagesRepository constructor(
 							subtitle = listOfNotNull(group.subtitle, group.details).joinToString(" · ").ifBlank { null },
 							userIds = ids,
 							groupId = group.groupId,
+							sectionType = sectionType,
 						)
 					)
 				} else {
-					group.recipients.orEmpty().map { it.toRecipientItem() }.let(items::addAll)
+					group.recipients.orEmpty().map { it.toRecipientItem().copy(sectionType = sectionType) }
+						.let(items::addAll)
 				}
 			}
 		}
@@ -272,6 +303,7 @@ class UntisMessagesRepository constructor(
 			subtitle = listOfNotNull(className?.takeIf { it.isNotBlank() }, subtitle?.takeIf { it.isNotBlank() })
 				.joinToString(" · ").ifBlank { null },
 			userIds = listOfNotNull(userId ?: personId ?: id),
+			tags = tags.orEmpty().filter { it.isNotBlank() },
 		)
 	}
 

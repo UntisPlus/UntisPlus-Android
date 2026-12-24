@@ -129,17 +129,20 @@ open class UntisMessagesApi(
 		)
 		return kotlinx.serialization.json.buildJsonObject {
 			recipientOption?.let { put("recipientOption", kotlinx.serialization.json.JsonPrimitive(it)) }
-			put("subject", kotlinx.serialization.json.JsonPrimitive(subject))
+			put("subject", kotlinx.serialization.json.JsonPrimitive(subject.ifBlank { "No Subject" }))
 			put("content", kotlinx.serialization.json.JsonPrimitive(content))
 			put("recipientUserIds", longArray(recipientUserIds))
 			recipientPersonIds?.let { put("recipientPersonIds", longArray(it)) }
 			recipientGroupIds?.let { put("recipientGroupIds", stringArray(it)) }
+			copyToStudent?.let { put("copyToStudent", kotlinx.serialization.json.JsonPrimitive(it)) }
 			put("forbidReply", kotlinx.serialization.json.JsonPrimitive(forbidReply))
 			put(
 				"requestConfirmation",
 				kotlinx.serialization.json.JsonPrimitive(requestConfirmation ?: requestReadConfirmation ?: false)
 			)
 			draftMessageId?.let { put("draftMessageId", kotlinx.serialization.json.JsonPrimitive(it)) }
+			put("attachmentIdsToDelete", stringArray(emptyList()))
+			put("oneDriveAttachments", kotlinx.serialization.json.JsonArray(emptyList()))
 		}.toString()
 	}
 

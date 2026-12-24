@@ -107,6 +107,10 @@ class UntisMasterDataRepository constructor(
 		if (isStudentLike) Result.success(Unit)
 		else studentDirectoryRepository?.loadStudents() ?: Result.success(Unit)
 
+	override suspend fun recordReferencedStudents(people: List<com.deelabs.untisplus.api.model.untis.Person>) {
+		studentDirectoryRepository?.addKnownStudents(people)
+	}
+
 	override suspend fun searchStudents(query: String): Map<Long, Triple<String, String, String?>> {
 		if (isStudentLike || query.isBlank()) return emptyMap()
 		val repo = studentDirectoryRepository ?: return emptyMap()

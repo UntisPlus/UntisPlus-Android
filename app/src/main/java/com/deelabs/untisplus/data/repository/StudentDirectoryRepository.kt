@@ -1,6 +1,7 @@
 package com.deelabs.untisplus.data.repository
 
 import com.deelabs.untisplus.api.client.StudentDirectoryRecipient
+import com.deelabs.untisplus.api.model.untis.Person
 import com.deelabs.untisplus.api.model.untis.enumeration.ElementType
 import com.deelabs.untisplus.api.model.untis.timetable.PeriodElement
 import com.deelabs.untisplus.data.database.entities.jsonRpcApiUrlString
@@ -138,7 +139,8 @@ class StudentDirectoryRepository(
 				val className = recipient.className?.takeIf { it.isNotBlank() }
 					?: recipient.subtitle?.takeIf { it.isNotBlank() }
 					?: groupClass
-				putInfo(id, name, name, className)
+				// Official Student.getDisplayName() (first + last) vs getDisplayTitleInverted() (last + first).
+				putInfo(id, name, invertFullName(name), className)
 			}
 
 			runCatching { api.getStudentRecipients(restBase, token) }
@@ -205,7 +207,7 @@ class StudentDirectoryRepository(
 			val className = recipient.className?.takeIf { it.isNotBlank() }
 				?: recipient.subtitle?.takeIf { it.isNotBlank() }
 			found[id] = _students.value[id]?.copy(className = className ?: _students.value[id]?.className)
-				?: StudentDirectoryInfo(id, name, name, className)
+				?: StudentDirectoryInfo(id, name, invertFullName(name), className)
 		}
 
 		val first = runCatching { api.searchStudents(restBase, token, q) }.getOrDefault(emptyList())
@@ -234,6 +236,29 @@ class StudentDirectoryRepository(
 		cachedAtMillis = System.currentTimeMillis()
 		android.util.Log.i("StudentDirectory", "search '$q' -> ${found.size} students (total cached ${_students.value.size})")
 		found.values.toList()
+	}
+
+	/** Official `Student.getDisplayTitleInverted()`: lastName + " " + firstName. */
+	private fun invertFullName(name: String): String {
+		val parts = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+		return if (parts.size >= 2) "${parts.last()} ${parts.dropLast(1).joinToString(" ")}" else name
+	}
+
+	/** Record official first/last names from `getPeriodData2017.referencedStudents`. */
+	suspend fun addKnownStudents(people: Collection<Person>) = withContext(Dispatchers.IO) {
+		if (people.isEmpty()) return@withContext
+		_students.update { current ->
+			val updated = current.toMutableMap()
+			people.forEach { person ->
+				if (person.id <= 0) return@forEach
+				val short = listOfNotNull(person.firstName, person.lastName).filter { it.isNotBlank() }.joinToString(" ")
+				val full = listOfNotNull(person.lastName, person.firstName).filter { it.isNotBlank() }.joinToString(" ")
+				if (short.isBlank()) return@forEach
+				val existing = updated[person.id]
+				updated[person.id] = StudentDirectoryInfo(person.id, short, full, existing?.className)
+			}
+			updated.toSortedMap().toMap()
+		}
 	}
 
 	/** Local case- and whitespace-insensitive matching over official short/full names and class. */

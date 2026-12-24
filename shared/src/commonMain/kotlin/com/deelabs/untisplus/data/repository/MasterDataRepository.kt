@@ -48,6 +48,9 @@ interface MasterDataRepository {
 	/** On-demand official student search: id -> (shortName, fullName, className?). */
 	suspend fun searchStudents(query: String): Map<Long, Triple<String, String, String?>> = emptyMap()
 
+	/** Record students from official `getPeriodData2017.referencedStudents`. */
+	suspend fun recordReferencedStudents(people: List<com.deelabs.untisplus.api.model.untis.Person>) = Unit
+
 	/** Loads responsible class teachers from official `view/v1/timetable/filter`. */
 	suspend fun loadClassTeachers(): Result<Unit> = Result.success(Unit)
 

@@ -143,6 +143,7 @@ fun TimetableItemDetailsDialog(
 				}
 				studentData = it.referencedStudents.toSet()
 				absenceCheckState.studentData = studentData ?: emptySet()
+				masterDataRepository.recordReferencedStudents(it.referencedStudents)
 			}
 	}
 

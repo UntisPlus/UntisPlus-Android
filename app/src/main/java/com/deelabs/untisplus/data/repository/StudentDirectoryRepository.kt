@@ -26,6 +26,8 @@ data class StudentDirectoryInfo(
 	val shortName: String,
 	val fullName: String,
 	val className: String? = null,
+	/** School-configured abbreviation (Kürzel) accepted by the official search endpoint. */
+	val shortCode: String? = null,
 )
 
 /**
@@ -51,7 +53,7 @@ class StudentDirectoryRepository(
 
 	fun nameOf(id: Long): String? = _students.value[id]?.fullName
 	fun fullNameOf(id: Long): String? = _students.value[id]?.fullName
-	fun shortNameOf(id: Long): String? = _students.value[id]?.shortName
+	fun shortNameOf(id: Long): String? = _students.value[id]?.let { it.shortCode ?: it.shortName }
 	fun classOf(id: Long): String? = _students.value[id]?.className
 
 	/** Set by MasterDataRepository to resolve student class ids to class names. */
@@ -96,6 +98,7 @@ class StudentDirectoryRepository(
 					shortName = resolvedShort,
 					fullName = resolvedFull,
 					className = className ?: existing?.className,
+					shortCode = existing?.shortCode,
 				)
 			}
 
@@ -139,8 +142,9 @@ class StudentDirectoryRepository(
 				val className = recipient.className?.takeIf { it.isNotBlank() }
 					?: recipient.subtitle?.takeIf { it.isNotBlank() }
 					?: groupClass
-				// Official Student.getDisplayName() (first + last) vs getDisplayTitleInverted() (last + first).
-				putInfo(id, name, invertFullName(name), className)
+				// REST displayName is already lastName + firstName (official inverted full name);
+				// the short form is firstName + lastName (Student.getDisplayName()).
+				putInfo(id, invertFullName(name), name, className)
 			}
 
 			runCatching { api.getStudentRecipients(restBase, token) }
@@ -199,6 +203,10 @@ class StudentDirectoryRepository(
 		val q = query.trim()
 		val found = linkedMapOf<Long, StudentDirectoryInfo>()
 
+		val first = runCatching { api.searchStudents(restBase, token, q) }.getOrDefault(emptyList())
+		// A short, space-free query with few exact matches is the school's Kürzel (e.g. "esksto", "evadee").
+		val kuerzel = q.takeIf { it.isNotBlank() && !it.contains(' ') && it.length <= 8 && first.size <= 3 }
+
 		fun add(recipient: StudentDirectoryRecipient) {
 			val id = recipient.personId?.takeIf { it > 0 }
 				?: recipient.id?.takeIf { it > 0 }
@@ -206,11 +214,13 @@ class StudentDirectoryRepository(
 			val name = recipient.displayName?.takeIf { it.isNotBlank() } ?: id.toString()
 			val className = recipient.className?.takeIf { it.isNotBlank() }
 				?: recipient.subtitle?.takeIf { it.isNotBlank() }
-			found[id] = _students.value[id]?.copy(className = className ?: _students.value[id]?.className)
-				?: StudentDirectoryInfo(id, name, invertFullName(name), className)
+			val existing = _students.value[id]
+			found[id] = existing?.copy(
+				className = className ?: existing.className,
+				shortCode = kuerzel ?: existing.shortCode,
+			) ?: StudentDirectoryInfo(id, invertFullName(name), name, className, kuerzel)
 		}
 
-		val first = runCatching { api.searchStudents(restBase, token, q) }.getOrDefault(emptyList())
 		first.forEach(::add)
 
 		val wordQueries = q.split(Regex("\\s+")).filter { it.length >= 2 && !it.equals(q, ignoreCase = true) }.distinct()
@@ -262,7 +272,7 @@ class StudentDirectoryRepository(
 				val full = listOfNotNull(person.lastName, person.firstName).filter { it.isNotBlank() }.joinToString(" ")
 				if (short.isBlank()) return@forEach
 				val existing = updated[person.id]
-				updated[person.id] = StudentDirectoryInfo(person.id, short, full, existing?.className)
+				updated[person.id] = StudentDirectoryInfo(person.id, short, full, existing?.className, existing?.shortCode)
 			}
 			updated.toSortedMap().toMap()
 		}
@@ -277,6 +287,7 @@ class StudentDirectoryRepository(
 			info.shortName.lowercase().contains(q) || info.fullName.lowercase().contains(q) ||
 				info.shortName.lowercase().replace(" ", "").contains(compact) ||
 				info.fullName.lowercase().replace(" ", "").contains(compact) ||
+				info.shortCode?.lowercase()?.contains(compact) == true ||
 				info.className?.lowercase()?.contains(q) == true
 		}
 	}

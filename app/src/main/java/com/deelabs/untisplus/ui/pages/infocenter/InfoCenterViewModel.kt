@@ -246,6 +246,9 @@ class InfoCenterViewModel constructor(
 	private val _recipientItems = MutableStateFlow<List<MessageRecipientItem>>(emptyList())
 	val recipientItems: StateFlow<List<MessageRecipientItem>> = _recipientItems.asStateFlow()
 
+	/** All recipients loaded for the current option/filter, used for reliable local search. */
+	private val _recipientBaseItems = MutableStateFlow<List<MessageRecipientItem>>(emptyList())
+
 	private val _recipientFilters = MutableStateFlow<List<MessageRecipientFilter>>(emptyList())
 	val recipientFilters: StateFlow<List<MessageRecipientFilter>> = _recipientFilters.asStateFlow()
 
@@ -298,7 +301,7 @@ class InfoCenterViewModel constructor(
 		_selectedRecipientFilters.value = emptyMap()
 		val filters = getMessages.getRecipientFilters(option)
 		_recipientFilters.value = filters
-		_recipientItems.value = runCatching { getMessages.getRecipients(option) }
+		val base = runCatching { getMessages.getRecipients(option) }
 			.getOrElse {
 				runCatching { getMessages.getRecipientGroups() }
 					.getOrDefault(emptyList())
@@ -313,6 +316,8 @@ class InfoCenterViewModel constructor(
 						)
 					}
 			}
+		_recipientBaseItems.value = base
+		_recipientItems.value = base
 	}
 
 	fun onRecipientSearch(searchText: String) {
@@ -320,16 +325,22 @@ class InfoCenterViewModel constructor(
 			val option = _recipientOption.value
 			val activeFilters = activeRecipientFilters()
 			val isCustomRoles = option == MessageRecipientOptions.CUSTOM || option in MessageRecipientOptions.colleagueOptions
-			val items = if (isCustomRoles) {
-				getMessages.filterAndSearchRecipients(option, activeFilters, searchText)
-			} else if (activeFilters.isNotEmpty()) {
-				getMessages.filterAndSearchRecipients(option, activeFilters, searchText)
-			} else if (searchText.isBlank()) {
-				getMessages.getRecipients(option)
-			} else {
-				getMessages.searchRecipients(option, searchText)
+			val query = searchText.trim()
+			val localMatches = _recipientBaseItems.value.filter { it.matches(query) }
+			val remote = runCatching {
+				when {
+					isCustomRoles || activeFilters.isNotEmpty() ->
+						getMessages.filterAndSearchRecipients(option, activeFilters, query)
+					query.isBlank() -> getMessages.getRecipients(option)
+					else -> getMessages.searchRecipients(option, query)
+				}
+			}.getOrDefault(emptyList())
+			// Always keep local matches: server search may fail (403/empty) even when
+			// the person is present in the loaded recipient list.
+			_recipientItems.value = (remote + localMatches).distinctBy { it.key }
+			if (query.isBlank() && remote.isNotEmpty()) {
+				_recipientBaseItems.value = remote
 			}
-			_recipientItems.value = items
 		}
 	}
 
@@ -339,11 +350,21 @@ class InfoCenterViewModel constructor(
 				if (item == null) current - type else current + (type to item)
 			}
 			val activeFilters = activeRecipientFilters()
-			_recipientItems.value = if (activeFilters.isEmpty())
+			val results = if (activeFilters.isEmpty())
 				getMessages.getRecipients(_recipientOption.value)
 			else
 				getMessages.filterAndSearchRecipients(_recipientOption.value, activeFilters, "")
+			_recipientBaseItems.value = results
+			_recipientItems.value = results
 		}
+	}
+
+	private fun MessageRecipientItem.matches(query: String): Boolean {
+		if (query.isBlank()) return true
+		val q = query.lowercase()
+		return displayName.lowercase().contains(q) ||
+			subtitle?.lowercase()?.contains(q) == true ||
+			tags.any { it.lowercase().contains(q) }
 	}
 
 	private fun activeRecipientFilters(): List<MessageRecipientFilter> {

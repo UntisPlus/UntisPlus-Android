@@ -72,7 +72,11 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -676,7 +680,7 @@ private fun ComposeMessageDialog(
 											)
 											Column(modifier = Modifier.padding(start = 8.dp)) {
 												Text(
-													text = item.displayName,
+													text = highlightSearchMatches(item.displayName, recipientSearch.trim()),
 													style = MaterialTheme.typography.bodyLarge
 												)
 												val details = listOfNotNull(
@@ -685,7 +689,7 @@ private fun ComposeMessageDialog(
 												).joinToString(" · ")
 												if (details.isNotBlank()) {
 													Text(
-														text = details,
+														text = highlightSearchMatches(details, recipientSearch.trim()),
 														style = MaterialTheme.typography.bodySmall,
 														color = MaterialTheme.colorScheme.onSurfaceVariant
 													)
@@ -1498,6 +1502,26 @@ private fun readAttachment(
 	val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
 	com.deelabs.untisplus.data.repository.MessageAttachmentFile(name, mime, bytes)
 }.getOrNull()
+
+/** Bolds every case-insensitive occurrence of the applied search text (same as Absences manager). */
+private fun highlightSearchMatches(text: String, query: String): AnnotatedString {
+	if (query.isBlank()) return AnnotatedString(text)
+	return buildAnnotatedString {
+		var index = 0
+		while (index < text.length) {
+			val found = text.indexOf(query, index, ignoreCase = true)
+			if (found < 0) {
+				append(text, index, text.length)
+				break
+			}
+			append(text, index, found)
+			withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+				append(text, found, found + query.length)
+			}
+			index = found + query.length
+		}
+	}
+}
 
 private fun String.htmlToPlainText(): String =
 	HtmlCompat.fromHtml(this, HtmlCompat.FROM_HTML_MODE_COMPACT)

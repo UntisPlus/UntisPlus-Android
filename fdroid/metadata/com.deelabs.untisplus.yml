@@ -53,5 +53,5 @@ MaintainerNotes: |-
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
 UpdateCheckData: fdroid/version.txt|versionCode=(\d+)|.|versionName=(v[0-9]+\.[0-9]+\.[0-9]+)
-CurrentVersion: v1.7.0
-CurrentVersionCode: 1070099
+CurrentVersion: v2.0.0
+CurrentVersionCode: 2000099

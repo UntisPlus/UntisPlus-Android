@@ -1,0 +1,9 @@
+UntisPlus 2.0 brings official Untis Mobile 6.9.0 parity on official-direct WebUntis, with no tracking, no third-party SDKs and no automatic phone-home.
+
+Messenger: official recipient options (parents, students, teacher, colleagues, custom), school-configured filters and search, bold match highlighting, full-screen two-step composer, multipart file attachments, drafts, read receipts, revoke, and save/discard prompt.
+
+Lesson details & class book: teaching content, students/absences, homework with official filters and creation, class-register entries and notes, school-configured platform integrations, and school-rights gating throughout.
+
+Timetable & Info Center: three Glance widgets (Next Lesson, Daily Overview, Holiday Countdown), holidays countdown, local missing-lessons tracker, absence notes (local and optional proxy), SAA absences, contact details and photo, room finder, and student/parent account polish.
+
+Project: detached from the BetterUntis fork network, four signed variants from one key, reproducible F-Droid builds with NonFreeNet only, and GitHub Actions release automation.

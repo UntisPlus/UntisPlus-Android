@@ -91,32 +91,25 @@ class TimetableMapper constructor(
 		contextType: ElementType,
 		includeOrgIds: Boolean = true,
 	): List<Event<TimetableItem>> {
+		val showFullNames = userSettings.timetableShowFullNames
+		fun PeriodItem.labels(type: ElementType) = if (showFullNames)
+			getLongAnnotated(type, includeOrgIds = includeOrgIds)
+		else
+			getShortAnnotated(type, includeOrgIds = includeOrgIds)
 		return map { periodItem ->
 			Event(
-				title = periodItem.getShort(ElementType.SUBJECT),
+				title = if (showFullNames) periodItem.getLong(ElementType.SUBJECT) else periodItem.getShort(ElementType.SUBJECT),
 				top = (
 					if (contextType == ElementType.TEACHER)
-						periodItem.getShortAnnotated(
-							ElementType.CLASS,
-							includeOrgIds = includeOrgIds
-						)
+						periodItem.labels(ElementType.CLASS)
 					else
-						periodItem.getShortAnnotated(
-							ElementType.TEACHER,
-							includeOrgIds = includeOrgIds
-						)
+						periodItem.labels(ElementType.TEACHER)
 					),
 				bottom = (
 					if (contextType == ElementType.ROOM)
-						periodItem.getShortAnnotated(
-							ElementType.CLASS,
-							includeOrgIds = includeOrgIds
-						)
+						periodItem.labels(ElementType.CLASS)
 					else
-						periodItem.getShortAnnotated(
-							ElementType.ROOM,
-							includeOrgIds = includeOrgIds
-						)
+						periodItem.labels(ElementType.ROOM)
 					),
 				eventStyle = getColorScheme(userSettings, periodItem),
 				start = periodItem.originalPeriod.startDateTime.toJavaLocalDateTime(),

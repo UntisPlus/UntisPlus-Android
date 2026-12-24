@@ -22,6 +22,20 @@ import kotlin.math.roundToInt
 fun SettingsCategoryTimetable(navController: NavController, viewModel: SettingsScreenViewModel) {
 	val args = viewModel.savedStateHandle.toRoute<AppRoutes.Settings.Timetable>()
 
+	SwitchPreference(
+		title = { Text(stringResource(R.string.preference_timetable_show_full_names)) },
+		summary = { Text(stringResource(R.string.preference_timetable_show_full_names_desc)) },
+		leadingContent = {
+			Icon(
+				painter = painterResource(id = R.drawable.all_teachers),
+				contentDescription = null
+			)
+		},
+		settingsRepository = viewModel.userSettingsRepository,
+		value = { it.timetableShowFullNames },
+		onValueChange = { timetableShowFullNames = it }
+	)
+
 	Preference(
 		title = { Text(stringResource(R.string.preference_timetable_hidden_subjects)) },
 		summary = { Text(stringResource(R.string.preference_timetable_hidden_subjects_desc)) },

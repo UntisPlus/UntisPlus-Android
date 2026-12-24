@@ -365,17 +365,28 @@ fun ElementPickerElements(
 				contentPadding = contentPadding
 			) {
 				items(
-					items = items.keys
-						.map {
-							object {
-								val element = it
-								val name = masterDataRepository.getShortName(it)
-								val fullName = masterDataRepository.getLongName(it)
-								val enabled = masterDataRepository.isAllowed(it)
+					items = run {
+						val query = filter.trim().lowercase()
+						val compactQuery = query.replace(" ", "")
+						items.keys
+							.map {
+								object {
+									val element = it
+									val name = masterDataRepository.getShortName(it)
+									val fullName = masterDataRepository.getLongName(it)
+									val enabled = masterDataRepository.isAllowed(it)
+								}
 							}
-						}
-						.filter { it.name.contains(filter, true) || it.fullName.contains(filter, true) }
-						.sortedWith(compareBy({ !it.enabled }, { it.name })),
+							.filter { item ->
+								val short = item.name.lowercase()
+								val long = item.fullName.lowercase()
+								query.isBlank() ||
+									short.contains(query) || long.contains(query) ||
+									short.replace(" ", "").contains(compactQuery) ||
+									long.replace(" ", "").contains(compactQuery)
+							}
+							.sortedWith(compareBy({ !it.enabled }, { it.name }))
+					},
 					key = { it.hashCode() }
 				) { item ->
 					val interactionSource = remember { MutableInteractionSource() }

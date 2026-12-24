@@ -86,6 +86,26 @@ class PeriodItem(
 		}
 	}
 
+	fun getLongAnnotated(
+		type: ElementType,
+		list: HashSet<PeriodElement> = getListFor(type),
+		includeOrgIds: Boolean = true
+	): AnnotatedString {
+		return buildAnnotatedString {
+			list.forEach {
+				if (length > 0) append(ELEMENT_NAME_SEPARATOR)
+				append(masterDataRepository?.getLongName(it.id, type) ?: ELEMENT_NAME_UNKNOWN)
+
+				if (includeOrgIds && it.id != it.orgId && it.orgId != 0L) {
+					append(ELEMENT_NAME_SEPARATOR)
+					withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) {
+						append(masterDataRepository?.getLongName(it.orgId, type) ?: ELEMENT_NAME_UNKNOWN)
+					}
+				}
+			}
+		}
+	}
+
 	fun isCancelled(): Boolean = originalPeriod.`is`.contains(PeriodState.CANCELLED)
 
 	fun isIrregular(): Boolean = forceIrregular || originalPeriod.`is`.contains(PeriodState.IRREGULAR)

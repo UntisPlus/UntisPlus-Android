@@ -104,6 +104,7 @@ message UserSettings {
   bool wakeUpAlarmSound = 77 [default = true];
   bool wakeUpAlarmVibrate = 78 [default = true];
   repeated int64 hiddenSubjects = 82;
+  bool timetableShowFullNames = 83 [default = false];
 }
 
 message GlobalSettings {

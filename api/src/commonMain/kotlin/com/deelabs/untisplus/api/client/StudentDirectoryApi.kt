@@ -1,10 +1,40 @@
 package com.deelabs.untisplus.api.client
 
+import com.deelabs.untisplus.api.model.request.BaseParams
+import com.deelabs.untisplus.api.model.request.RequestData
+import com.deelabs.untisplus.api.model.response.BaseResponse
+import com.deelabs.untisplus.api.model.untis.Auth
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngineFactory
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+
+/** Official `getStudents2017` JSON-RPC student (short name, full name, class ids). */
+@Serializable
+data class Student2017Dto(
+	val id: Long,
+	val name: String? = null,
+	val firstName: String? = null,
+	val lastName: String? = null,
+	val klassenIds: List<Long> = emptyList(),
+)
+
+@Serializable
+data class Students2017Result(
+	val students: List<Student2017Dto> = emptyList(),
+)
+
+@Serializable
+data class Students2017Response(
+	val result: Students2017Result? = null,
+) : BaseResponse()
+
+@Serializable
+data class GetStudentsParams(
+	val masterDataTimestamp: Long = 0,
+	val auth: Auth,
+) : BaseParams()
 
 /** Official `Recipient` from `view/v1/messages/recipients/STUDENTS` and `/search`. */
 @Serializable
@@ -65,6 +95,21 @@ open class StudentDirectoryApi(
 	httpClientConfig = config,
 	jsonBlock = jsonBlock
 ) {
+	/** Official JSON-RPC `getStudents2017` returning all students with short + full names. */
+	open suspend fun getStudents2017(
+		apiUrl: String,
+		user: String?,
+		key: String?,
+	): Students2017Response {
+		return request(
+			apiUrl,
+			RequestData(
+				method = "getStudents2017",
+				params = listOf(GetStudentsParams(auth = Auth(user, key)))
+			)
+		).body()
+	}
+
 	open suspend fun getStudentRecipients(
 		restApiUrl: String,
 		bearerToken: String,

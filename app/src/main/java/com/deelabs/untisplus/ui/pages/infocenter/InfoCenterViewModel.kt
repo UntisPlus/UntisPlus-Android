@@ -340,7 +340,7 @@ class InfoCenterViewModel constructor(
 			.map { (id, info) ->
 				MessageRecipientItem(
 					key = "student:$id",
-					displayName = info.name,
+					displayName = info.fullName,
 					subtitle = info.className,
 					userIds = listOf(id),
 				)
@@ -360,7 +360,7 @@ class InfoCenterViewModel constructor(
 					.map { info ->
 						MessageRecipientItem(
 							key = "student:${info.id}",
-							displayName = info.name,
+							displayName = info.fullName,
 							subtitle = info.className,
 							userIds = listOf(info.id),
 						)

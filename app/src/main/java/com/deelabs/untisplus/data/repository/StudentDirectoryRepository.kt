@@ -3,6 +3,7 @@ package com.deelabs.untisplus.data.repository
 import com.deelabs.untisplus.api.client.StudentDirectoryRecipient
 import com.deelabs.untisplus.api.model.untis.enumeration.ElementType
 import com.deelabs.untisplus.api.model.untis.timetable.PeriodElement
+import com.deelabs.untisplus.data.database.entities.jsonRpcApiUrlString
 import com.deelabs.untisplus.modules.StudentDirectoryApiFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,20 +19,20 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
-/** A student known from official WebUntis endpoints, with class name when provided. */
+/** A student known from official WebUntis endpoints, with short name, full name and class. */
 data class StudentDirectoryInfo(
 	val id: Long,
-	val name: String,
+	val shortName: String,
+	val fullName: String,
 	val className: String? = null,
 )
 
 /**
  * Official-direct student directory for timetable element search and messenger recipients.
  *
- * Bootstrap is intentionally cheap (3 official requests) so pickers never hang on slow
- * mobile connections. When the user types a query, [searchStudents] calls the official
- * `GET view/v1/messages/recipients/STUDENTS/search` endpoint on demand and only expands
- * into progressive two-letter prefixes if the server caps the result count.
+ * Uses official `getStudents2017` JSON-RPC (short + full names and class ids for every
+ * student), messenger recipient sections/groups (class names), `view/v2/messages/users`,
+ * and on-demand `recipients/STUDENTS/search` queries. No proxy or third-party service.
  */
 class StudentDirectoryRepository(
 	private val userRepository: UserRepository,
@@ -44,16 +45,19 @@ class StudentDirectoryRepository(
 		.map { names -> names.keys.sorted().map { PeriodElement(ElementType.STUDENT, it) } }
 		.stateIn(scope, SharingStarted.Eagerly, emptyList())
 	val studentNames: StateFlow<Map<Long, String>> = _students
-		.map { names -> names.mapValues { it.value.name } }
+		.map { names -> names.mapValues { it.value.fullName } }
 		.stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
-	fun nameOf(id: Long): String? = _students.value[id]?.name
+	fun nameOf(id: Long): String? = _students.value[id]?.fullName
+	fun shortNameOf(id: Long): String? = _students.value[id]?.shortName
 	fun classOf(id: Long): String? = _students.value[id]?.className
+
+	/** Set by MasterDataRepository to resolve student class ids to class names. */
+	var classNamesProvider: (() -> Map<Long, String>)? = null
 
 	private var cachedUserId: Long? = null
 	private var cachedAtMillis: Long = 0L
 
-	/** Fast bootstrap (no bulk crawling) so UI never shows endless loading. */
 	suspend fun loadStudents(force: Boolean = false): Result<Unit> = withContext(Dispatchers.IO) {
 		runCatching {
 			val user = userRepository.currentUser ?: return@runCatching
@@ -63,28 +67,54 @@ class StudentDirectoryRepository(
 			}
 
 			val names = linkedMapOf<Long, StudentDirectoryInfo>()
+			val classNames = classNamesProvider?.invoke().orEmpty()
+
+			fun putInfo(id: Long, short: String, full: String, className: String?) {
+				if (id <= 0) return
+				val existing = names[id]
+				names[id] = StudentDirectoryInfo(
+					id = id,
+					shortName = short.ifBlank { existing?.shortName ?: id.toString() },
+					fullName = full.ifBlank { existing?.fullName ?: short.ifBlank { id.toString() } },
+					className = className ?: existing?.className,
+				)
+			}
+
 			user.userData.children.filterNotNull().forEach { child ->
 				val name = listOfNotNull(child.firstName, child.lastName).filter { it.isNotBlank() }.joinToString(" ")
-				if (child.id > 0 && name.isNotBlank()) names[child.id] = StudentDirectoryInfo(child.id, name)
+				if (name.isNotBlank()) putInfo(child.id, name, name, null)
 			}
 
 			val api = studentDirectoryApiFactory.create()
 			val restBase = studentDirectoryApiFactory.restApiUrl()
 			val token = studentDirectoryApiFactory.bearerToken()
 
+			// Primary source: official JSON-RPC returns the entire student body with
+			// official short names, first/last names and class ids.
+			runCatching { api.getStudents2017(user.jsonRpcApiUrlString, user.user, user.key) }
+				.onSuccess { response ->
+					response.result?.students.orEmpty().forEach { student ->
+						val full = listOfNotNull(student.firstName, student.lastName)
+							.filter { it.isNotBlank() }.joinToString(" ")
+						val short = student.name?.takeIf { it.isNotBlank() } ?: full
+						val className = student.klassenIds.firstNotNullOfOrNull { classNames[it] }
+						putInfo(student.id, short, full, className)
+					}
+					android.util.Log.i("StudentDirectory", "getStudents2017 -> ${response.result?.students?.size ?: 0} students")
+				}
+				.onFailure {
+					android.util.Log.w("StudentDirectory", "getStudents2017 failed: ${it.message}")
+				}
+
 			fun addRecipient(recipient: StudentDirectoryRecipient, groupClass: String? = null) {
 				val personId = recipient.personId?.takeIf { it > 0 }
 				val recipientId = recipient.id?.takeIf { it > 0 }
 				val id = personId ?: recipientId ?: return
-				val name = recipient.displayName?.takeIf { it.isNotBlank() }
-					?: recipient.className?.takeIf { it.isNotBlank() }
-					?: id.toString()
+				val name = recipient.displayName?.takeIf { it.isNotBlank() } ?: id.toString()
 				val className = recipient.className?.takeIf { it.isNotBlank() }
 					?: recipient.subtitle?.takeIf { it.isNotBlank() }
 					?: groupClass
-				val info = StudentDirectoryInfo(id, name, className)
-				names.putIfAbsent(id, info)
-				if (recipientId != null && recipientId != id) names.putIfAbsent(recipientId, info)
+				putInfo(id, name, name, className)
 			}
 
 			runCatching { api.getStudentRecipients(restBase, token) }
@@ -94,7 +124,7 @@ class StudentDirectoryRepository(
 						section.groups.forEach { group ->
 							val groupClass = group.title?.takeIf { it.isNotBlank() }
 							group.personIds.filter { it > 0 }.forEach { id ->
-								names.putIfAbsent(id, StudentDirectoryInfo(id, "Student $id", groupClass))
+								putInfo(id, "Student $id", "Student $id", groupClass)
 							}
 							group.recipients.forEach { addRecipient(it, groupClass) }
 						}
@@ -116,9 +146,8 @@ class StudentDirectoryRepository(
 						if (u.type.equals("TEACHER", ignoreCase = true) || u.role.equals("TEACHER", ignoreCase = true)) return@forEach
 						val name = u.displayName?.takeIf { it.isNotBlank() }
 							?: listOfNotNull(u.firstName, u.lastName).filter { it.isNotBlank() }.joinToString(" ")
-						names.putIfAbsent(id, StudentDirectoryInfo(id, name.ifBlank { id.toString() }))
+						if (name.isNotBlank()) putInfo(id, name, name, null)
 					}
-					android.util.Log.i("StudentDirectory", "view/v2/messages/users -> ${users.size} users")
 				}
 				.onFailure {
 					android.util.Log.w("StudentDirectory", "view/v2/messages/users failed: ${it.message}")
@@ -135,10 +164,7 @@ class StudentDirectoryRepository(
 		}
 	}
 
-	/**
-	 * On-demand search using the official endpoint. If the response hits the server cap,
-	 * progressively refines with appended letters so no students are hidden behind the cap.
-	 */
+	/** On-demand search with progressive refinement if the server caps a short query. */
 	suspend fun searchStudents(query: String): List<StudentDirectoryInfo> = withContext(Dispatchers.IO) {
 		val user = userRepository.currentUser ?: return@withContext emptyList()
 		val api = studentDirectoryApiFactory.create()
@@ -154,14 +180,13 @@ class StudentDirectoryRepository(
 			val name = recipient.displayName?.takeIf { it.isNotBlank() } ?: id.toString()
 			val className = recipient.className?.takeIf { it.isNotBlank() }
 				?: recipient.subtitle?.takeIf { it.isNotBlank() }
-			found[id] = StudentDirectoryInfo(id, name, className)
+			found[id] = _students.value[id]?.copy(className = className ?: _students.value[id]?.className)
+				?: StudentDirectoryInfo(id, name, name, className)
 		}
 
 		val first = runCatching { api.searchStudents(restBase, token, q) }.getOrDefault(emptyList())
 		first.forEach(::add)
 
-		// Full names ("Eskil Stockman") may not match a short-name index; also search
-		// individual words so the local short/full-name filter can find the person.
 		val wordQueries = q.split(Regex("\\s+")).filter { it.length >= 2 && !it.equals(q, ignoreCase = true) }.distinct()
 		if (wordQueries.isNotEmpty()) {
 			coroutineScope {
@@ -170,7 +195,6 @@ class StudentDirectoryRepository(
 			}.flatten().forEach(::add)
 		}
 
-		// Only refine when a short query is capped (recipientSearchMaxResult, typically 100).
 		if (first.size >= SEARCH_CAP && q.length < 3) {
 			val prefixes = ('a'..'z').map { "$q$it" } + ('0'..'9').map { "$q$it" }
 			prefixes.chunked(BATCH_SIZE).forEach { batch ->
@@ -181,7 +205,6 @@ class StudentDirectoryRepository(
 			}
 		}
 
-		// Cache discovered names/classes for other screens (timetable titles, absences, ...).
 		_students.update { current -> current + found }
 		cachedUserId = user.id
 		cachedAtMillis = System.currentTimeMillis()

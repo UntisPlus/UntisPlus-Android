@@ -32,6 +32,11 @@ class UntisMasterDataRepository constructor(
 	private val timetableFilterApiFactory: com.deelabs.untisplus.modules.TimetableFilterApiFactory? = null,
 ) : MasterDataRepository {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO);
+	init {
+		studentDirectoryRepository?.classNamesProvider = {
+			_userData.value?.klassen.orEmpty().associate { it.id to it.name }
+		}
+	}
 	private val classTeachersMutex = kotlinx.coroutines.sync.Mutex()
 	private var classTeachersLoadedFor: Long? = null
 
@@ -105,7 +110,7 @@ class UntisMasterDataRepository constructor(
 	override suspend fun searchStudents(query: String): Map<Long, Pair<String, String?>> {
 		if (isStudentLike || query.isBlank()) return emptyMap()
 		val repo = studentDirectoryRepository ?: return emptyMap()
-		return repo.searchStudents(query).associate { it.id to (it.name to it.className) }
+		return repo.searchStudents(query).associate { it.id to (it.fullName to it.className) }
 	}
 
 	override suspend fun loadClassTeachers(): Result<Unit> {
@@ -169,7 +174,7 @@ class UntisMasterDataRepository constructor(
 
 	override fun getShortName(id: Long, type: ElementType?, default: String): String =
 		ElementDisplayName.shortName(id, type, _userData.value)
-			?: (type?.takeIf { it == ElementType.STUDENT }?.let { studentDirectoryRepository?.nameOf(id) })
+			?: (type?.takeIf { it == ElementType.STUDENT }?.let { studentDirectoryRepository?.shortNameOf(id) })
 			?: default
 
 	override fun getShortName(periodElement: PeriodElement, default: String) =

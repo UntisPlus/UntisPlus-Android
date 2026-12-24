@@ -116,9 +116,7 @@ class UntisMasterDataRepository constructor(
 		val repo = studentDirectoryRepository ?: return emptyMap()
 		val local = repo.localMatches(query)
 		val remote = runCatching { repo.searchStudents(query) }.getOrDefault(emptyList())
-		val result = (local + remote).associate { it.id to Triple(it.shortName, it.fullName, it.className) }
-		android.util.Log.i("StudentDirectory", "masterData.searchStudents('$query') -> ${result.size} (local=${local.size}, remote=${remote.size}, cached=${repo.studentInfo.value.size})")
-		return result
+		return (local + remote).associate { it.id to Triple(it.shortName, it.fullName, it.className) }
 	}
 
 	override suspend fun loadClassTeachers(): Result<Unit> {

@@ -142,9 +142,9 @@ class StudentDirectoryRepository(
 				val className = recipient.className?.takeIf { it.isNotBlank() }
 					?: recipient.subtitle?.takeIf { it.isNotBlank() }
 					?: groupClass
-				// REST displayName is already lastName + firstName (official inverted full name);
-				// the short form is firstName + lastName (Student.getDisplayName()).
-				putInfo(id, invertFullName(name), name, className)
+				// REST displayName has no structured first/last fields: use it verbatim
+				// (official inversion is only computed from structured firstName/lastName).
+				putInfo(id, name, name, className)
 			}
 
 			runCatching { api.getStudentRecipients(restBase, token) }
@@ -218,7 +218,7 @@ class StudentDirectoryRepository(
 			found[id] = existing?.copy(
 				className = className ?: existing.className,
 				shortCode = kuerzel ?: existing.shortCode,
-			) ?: StudentDirectoryInfo(id, invertFullName(name), name, className, kuerzel)
+			) ?: StudentDirectoryInfo(id, name, name, className, kuerzel)
 		}
 
 		first.forEach(::add)
@@ -251,14 +251,7 @@ class StudentDirectoryRepository(
 		_students.update { current -> current + found }
 		cachedUserId = user.id
 		cachedAtMillis = System.currentTimeMillis()
-		android.util.Log.i("StudentDirectory", "search '$q' -> ${found.size} students (total cached ${_students.value.size})")
 		found.values.toList()
-	}
-
-	/** Official `Student.getDisplayTitleInverted()`: lastName + " " + firstName. */
-	private fun invertFullName(name: String): String {
-		val parts = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-		return if (parts.size >= 2) "${parts.last()} ${parts.dropLast(1).joinToString(" ")}" else name
 	}
 
 	/** Record official first/last names from `getPeriodData2017.referencedStudents`. */

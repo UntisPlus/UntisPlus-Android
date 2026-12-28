@@ -17,6 +17,8 @@ on:
       - '*.gradle.kts'
       - 'gradle.properties'
       - 'scripts/check-foss.sh'
+      - 'scripts/check-fdroid-metadata.py'
+      - 'fdroid/**'
   workflow_dispatch:
     inputs:
       version:
@@ -62,9 +64,11 @@ jobs:
           # The basic provider is MIT-licensed; avoid the proprietary enhanced cache.
           cache-provider: basic
 
-      - name: Verify FOSS dependency tree
+      - name: Verify FOSS dependency tree and F-Droid metadata
         shell: bash
-        run: ./scripts/check-foss.sh
+        run: |
+          ./scripts/check-foss.sh
+          python3 scripts/check-fdroid-metadata.py
 
       - name: Decode keystore
         env:

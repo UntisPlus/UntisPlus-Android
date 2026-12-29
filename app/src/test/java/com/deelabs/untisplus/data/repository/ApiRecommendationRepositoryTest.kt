@@ -14,8 +14,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ApiRecommendationRepositoryTest {
-	private fun repoWith(body: String, status: HttpStatusCode = HttpStatusCode.OK): ApiRecommendationRepository {
-		val client = HttpClient(MockEngine { respond(body, status, headersOf("Content-Type", ContentType.Application.Json.toString())) }) {
+	private fun repoWith(
+		body: String,
+		status: HttpStatusCode = HttpStatusCode.OK,
+		contentType: String = ContentType.Text.Plain.toString(),
+	): ApiRecommendationRepository {
+		val client = HttpClient(MockEngine { respond(body, status, headersOf("Content-Type", contentType)) }) {
 			install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
 		}
 		return ApiRecommendationRepository(client)
@@ -45,5 +49,13 @@ class ApiRecommendationRepositoryTest {
 		assertEquals(RecommendedApiProvider.OFFICIAL, repoWith("""not json""").fetch().provider)
 		assertEquals(RecommendedApiProvider.OFFICIAL, repoWith("""{}""", HttpStatusCode.NotFound).fetch().provider)
 		assertEquals(RecommendedApiProvider.OFFICIAL, repoWith("""{"provider":"unknown"}""").fetch().provider)
+	}
+
+	@Test
+	fun parsesTextPlainResponseLikeRawGithub() = runBlocking {
+		assertEquals(
+			RecommendedApiProvider.UNTISPLUS,
+			repoWith("""{"provider":"untisplus","customUrl":null,"note":"failover"}""", contentType = "text/plain; charset=utf-8").fetch().provider,
+		)
 	}
 }

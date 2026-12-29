@@ -2,10 +2,11 @@ package com.deelabs.untisplus.data.repository
 
 import com.deelabs.untisplus.data.model.github.GitHubApi
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /** Provider recommended by the GitHub failover config for newly created accounts. */
 enum class RecommendedApiProvider {
@@ -42,8 +43,10 @@ class ApiRecommendationRepository(
 	private val httpClient: HttpClient,
 ) {
 	suspend fun fetch(): ApiRecommendation = runCatching {
-		val config = httpClient.get(GitHubApi.URL_GITHUB_API_RECOMMENDATION)
-			.body<ApiRecommendationConfig>()
+		// raw.githubusercontent.com serves text/plain, so decode the body text explicitly
+		// instead of relying on Ktor ContentNegotiation's application/json matcher.
+		val raw = httpClient.get(GitHubApi.URL_GITHUB_API_RECOMMENDATION).bodyAsText()
+		val config = Json { ignoreUnknownKeys = true }.decodeFromString<ApiRecommendationConfig>(raw)
 		val provider = RecommendedApiProvider.parse(config.provider) ?: return@runCatching ApiRecommendation()
 		val url = config.customUrl?.trim()?.takeIf { it.isNotBlank() }
 		if (provider == RecommendedApiProvider.CUSTOM && url == null) {

@@ -109,28 +109,27 @@ class LoginDataInputViewModel constructor(
 		private set
 
 	init {
-		if (!isExistingUser) loadRecommendedProvider()
+		loadRecommendedProvider()
 	}
 
 	private fun loadRecommendedProvider() = viewModelScope.launch {
 		loadingRecommendation = true
 		val recommendation = apiRecommendationRepository.fetch()
 		recommendedProvider = recommendation.provider
-		when (recommendation.provider) {
-			RecommendedApiProvider.OFFICIAL -> apiProvider = ApiProvider.OFFICIAL
-			RecommendedApiProvider.UNTISPLUS -> apiProvider = ApiProvider.UNTISPLUS
-			RecommendedApiProvider.UNTISPLUS_BETA -> apiProvider = ApiProvider.UNTISPLUS_BETA
-			RecommendedApiProvider.CUSTOM -> {
-				recommendation.customUrl?.let { loginData.apiUrl.value = it }
-				apiProvider = ApiProvider.CUSTOM
+		if (!isExistingUser) {
+			when (recommendation.provider) {
+				RecommendedApiProvider.OFFICIAL -> apiProvider = ApiProvider.OFFICIAL
+				RecommendedApiProvider.UNTISPLUS -> apiProvider = ApiProvider.UNTISPLUS
+				RecommendedApiProvider.UNTISPLUS_BETA -> apiProvider = ApiProvider.UNTISPLUS_BETA
+				RecommendedApiProvider.CUSTOM -> {
+					recommendation.customUrl?.let { loginData.apiUrl.value = it }
+					apiProvider = ApiProvider.CUSTOM
+				}
 			}
 		}
 		loadingRecommendation = false
 	}
 
-	fun refreshRecommendedProvider() {
-		if (!isExistingUser) loadRecommendedProvider()
-	}
 
 	var searchMode by mutableStateOf(false)
 

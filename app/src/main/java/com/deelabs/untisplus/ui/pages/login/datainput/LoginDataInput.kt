@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import org.koin.androidx.compose.koinViewModel
 import com.journeyapps.barcodescanner.ScanContract
 import com.deelabs.untisplus.R
+import com.deelabs.untisplus.data.repository.RecommendedApiProvider
 import com.deelabs.untisplus.ui.common.AppScaffold
 import com.deelabs.untisplus.ui.common.LabeledCheckbox
 import com.deelabs.untisplus.ui.common.LabeledSwitch
@@ -387,45 +388,39 @@ fun LoginDataInput(
 					)
 					AnimatedVisibility(visible = viewModel.advanced) {
 						Column {
-							viewModel.recommendedProvider?.let { recommended ->
-								Text(
-									text = stringResource(
-										R.string.logindatainput_api_recommended,
-										recommended.name.replace('_', '-'),
-									),
-									style = MaterialTheme.typography.bodySmall,
-									color = MaterialTheme.colorScheme.onSurfaceVariant,
-									modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-								)
-								TextButton(
-									onClick = { viewModel.refreshRecommendedProvider() },
-									enabled = !viewModel.loadingRecommendation,
-									modifier = Modifier.padding(horizontal = 16.dp)
-								) {
-									Text(stringResource(R.string.logindatainput_api_recommended_refresh))
-								}
-							}
 							ProviderRow(
 								selected = viewModel.apiProvider == ApiProvider.OFFICIAL,
-								title = stringResource(id = R.string.logindatainput_api_official),
+								title = buildString {
+									append(stringResource(id = R.string.logindatainput_api_official))
+									appendRecommended(viewModel.recommendedProvider, RecommendedApiProvider.OFFICIAL)
+								},
 								subtitle = stringResource(id = R.string.logindatainput_api_official_desc),
 								onClick = { viewModel.apiProvider = ApiProvider.OFFICIAL }
 							)
 							ProviderRow(
 								selected = viewModel.apiProvider == ApiProvider.UNTISPLUS,
-								title = stringResource(id = R.string.logindatainput_api_untisplus),
+								title = buildString {
+									append(stringResource(id = R.string.logindatainput_api_untisplus))
+									appendRecommended(viewModel.recommendedProvider, RecommendedApiProvider.UNTISPLUS)
+								},
 								subtitle = stringResource(id = R.string.logindatainput_api_untisplus_desc),
 								onClick = { viewModel.apiProvider = ApiProvider.UNTISPLUS }
 							)
 							ProviderRow(
 								selected = viewModel.apiProvider == ApiProvider.UNTISPLUS_BETA,
-								title = stringResource(id = R.string.logindatainput_api_untisplus_beta),
+								title = buildString {
+									append(stringResource(id = R.string.logindatainput_api_untisplus_beta))
+									appendRecommended(viewModel.recommendedProvider, RecommendedApiProvider.UNTISPLUS_BETA)
+								},
 								subtitle = stringResource(id = R.string.logindatainput_api_untisplus_beta_desc),
 								onClick = { viewModel.apiProvider = ApiProvider.UNTISPLUS_BETA }
 							)
 							ProviderRow(
 								selected = viewModel.apiProvider == ApiProvider.CUSTOM,
-								title = stringResource(id = R.string.apiprovider_custom),
+								title = buildString {
+									append(stringResource(id = R.string.apiprovider_custom))
+									appendRecommended(viewModel.recommendedProvider, RecommendedApiProvider.CUSTOM)
+								},
 								subtitle = stringResource(id = R.string.apiprovider_custom_desc),
 								onClick = { viewModel.apiProvider = ApiProvider.CUSTOM }
 							)
@@ -715,4 +710,11 @@ private fun PasswordResetDialog(viewModel: LoginDataInputViewModel) {
 			}
 		}
 	)
+}
+
+private fun StringBuilder.appendRecommended(
+	recommended: com.deelabs.untisplus.data.repository.RecommendedApiProvider?,
+	provider: com.deelabs.untisplus.data.repository.RecommendedApiProvider,
+) {
+	if (recommended == provider) append(" (recommended)")
 }

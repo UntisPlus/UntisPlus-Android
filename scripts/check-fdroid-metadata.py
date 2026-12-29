@@ -16,6 +16,13 @@ it.
 Usage:
   python3 scripts/check-fdroid-metadata.py
   python3 scripts/check-fdroid-metadata.py --fdroiddata /path/to/fdroiddata
+
+Reproducibility verification (local, no account access):
+  mkdir -p /tmp/fdroid-repro/metadata
+  cp fdroid/metadata/com.deelabs.untisplus.yml /tmp/fdroid-repro/metadata/
+  (cd /tmp/fdroid-repro && git init -q && git config user.name t && git config user.email t@t && git add metadata && git commit -qm recipe)
+  (cd /tmp/fdroid-repro && fdroid build --test --no-refresh --skip-scan com.deelabs.untisplus:<versionCode>)
+  # Repeat in a second directory and compare sha256 of tmp/com.deelabs.untisplus_<versionCode>.apk
 """
 import argparse
 import re
@@ -76,6 +83,21 @@ def check_recipe(path: Path, strict_fdroiddata_format: bool) -> list[str]:
         errors.append(f"{path}: missing NonFreeNet AntiFeature")
     if "Tracking" in anti:
         errors.append(f"{path}: app-level Tracking AntiFeature must be per-build instead")
+
+    # Reproducible build settings in our local recipe (fdroiddata itself gets
+    # SOURCE_DATE_EPOCH from the buildserver, so only enforce for our recipe).
+    if path == LOCAL_RECIPE:
+        prebuilds = [b.get("prebuild") or [] for b in builds]
+        for idx, cmds in enumerate(prebuilds):
+            joined = "\n".join(str(c) for c in cmds)
+            if "SOURCE_DATE_EPOCH" not in joined:
+                errors.append(f"{path}: Builds[{idx}] missing SOURCE_DATE_EPOCH")
+            if "org.gradle.configuration-cache=false" not in joined:
+                errors.append(f"{path}: Builds[{idx}] missing configuration-cache=false")
+        gradle = BUILD_GRADLE.read_text(encoding="utf-8")
+        for setting in ("isPreserveFileTimestamps = false", "isReproducibleFileOrder = true"):
+            if setting not in gradle:
+                errors.append(f"{BUILD_GRADLE}: missing reproducible archive setting {setting!r}")
     return errors
 
 

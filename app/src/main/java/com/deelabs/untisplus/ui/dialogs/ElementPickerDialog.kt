@@ -87,12 +87,6 @@ fun ElementPickerDialogFullscreen(
 	var search by remember { mutableStateOf("") }
 	var studentsLoading by remember { mutableStateOf(false) }
 	val studentElements by masterDataRepository.allStudents.collectAsStateWithLifecycle()
-	val personalClassIds by masterDataRepository.personalClassIds.collectAsStateWithLifecycle()
-	val isStudentLike = masterDataRepository.userData?.user?.userData?.elemType?.let {
-		it == com.deelabs.untisplus.api.model.untis.enumeration.ElementType.STUDENT ||
-			it == com.deelabs.untisplus.api.model.untis.enumeration.ElementType.PARENT ||
-			it == com.deelabs.untisplus.api.model.untis.enumeration.ElementType.LEGAL_GUARDIAN
-	} == true
 	val userSettingsRepository: UserSettingsRepository = koinInject()
 	val userSettings by remember(userSettingsRepository) { userSettingsRepository.getSettings() }
 		.collectAsStateWithLifecycle(com.deelabs.untisplus.data.settings.model.UserSettings.getDefaultInstance())
@@ -102,14 +96,9 @@ fun ElementPickerDialogFullscreen(
 	LaunchedEffect(selectedType) {
 		items.clear()
 		when (selectedType) {
-			ElementType.CLASS -> {
-				val classes = masterDataRepository.allClasses.value
-				val studentClassIds = personalClassIds + masterDataRepository.userData?.user?.userData?.klassenIds.orEmpty()
-				val allowed = if (isStudentLike)
-					classes.filter { it.id in studentClassIds }
-				else classes
-				items.putAll(allowed.associateWith { false })
-			}
+			// Keep every active class visible; ElementPickerElements uses isAllowed
+			// to gray out classes the current account cannot open.
+			ElementType.CLASS -> items.putAll(masterDataRepository.allClasses.value.associateWith { false })
 			ElementType.TEACHER -> masterDataRepository.allTeachers.value.associateWith { false }.let { items.putAll(it) }
 			ElementType.SUBJECT -> masterDataRepository.allSubjects.value.associateWith { false }.let { items.putAll(it) }
 			ElementType.ROOM -> masterDataRepository.allRooms.value.associateWith { false }.let { items.putAll(it) }
@@ -287,12 +276,6 @@ fun ElementPickerDialog(
 	var selectedType by remember { mutableStateOf(initialType) }
 	var studentsLoading by remember { mutableStateOf(false) }
 	val studentElements by masterDataRepository.allStudents.collectAsStateWithLifecycle()
-	val personalClassIds by masterDataRepository.personalClassIds.collectAsStateWithLifecycle()
-	val isStudentLike = masterDataRepository.userData?.user?.userData?.elemType?.let {
-		it == com.deelabs.untisplus.api.model.untis.enumeration.ElementType.STUDENT ||
-			it == com.deelabs.untisplus.api.model.untis.enumeration.ElementType.PARENT ||
-			it == com.deelabs.untisplus.api.model.untis.enumeration.ElementType.LEGAL_GUARDIAN
-	} == true
 	val userSettingsRepository: UserSettingsRepository = koinInject()
 	val userSettings by remember(userSettingsRepository) { userSettingsRepository.getSettings() }
 		.collectAsStateWithLifecycle(com.deelabs.untisplus.data.settings.model.UserSettings.getDefaultInstance())
@@ -302,14 +285,9 @@ fun ElementPickerDialog(
 	LaunchedEffect(selectedType) {
 		items.clear()
 		when (selectedType) {
-			ElementType.CLASS -> {
-				val classes = masterDataRepository.allClasses.value
-				val studentClassIds = personalClassIds + masterDataRepository.userData?.user?.userData?.klassenIds.orEmpty()
-				val allowed = if (isStudentLike)
-					classes.filter { it.id in studentClassIds }
-				else classes
-				items.putAll(allowed.associateWith { false })
-			}
+			// Keep every active class visible; ElementPickerElements uses isAllowed
+			// to gray out classes the current account cannot open.
+			ElementType.CLASS -> items.putAll(masterDataRepository.allClasses.value.associateWith { false })
 			ElementType.TEACHER -> masterDataRepository.allTeachers.value.associateWith { false }.let { items.putAll(it) }
 			ElementType.SUBJECT -> masterDataRepository.allSubjects.value.associateWith { false }.let { items.putAll(it) }
 			ElementType.ROOM -> masterDataRepository.allRooms.value.associateWith { false }.let { items.putAll(it) }

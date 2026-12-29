@@ -12,7 +12,7 @@ object GitHubApi {
 	const val URL_GITHUB_DEV_BRANCH_API = "$URL_GITHUB_REPOSITORY_API/commits/dev"
 	const val URL_GITHUB_DEV_BRANCH = "$URL_GITHUB_REPOSITORY/tree/dev"
 	const val URL_GITHUB_API_RECOMMENDATION =
-		"https://raw.githubusercontent.com/UntisPlus/UntisPlus-Android/master/api-recommendation.json"
+		"https://raw.githubusercontent.com/UntisPlus/UntisPlus-Android/dev/api-recommendation.json"
 
 	fun devCompareUrl(localSha: String) = "$URL_GITHUB_REPOSITORY_API/compare/$localSha...dev"
 }

@@ -395,7 +395,7 @@ fun LoginDataInput(
 									appendRecommended(viewModel.recommendedProvider, RecommendedApiProvider.OFFICIAL)
 								},
 								subtitle = stringResource(id = R.string.logindatainput_api_official_desc),
-								onClick = { viewModel.apiProvider = ApiProvider.OFFICIAL }
+								onClick = { viewModel.onProviderChosen(ApiProvider.OFFICIAL) }
 							)
 							ProviderRow(
 								selected = viewModel.apiProvider == ApiProvider.UNTISPLUS,
@@ -404,7 +404,7 @@ fun LoginDataInput(
 									appendRecommended(viewModel.recommendedProvider, RecommendedApiProvider.UNTISPLUS)
 								},
 								subtitle = stringResource(id = R.string.logindatainput_api_untisplus_desc),
-								onClick = { viewModel.apiProvider = ApiProvider.UNTISPLUS }
+								onClick = { viewModel.onProviderChosen(ApiProvider.UNTISPLUS) }
 							)
 							ProviderRow(
 								selected = viewModel.apiProvider == ApiProvider.UNTISPLUS_BETA,
@@ -413,7 +413,7 @@ fun LoginDataInput(
 									appendRecommended(viewModel.recommendedProvider, RecommendedApiProvider.UNTISPLUS_BETA)
 								},
 								subtitle = stringResource(id = R.string.logindatainput_api_untisplus_beta_desc),
-								onClick = { viewModel.apiProvider = ApiProvider.UNTISPLUS_BETA }
+								onClick = { viewModel.onProviderChosen(ApiProvider.UNTISPLUS_BETA) }
 							)
 							ProviderRow(
 								selected = viewModel.apiProvider == ApiProvider.CUSTOM,
@@ -422,7 +422,7 @@ fun LoginDataInput(
 									appendRecommended(viewModel.recommendedProvider, RecommendedApiProvider.CUSTOM)
 								},
 								subtitle = stringResource(id = R.string.apiprovider_custom_desc),
-								onClick = { viewModel.apiProvider = ApiProvider.CUSTOM }
+								onClick = { viewModel.onProviderChosen(ApiProvider.CUSTOM) }
 							)
 							AnimatedVisibility(visible = viewModel.apiProvider == ApiProvider.CUSTOM) {
 								Column(

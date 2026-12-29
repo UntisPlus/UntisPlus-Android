@@ -100,34 +100,34 @@ class LoginDataInputViewModel constructor(
 
 	var advanced by mutableStateOf(false)
 
-	/** True while the one-shot GitHub provider recommendation is loading. */
-	var loadingRecommendation by mutableStateOf(false)
-		private set
-
 	/** Recommendation applies only to new accounts; saved profiles keep their own provider. */
 	var recommendedProvider by mutableStateOf<RecommendedApiProvider?>(null)
 		private set
 
-	init {
-		loadRecommendedProvider()
-	}
+	/** Set for new accounts so a late GitHub reply cannot override a manual choice. */
+	private var userChoseProvider = false
 
-	private fun loadRecommendedProvider() = viewModelScope.launch {
-		loadingRecommendation = true
-		val recommendation = apiRecommendationRepository.fetch()
-		recommendedProvider = recommendation.provider
-		if (!isExistingUser) {
-			when (recommendation.provider) {
-				RecommendedApiProvider.OFFICIAL -> apiProvider = ApiProvider.OFFICIAL
-				RecommendedApiProvider.UNTISPLUS -> apiProvider = ApiProvider.UNTISPLUS
-				RecommendedApiProvider.UNTISPLUS_BETA -> apiProvider = ApiProvider.UNTISPLUS_BETA
-				RecommendedApiProvider.CUSTOM -> {
-					recommendation.customUrl?.let { loginData.apiUrl.value = it }
-					apiProvider = ApiProvider.CUSTOM
+	init {
+		viewModelScope.launch {
+			val recommendation = apiRecommendationRepository.fetch()
+			recommendedProvider = recommendation.provider
+			if (!isExistingUser && !userChoseProvider) {
+				when (recommendation.provider) {
+					RecommendedApiProvider.OFFICIAL -> apiProvider = ApiProvider.OFFICIAL
+					RecommendedApiProvider.UNTISPLUS -> apiProvider = ApiProvider.UNTISPLUS
+					RecommendedApiProvider.UNTISPLUS_BETA -> apiProvider = ApiProvider.UNTISPLUS_BETA
+					RecommendedApiProvider.CUSTOM -> {
+						recommendation.customUrl?.let { loginData.apiUrl.value = it }
+						apiProvider = ApiProvider.CUSTOM
+					}
 				}
 			}
 		}
-		loadingRecommendation = false
+	}
+
+	fun onProviderChosen(provider: ApiProvider) {
+		userChoseProvider = true
+		apiProvider = provider
 	}
 
 

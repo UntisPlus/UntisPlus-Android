@@ -117,6 +117,7 @@ val viewModelModule = module {
 			userRepository = get(),
 			proxyRepository = get(),
 			codeScanService = get(),
+			apiRecommendationRepository = get(),
 			cacheDir = get(named("cacheDir")),
 			savedStateHandle = params.get<SavedStateHandle>(),
 		)

@@ -387,6 +387,24 @@ fun LoginDataInput(
 					)
 					AnimatedVisibility(visible = viewModel.advanced) {
 						Column {
+							viewModel.recommendedProvider?.let { recommended ->
+								Text(
+									text = stringResource(
+										R.string.logindatainput_api_recommended,
+										recommended.name.replace('_', '-'),
+									),
+									style = MaterialTheme.typography.bodySmall,
+									color = MaterialTheme.colorScheme.onSurfaceVariant,
+									modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+								)
+								TextButton(
+									onClick = { viewModel.refreshRecommendedProvider() },
+									enabled = !viewModel.loadingRecommendation,
+									modifier = Modifier.padding(horizontal = 16.dp)
+								) {
+									Text(stringResource(R.string.logindatainput_api_recommended_refresh))
+								}
+							}
 							ProviderRow(
 								selected = viewModel.apiProvider == ApiProvider.OFFICIAL,
 								title = stringResource(id = R.string.logindatainput_api_official),

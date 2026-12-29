@@ -34,7 +34,9 @@ import com.deelabs.untisplus.data.database.entities.isUntisPlusBetaApiHost
 import com.deelabs.untisplus.data.database.entities.jsonRpcApiUrl
 import com.deelabs.untisplus.data.database.entities.normalizeApiEndpoint
 import com.deelabs.untisplus.data.database.entities.UserDao
+import com.deelabs.untisplus.data.repository.ApiRecommendationRepository
 import com.deelabs.untisplus.data.repository.ProxyRepository
+import com.deelabs.untisplus.data.repository.RecommendedApiProvider
 import com.deelabs.untisplus.data.repository.TimetableRepository
 import com.deelabs.untisplus.data.repository.UserRepository
 import com.deelabs.untisplus.services.WeekLogicService
@@ -76,6 +78,7 @@ class LoginDataInputViewModel constructor(
 	private val userRepository: UserRepository,
 	private val proxyRepository: ProxyRepository,
 	private val codeScanService: CodeScanService,
+	private val apiRecommendationRepository: ApiRecommendationRepository,
 	private val cacheDir: Path,
 	private val savedStateHandle: SavedStateHandle
 ) : ActivityViewModel() {
@@ -96,6 +99,38 @@ class LoginDataInputViewModel constructor(
 	var apiProvider by mutableStateOf(ApiProvider.OFFICIAL)
 
 	var advanced by mutableStateOf(false)
+
+	/** True while the one-shot GitHub provider recommendation is loading. */
+	var loadingRecommendation by mutableStateOf(false)
+		private set
+
+	/** Recommendation applies only to new accounts; saved profiles keep their own provider. */
+	var recommendedProvider by mutableStateOf<RecommendedApiProvider?>(null)
+		private set
+
+	init {
+		if (!isExistingUser) loadRecommendedProvider()
+	}
+
+	private fun loadRecommendedProvider() = viewModelScope.launch {
+		loadingRecommendation = true
+		val recommendation = apiRecommendationRepository.fetch()
+		recommendedProvider = recommendation.provider
+		when (recommendation.provider) {
+			RecommendedApiProvider.OFFICIAL -> apiProvider = ApiProvider.OFFICIAL
+			RecommendedApiProvider.UNTISPLUS -> apiProvider = ApiProvider.UNTISPLUS
+			RecommendedApiProvider.UNTISPLUS_BETA -> apiProvider = ApiProvider.UNTISPLUS_BETA
+			RecommendedApiProvider.CUSTOM -> {
+				recommendation.customUrl?.let { loginData.apiUrl.value = it }
+				apiProvider = ApiProvider.CUSTOM
+			}
+		}
+		loadingRecommendation = false
+	}
+
+	fun refreshRecommendedProvider() {
+		if (!isExistingUser) loadRecommendedProvider()
+	}
 
 	var searchMode by mutableStateOf(false)
 

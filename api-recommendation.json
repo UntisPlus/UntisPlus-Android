@@ -1,0 +1,5 @@
+{
+  "provider": "official",
+  "customUrl": null,
+  "note": "Recommended API provider for newly created UntisPlus accounts. Allowed values: OFFICIAL, UNTISPLUS, UNTISPLUS_BETA, CUSTOM (CUSTOM requires customUrl). This is an emergency failover switch maintained in GitHub, not analytics or tracking."
+}

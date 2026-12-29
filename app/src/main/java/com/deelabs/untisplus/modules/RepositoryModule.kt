@@ -64,6 +64,8 @@ val repositoryModule = module {
 
 	factory { AppUpdateRepository(get(named("json")), get()) }
 
+	factory { com.deelabs.untisplus.data.repository.ApiRecommendationRepository(get(named("json"))) }
+
 	factory<InfoCenterNotificationStore> { ProtoInfoCenterNotificationStore(get()) }
 
 	single<InfoCenterNotifier> { AndroidInfoCenterNotifier(androidContext()) }
